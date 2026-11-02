@@ -19,6 +19,7 @@ pub use check::{CheckRules, PlaceReport, RouteReport, Sighting, ZoneReport, chec
 pub use forest::{Forest, PlacedProp};
 pub use shape::{
     BlockedLand, Detail, Landmark, Place, Route, ShapeError, Stroke, StrokeAction, ZoneShape,
+    yaw_towards,
 };
 pub use solids::{Solid, Solids};
 pub use zone::Zone;

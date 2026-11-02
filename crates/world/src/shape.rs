@@ -234,6 +234,28 @@ impl ZoneShape {
             .map(point)
     }
 
+    /// The straight legs of every route, from stop to stop.
+    pub fn route_legs(&self) -> Vec<(Vec2, Vec2)> {
+        self.routes
+            .iter()
+            .flat_map(|route| route.stops.windows(2))
+            .filter_map(|pair| Some((self.position_of(&pair[0])?, self.position_of(&pair[1])?)))
+            .collect()
+    }
+
+    /// Which way a new player faces: along the first route leaving the zone's first place.
+    pub fn start_yaw(&self) -> f32 {
+        let Some(first) = self.places.first() else {
+            return 0.0;
+        };
+        let next = self.routes.iter().find_map(|route| {
+            let here = route.stops.iter().position(|stop| *stop == first.name)?;
+            route.stops.get(here + 1)
+        });
+        next.and_then(|stop| self.position_of(stop))
+            .map_or(0.0, |to| yaw_towards(point(first.at), to))
+    }
+
     /// The middle and width of the smallest square holding everything authored in the zone.
     pub fn extent(&self) -> (Vec2, f32) {
         let points = self
@@ -352,8 +374,14 @@ impl BlockedLand {
     }
 }
 
+/// The yaw that faces from one point towards another. A yaw of zero faces north, which is -Z.
+pub fn yaw_towards(from: Vec2, to: Vec2) -> f32 {
+    let along = to - from;
+    (-along.x).atan2(-along.y)
+}
+
 /// The point on a line segment nearest to another point.
-fn nearest_on(from: Vec2, to: Vec2, at: Vec2) -> Vec2 {
+pub(crate) fn nearest_on(from: Vec2, to: Vec2, at: Vec2) -> Vec2 {
     let along = to - from;
     let length_squared = along.length_squared();
     if length_squared == 0.0 {
@@ -532,6 +560,28 @@ mod tests {
                     assert_eq!(middle, Vec2::new(-50.0, 250.0));
                     assert_eq!(width, 700.0);
                 });
+
+                test("the route's legs run from stop to stop", || {
+                    let leg = (Vec2::new(-400.0, 0.0), Vec2::new(10.0, 20.0));
+                    assert_eq!(shape.route_legs(), vec![leg]);
+                });
+
+                test("a new player faces along the route", || {
+                    let (from, to) = (Vec2::new(-400.0, 0.0), Vec2::new(10.0, 20.0));
+                    assert_eq!(shape.start_yaw(), yaw_towards(from, to));
+                });
+            });
+
+            when("the route doesn't leave the first place", || {
+                let turned = text.replace(
+                    "stops: [\"the gate\", \"the oak\"]",
+                    "stops: [\"the oak\", \"the gate\"]",
+                );
+                let shape = ZoneShape::parse(&turned).unwrap();
+
+                test("a new player faces north", || {
+                    assert_eq!(shape.start_yaw(), 0.0);
+                });
             });
 
             when("a route names a place that doesn't exist", || {
@@ -573,6 +623,27 @@ mod tests {
 
                 test("it's empty", || {
                     assert_eq!(extent, (Vec2::ZERO, 0.0));
+                });
+            });
+
+            when("a new player's facing is asked for", || {
+                test("they face north", || {
+                    assert_eq!(shape.start_yaw(), 0.0);
+                });
+            });
+        });
+
+        given("two points", || {
+            let from = Vec2::new(5.0, 5.0);
+
+            when("the yaw from one to the other is worked out", || {
+                test("north is zero", || {
+                    assert_eq!(yaw_towards(from, Vec2::new(5.0, -5.0)), 0.0);
+                });
+
+                test("east is a right turn, which is negative", || {
+                    let east = yaw_towards(from, Vec2::new(15.0, 5.0));
+                    assert_eq!(east, -core::f32::consts::FRAC_PI_2);
                 });
             });
         });

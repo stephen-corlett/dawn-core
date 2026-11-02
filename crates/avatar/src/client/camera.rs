@@ -18,6 +18,8 @@ pub struct CameraConfig {
     pub radians_per_pixel: f32,
     /// How far one notch of the scroll wheel zooms.
     pub zoom_per_notch: f32,
+    /// Which way the camera faces first. Zero faces north, and turning right makes this negative.
+    pub start_yaw: f32,
     pub start_distance: f32,
     pub min_distance: f32,
     pub max_distance: f32,
@@ -71,7 +73,7 @@ fn adopt_camera(
     cameras: Query<Entity, With<Camera3d>>,
 ) {
     let camera = ThirdPersonCamera {
-        yaw: 0.0,
+        yaw: config.start_yaw,
         pitch: config.start_pitch,
         distance: config.start_distance,
         current_distance: config.start_distance,
@@ -178,6 +180,7 @@ mod tests {
         orbit_button: MouseButton::Right,
         radians_per_pixel: 0.01,
         zoom_per_notch: 1.0,
+        start_yaw: 0.0,
         start_distance: 6.0,
         min_distance: 2.0,
         max_distance: 10.0,
@@ -316,6 +319,26 @@ mod tests {
                 test("one appears at the configured distance and pitch", || {
                     assert_eq!(camera.distance, CONFIG.start_distance);
                     assert_eq!(camera.pitch, CONFIG.start_pitch);
+                });
+            });
+        });
+
+        given("a game that starts the camera facing east", || {
+            let mut app = App::new();
+            app.add_plugins(CameraPlugin {
+                config: CameraConfig {
+                    start_yaw: -FRAC_PI_2,
+                    ..CONFIG
+                },
+            });
+
+            when("it starts", || {
+                app.world_mut().run_schedule(PostStartup);
+                app.world_mut().flush();
+                let camera = state(&mut app);
+
+                test("the camera faces that way", || {
+                    assert_eq!(camera.yaw, -FRAC_PI_2);
                 });
             });
         });

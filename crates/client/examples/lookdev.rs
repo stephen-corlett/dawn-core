@@ -233,7 +233,7 @@ fn spawn_stations(
         .enumerate()
         .map(|(index, model)| {
             let parts = if model == CHARACTER {
-                avatar_plugin().appearance.parts
+                avatar_plugin(0.0).appearance.parts
             } else {
                 vec![model.clone()]
             };

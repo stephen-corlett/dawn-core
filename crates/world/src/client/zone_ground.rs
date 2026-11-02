@@ -1,7 +1,8 @@
 //! Draws a zone's ground out to the horizon. The ground is split into square tiles that halve
 //! near the camera, and each tile is built away from the main thread, so a walk never stalls.
 
-use crate::Zone;
+use crate::shape::nearest_on;
+use crate::{Place, Zone};
 use bevy::asset::RenderAssetUsages;
 use bevy::camera::PerspectiveProjection;
 use bevy::mesh::{Indices, PrimitiveTopology};
@@ -42,6 +43,13 @@ pub struct ZoneGroundConfig {
     pub open_color: Color,
     /// The color of land players can't enter.
     pub blocked_color: Color,
+    /// The color of the zone's routes, drawn on the ground as straight legs.
+    pub route_color: Color,
+    /// How wide a route is. Far tiles are coarser, and draw it at least a cell wide.
+    pub route_width: f32,
+    /// How far around each place the route's color spreads, to mark the spot. Nothing stands
+    /// there, because a player stands there, and anything solid would block their view.
+    pub place_radius: f32,
 }
 
 /// One square of ground. Level 0 is the whole square, and each level halves it.
@@ -146,9 +154,25 @@ fn tile_mesh(zone: &Zone, config: &ZoneGroundConfig, tile: Tile) -> Mesh {
 
     let open: LinearRgba = config.open_color.into();
     let blocked: LinearRgba = config.blocked_color.into();
+    let route: LinearRgba = config.route_color.into();
+    let legs = zone.shape().route_legs();
+    let places = &zone.shape().places;
+    let route_reach = (config.route_width * 0.5).max(cell);
+    let place_reach = config.place_radius.max(cell);
+    let marked = |at: Vec2| {
+        let on_leg =
+            |&(from, to): &(Vec2, Vec2)| at.distance(nearest_on(from, to, at)) <= route_reach;
+        let at_place = |place: &Place| at.distance(place.at.into()) <= place_reach;
+        legs.iter().any(on_leg) || places.iter().any(at_place)
+    };
     let color = |at: Vec2| {
-        let shape = zone.shape();
-        if shape.is_blocked(at) { blocked } else { open }
+        if zone.shape().is_blocked(at) {
+            blocked
+        } else if marked(at) {
+            route
+        } else {
+            open
+        }
     };
 
     let mut positions = Vec::new();
@@ -387,6 +411,9 @@ mod tests {
             tiles_started_per_frame: 64,
             open_color: Color::WHITE,
             blocked_color: Color::BLACK,
+            route_color: Color::srgb(1.0, 0.0, 0.0),
+            route_width: 4.0,
+            place_radius: 20.0,
         }
     }
 
@@ -570,6 +597,75 @@ mod tests {
                 test("blocked land can be told from open land", || {
                     assert!(colors.contains(&blocked));
                     assert!(colors.contains(&open));
+                });
+            });
+        });
+
+        given("a zone with a route", || {
+            let mut shape = ZoneShape::parse(SHAPE).unwrap();
+            let (mill, ford) = (Vec2::new(-200.0, -200.0), Vec2::new(0.0, -200.0));
+            shape.places = [("the mill", mill), ("the ford", ford)]
+                .map(|(name, at)| crate::Place {
+                    name: name.into(),
+                    why: "Somewhere to walk".into(),
+                    at: at.into(),
+                })
+                .to_vec();
+            shape.routes = vec![crate::Route {
+                name: "the track".into(),
+                why: "It joins them".into(),
+                stops: vec!["the mill".into(), "the ford".into()],
+            }];
+            let zone = Zone::new(shape, Vec::new());
+            let config = config();
+            let mesh = tile_mesh(&zone, &config, Tile::WHOLE);
+
+            when("its colors are inspected", || {
+                let colors = colors(&mesh);
+                let positions = positions(&mesh);
+                let route: [f32; 4] = LinearRgba::from(config.route_color).to_f32_array();
+                let on_route = positions.iter().zip(colors).find(|(at, _)| {
+                    let at = Vec2::new(at[0], at[2]);
+                    at.distance(nearest_on(mill, ford, at)) < 1.0
+                });
+
+                test("the route shows on the ground", || {
+                    assert_eq!(on_route.map(|(_, color)| *color), Some(route));
+                });
+
+                test("the rest of the land doesn't", || {
+                    assert!(colors.iter().any(|color| *color != route));
+                });
+            });
+        });
+
+        given("a zone with a place off any route", || {
+            let mut shape = ZoneShape::parse(SHAPE).unwrap();
+            shape.places = vec![crate::Place {
+                name: "the mill".into(),
+                why: "Somewhere to walk".into(),
+                at: (-200.0, -200.0),
+            }];
+            let zone = Zone::new(shape, Vec::new());
+            let config = ZoneGroundConfig {
+                center: Vec2::new(-200.0, -200.0),
+                size: 200.0,
+                ..config()
+            };
+            let mesh = tile_mesh(&zone, &config, Tile::WHOLE);
+
+            when("its colors are inspected", || {
+                let side = config.tile_cells as usize + 1;
+                let middle = colors(&mesh)[side * side / 2];
+                let corner = colors(&mesh)[0];
+                let route: [f32; 4] = LinearRgba::from(config.route_color).to_f32_array();
+
+                test("the spot is marked on the ground", || {
+                    assert_eq!(middle, route);
+                });
+
+                test("the marking stops short of the land around it", || {
+                    assert_ne!(corner, route);
                 });
             });
         });

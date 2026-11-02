@@ -1,4 +1,4 @@
-//! How this game looks and handles: its mood, its one kind of character, and its
+﻿//! How this game looks and handles: its mood, its one kind of character, and its
 //! camera. The game modules know how to draw these, and this is what they're told to draw.
 
 use avatar::client::{
@@ -9,7 +9,8 @@ use bevy::prelude::*;
 use core::f32::consts::PI;
 use std::sync::Arc;
 use world::client::{
-    GroundPalette, GroundTexture, Mood, WorldClientPlugin, ZoneClientPlugin, ZoneGroundConfig,
+    GroundPalette, GroundTexture, Mood, PlaceLabelConfig, WorldClientPlugin, ZoneClientPlugin,
+    ZoneGroundConfig,
 };
 use world::{Forest, Zone};
 
@@ -56,8 +57,16 @@ pub fn zone_plugin(zone: Arc<Zone>) -> ZoneClientPlugin {
             view_limit: 12_000.0,
             open_color: Color::srgb(0.55, 0.55, 0.52),
             blocked_color: Color::srgb(0.22, 0.2, 0.2),
+            route_color: Color::srgb(0.8, 0.78, 0.7),
+            route_width: 8.0,
+            place_radius: 20.0,
         },
         landmark_color: Color::srgb(0.75, 0.73, 0.7),
+        place_labels: PlaceLabelConfig {
+            height: 3.0,
+            reach: 800.0,
+            font_size: 16.0,
+        },
         mood: Mood {
             fog_start: 300.0,
             fog_end: 9_000.0,
@@ -86,8 +95,9 @@ pub fn world_plugin(forest: Arc<Forest>) -> WorldClientPlugin {
     }
 }
 
-/// How players look and move, and how the camera frames them.
-pub fn avatar_plugin() -> AvatarClientPlugin {
+/// How players look and move, and how the camera frames them. The camera starts at `start_yaw`,
+/// which the world chooses.
+pub fn avatar_plugin(start_yaw: f32) -> AvatarClientPlugin {
     AvatarClientPlugin {
         appearance: AppearanceConfig {
             parts: CHARACTER_PARTS.map(String::from).to_vec(),
@@ -139,10 +149,13 @@ pub fn avatar_plugin() -> AvatarClientPlugin {
             orbit_button: MouseButton::Right,
             radians_per_pixel: 0.004,
             zoom_per_notch: 0.8,
+            start_yaw,
             start_distance: 6.5,
             min_distance: 2.5,
             max_distance: 14.0,
-            start_pitch: 0.3,
+            // Low enough to keep the horizon well inside the frame, because players steer by what
+            // stands on it. A higher camera pushes a far landmark to the top edge.
+            start_pitch: 0.15,
             min_pitch: -0.3,
             max_pitch: 1.3,
             focus_height: 1.6,
@@ -167,7 +180,7 @@ mod tests {
     #[spec]
     fn the_games_look() {
         given("this game's plugins", || {
-            let avatar = avatar_plugin();
+            let avatar = avatar_plugin(0.0);
             let world = world_plugin(forest(&movement_config()));
             let assets = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
 
@@ -251,6 +264,11 @@ mod tests {
             when("the camera's limits are inspected", || {
                 let camera = avatar.camera;
                 let distance = camera.min_distance..=camera.max_distance;
+
+                test("it keeps the horizon well inside the frame", || {
+                    let half_view = PerspectiveProjection::default().fov * 0.5;
+                    assert!(camera.start_pitch < half_view * 0.5);
+                });
 
                 test("it starts within them", || {
                     assert!(distance.contains(&camera.start_distance));

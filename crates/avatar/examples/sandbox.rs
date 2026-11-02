@@ -95,6 +95,7 @@ fn main() {
                 orbit_button: MouseButton::Right,
                 radians_per_pixel: 0.004,
                 zoom_per_notch: 0.8,
+                start_yaw: 0.0,
                 start_distance: 6.0,
                 min_distance: 2.5,
                 max_distance: 14.0,

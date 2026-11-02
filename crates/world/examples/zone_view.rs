@@ -1,4 +1,4 @@
-//! Captures a zone's shape from above and from a player's eye, and reports the frame rate of each
+﻿//! Captures a zone's shape from above and from a player's eye, and reports the frame rate of each
 //! view. This is `zone-view` in docs/zone-pipeline.md. Run it with
 //! `just zone-view <shape file> <folder>`, and keep the folder outside the repository.
 
@@ -9,8 +9,8 @@ use bevy::winit::WinitSettings;
 use movement::WalkSurface;
 use std::path::PathBuf;
 use std::sync::Arc;
-use world::client::{Mood, ZoneClientPlugin, ZoneGroundConfig};
-use world::{Zone, ZoneShape};
+use world::client::{Mood, PlaceLabelConfig, ZoneClientPlugin, ZoneGroundConfig};
+use world::{Zone, ZoneShape, yaw_towards};
 
 const WINDOW_SIZE: (u32, u32) = (1280, 720);
 const EYE_HEIGHT: f32 = 1.6;
@@ -20,11 +20,30 @@ const ABOVE_HEIGHT_PER_WIDTH: f32 = 0.9;
 const SETTLE_SECS: f32 = 2.5;
 const MEASURE_SECS: f32 = 1.0;
 const FRAMES_TO_SAVE: u32 = 30;
+/// The real game's camera, which sits behind a player and tilts down at them. These match
+/// `crates/client/src/look.rs`.
+const GAME_CAMERA_DISTANCE: f32 = 6.5;
+const GAME_CAMERA_PITCH: f32 = 0.15;
+const GAME_CAMERA_FOCUS: f32 = 1.6;
 
 struct View {
     name: String,
     eye: Vec3,
     target: Vec3,
+}
+
+impl View {
+    /// What a player standing here sees on screen, framed as the real game frames it. Eye-level
+    /// views can show a sight that a tilted camera pushes out of frame.
+    fn in_game(name: String, zone: &Zone, at: Vec2, yaw: f32) -> Self {
+        let focus = at.extend(zone.ground_height(at) + GAME_CAMERA_FOCUS).xzy();
+        let turn = Quat::from_euler(EulerRot::YXZ, yaw, -GAME_CAMERA_PITCH, 0.0);
+        Self {
+            name,
+            eye: focus + turn * Vec3::Z * GAME_CAMERA_DISTANCE,
+            target: focus,
+        }
+    }
 }
 
 fn views(zone: &Zone) -> Vec<View> {
@@ -35,6 +54,10 @@ fn views(zone: &Zone) -> Vec<View> {
         eye: middle.extend(width * ABOVE_HEIGHT_PER_WIDTH).xzy() + Vec3::Z,
         target: middle.extend(0.0).xzy(),
     };
+    let spawned = shape.places.first().map(|place| {
+        let at = Vec2::new(place.at.0, place.at.1);
+        View::in_game("as_spawned".into(), zone, at, shape.start_yaw())
+    });
     let places = shape.places.iter().flat_map(|place| {
         let at = Vec2::new(place.at.0, place.at.1);
         let eye = at.extend(zone.ground_height(at) + EYE_HEIGHT).xzy();
@@ -51,22 +74,31 @@ fn views(zone: &Zone) -> Vec<View> {
             target: eye + facing,
         });
         // Four directions leave gaps, so each landmark also gets a view of its own.
-        let sights = shape.landmarks.iter().map(move |sight| {
+        let sights = shape.landmarks.iter().flat_map(move |sight| {
+            let name = format!("{file}_to_{}", sight.name.replace(' ', "_"));
+            let from = at;
             let at = Vec2::new(sight.at.0, sight.at.1);
             let middle = if sight.natural {
                 0.0
             } else {
                 sight.height * 0.5
             };
-            View {
-                name: format!("{file}_to_{}", sight.name.replace(' ', "_")),
-                eye,
-                target: at.extend(zone.ground_height(at) + middle).xzy(),
-            }
+            let in_game = format!("{name}_in_game");
+            [
+                View {
+                    name,
+                    eye,
+                    target: at.extend(zone.ground_height(at) + middle).xzy(),
+                },
+                View::in_game(in_game, zone, from, yaw_towards(from, at)),
+            ]
         });
         around.into_iter().chain(sights)
     });
-    std::iter::once(above).chain(places).collect()
+    std::iter::once(above)
+        .chain(spawned)
+        .chain(places)
+        .collect()
 }
 
 #[derive(Resource)]
@@ -127,8 +159,16 @@ fn main() -> AppExit {
                 tiles_started_per_frame: 16,
                 open_color: Color::srgb(0.55, 0.55, 0.52),
                 blocked_color: Color::srgb(0.22, 0.2, 0.2),
+                route_color: Color::srgb(0.8, 0.78, 0.7),
+                route_width: 8.0,
+                place_radius: 20.0,
             },
             landmark_color: Color::srgb(0.75, 0.73, 0.7),
+            place_labels: PlaceLabelConfig {
+                height: 3.0,
+                reach: 800.0,
+                font_size: 16.0,
+            },
             mood: Mood {
                 sun_color: Color::srgb(1.0, 0.8, 0.58),
                 sun_illuminance: 130_000.0,

@@ -69,6 +69,14 @@ impl Ground {
             }
         }
     }
+
+    /// Which way new players face. In a zone, that's along its first route.
+    pub fn start_yaw(&self) -> f32 {
+        match self {
+            Self::Forest(_) => 0.0,
+            Self::Zone(zone) => zone.shape().start_yaw(),
+        }
+    }
 }
 
 #[cfg(test)]
@@ -92,6 +100,14 @@ mod tests {
             ],
             places: [
                 Place(name: "the arrival", why: "Where players come in", at: (3100.0, 900.0)),
+                Place(name: "the east gate", why: "Where the road goes", at: (3200.0, 900.0)),
+            ],
+            routes: [
+                Route(
+                    name: "the road",
+                    why: "It leaves the arrival",
+                    stops: ["the arrival", "the east gate"],
+                ),
             ],
         )
     "#;
@@ -115,6 +131,10 @@ mod tests {
 
                 test("players start at the middle of the world", || {
                     assert_eq!(ground.start(), Vec3::ZERO);
+                });
+
+                test("players start facing north", || {
+                    assert_eq!(ground.start_yaw(), 0.0);
                 });
             });
         });
@@ -172,6 +192,10 @@ mod tests {
                     assert_eq!(ground.start(), Vec3::new(3_100.0, 12.0, 900.0));
                 });
 
+                test("players face along the route leaving it", || {
+                    assert_eq!(ground.start_yaw(), -core::f32::consts::FRAC_PI_2);
+                });
+
                 test("everything else keeps this game's tuning", || {
                     assert_eq!(config.run_speed, movement_config().run_speed);
                 });
@@ -184,11 +208,8 @@ mod tests {
         });
 
         given("a zone with no places", || {
-            let ground = Ground::from_shape(&SHAPE.replace(
-                r#"Place(name: "the arrival", why: "Where players come in", at: (3100.0, 900.0)),"#,
-                "",
-            ))
-            .unwrap();
+            let before_places = SHAPE.split("places:").next().unwrap();
+            let ground = Ground::from_shape(&format!("{before_places})")).unwrap();
 
             when("the game starts", || {
                 test("players appear at the middle of what's authored", || {

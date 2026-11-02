@@ -1,13 +1,15 @@
-//! Draws the world: the ground, everything growing on it, and its mood.
+﻿//! Draws the world: the ground, everything growing on it, and its mood.
 
 mod ground;
 mod landmarks;
 mod mood;
+mod place_labels;
 mod props;
 mod zone_ground;
 
 pub use ground::{GroundPalette, GroundTexture};
 pub use mood::Mood;
+pub use place_labels::PlaceLabelConfig;
 pub use zone_ground::ZoneGroundConfig;
 
 use crate::{Forest, Zone};
@@ -19,6 +21,7 @@ pub struct ZoneClientPlugin {
     pub zone: Arc<Zone>,
     pub ground: ZoneGroundConfig,
     pub landmark_color: Color,
+    pub place_labels: PlaceLabelConfig,
     pub mood: Mood,
 }
 
@@ -32,6 +35,10 @@ impl Plugin for ZoneClientPlugin {
             landmarks::LandmarksPlugin {
                 zone: self.zone.clone(),
                 color: self.landmark_color,
+            },
+            place_labels::PlaceLabelsPlugin {
+                zone: self.zone.clone(),
+                config: self.place_labels,
             },
             mood::MoodPlugin { mood: self.mood },
         ));
@@ -166,8 +173,16 @@ mod tests {
                     tiles_started_per_frame: 4,
                     open_color: Color::WHITE,
                     blocked_color: Color::BLACK,
+                    route_color: Color::WHITE,
+                    route_width: 4.0,
+                    place_radius: 20.0,
                 },
                 landmark_color: Color::WHITE,
+                place_labels: PlaceLabelConfig {
+                    height: 3.0,
+                    reach: 100.0,
+                    font_size: 16.0,
+                },
                 mood: plugin().mood,
             });
 

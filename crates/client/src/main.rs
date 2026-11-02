@@ -71,7 +71,7 @@ fn main() -> ExitCode {
     app.add_plugins((
         ClientNetworkPlugin { config },
         movement_plugin(&ground),
-        avatar_plugin(),
+        avatar_plugin(ground.start_yaw()),
     ));
     match ground {
         Ground::Forest(forest) => app.add_plugins(world_plugin(forest)),

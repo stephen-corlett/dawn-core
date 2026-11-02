@@ -138,7 +138,9 @@ report Passed, Needs decision, Failed, or Blocked, with the meanings in the art 
 "Rules for every job" in the art pipeline apply here too. These add to them.
 
 - **Show the view.** A sight line counts when a capture from a player's eye shows it. A ray test can
-  find problems, but it can't show that a thing reads at that distance.
+  find problems, but it can't show that a thing reads at that distance. Open the `in_game` capture
+  too, because it's framed by the real camera, which can push a sight to the top of the screen or
+  hide it behind the player.
 - **State the reason.** A placement with no reason is removed, however good it looks.
 - **Measure the route.** Check gaps along routes a player would take, not averages over the zone.
 - **Don't scatter what matters.** Nothing that lures or rewards a player comes from noise.

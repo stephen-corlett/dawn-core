@@ -1375,3 +1375,19 @@ closed. That doesn't show that nothing traps a player. A walk should check:
 - **First view of the oak:** It reads, at 36 pixels from the first fell on bare ground. The capture
   shows a clear spire on its hill, ahead of the knoll. The ray test gives 35.5 pixels, with or without 15 m trees,
   so the valley's trees don't hide it, but it has less than 1 pixel of margin.
+
+### Gate 3: zone-design, after the first walk, 2026-11-02
+
+- **Result:** Needs decision. A person walked the slice and couldn't find the oak.
+- **Evidence:** Screenshots from the real client at the spawn point, and `just zone-view` with 58 views
+  at 490 to 537 frames per second. Those now include `as_spawned` and one `in_game` view per landmark,
+  framed by the real camera.
+- **Notes:** The oak was being drawn. The player spawned facing north, with the oak 66 degrees to the
+  right, and the camera's 0.3 radian tilt put the horizon in the top 10% of the screen. Looking straight
+  at the oak with a level camera put the character's head over it. The earlier captures were aimed at
+  the oak from eye height, so they couldn't show any of this. The person chose these changes:
+
+  - New players face along the first route, which puts the oak ahead and slightly right.
+  - The game's starting camera tilt drops to 0.15 radians everywhere, not just in zones.
+  - Routes and places are painted on the ground, and place names float over them. A first try used
+    posts, which stood where the player stands and blocked the view, so nothing solid marks a place.
