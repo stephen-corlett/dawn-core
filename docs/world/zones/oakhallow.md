@@ -370,6 +370,10 @@ Choices a person made, and why. Only a person adds to this list.
   placed, with the smokehouse forced by deserters, the house in view at spawn, and site names floating
   over the blocks for the walk.
 - **2026-11-02, gate 4:** "Gate 4 passes", for the back wood.
+- **2026-11-02, the red crowns:** "New green texture", on new copies of the models, so the default
+  forest and its signed-off images don't change.
+- **2026-11-02, the wood's air:** "Straw", so the open air is `0.66, 0.57, 0.42` and the wood's is
+  `0.50, 0.44, 0.33`, with the sun at 26 degrees, as it was.
 
 ## Gate log
 

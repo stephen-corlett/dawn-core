@@ -47,6 +47,12 @@ Warm, low sun through haze, with deep but readable shadow. Greens are muted, wit
 ![The clearing, the on-style reference for the forest](images/on-clearing.jpg)
 ![The path, showing painted rocks, trees, and ground together](images/on-path.jpg)
 
+### Oakhallow
+
+The forest's look, under straw-colored haze in place of the forest's cold air, with the same sun. A
+person chose this on 2026-11-02, and its example image comes when the back wood passes gate 5, because
+today's views are still on placeholder art.
+
 ## Readability
 
 A player has to stay readable in shadow. Judge how dark is too dark per zone, by looking at the
