@@ -16,6 +16,8 @@ pub struct ClientConfig {
     pub private_key: [u8; 32],
     /// Where game assets load from.
     pub asset_folder: String,
+    /// The zone shape to run instead of the forest. The server needs the same file.
+    pub zone_file: Option<String>,
 }
 
 impl ClientConfig {
@@ -53,6 +55,12 @@ impl ClientConfig {
                 .default("assets".into())
                 .dev_default("../../assets".into()),
         );
+        let zone_file = env.read(
+            "DAWN_ZONE",
+            parsed::<String>()
+                .desc("Zone shape file to run instead of the forest")
+                .default(String::new()),
+        );
         env.validate()?;
 
         Ok(Self {
@@ -61,6 +69,7 @@ impl ClientConfig {
             protocol_id: PROTOCOL_ID,
             private_key: private_key.value(),
             asset_folder: asset_folder.value(),
+            zone_file: Some(zone_file.value()).filter(|file| !file.is_empty()),
         })
     }
 }
@@ -76,6 +85,18 @@ mod tests {
 
     #[spec]
     fn client_config() {
+        given("a zone is set", || {
+            let env = env(&[("DAWN_ENV", "development"), ("DAWN_ZONE", "vale.ron")]);
+
+            when("config loads", || {
+                let config = ClientConfig::load(env).unwrap();
+
+                test("the client runs that zone", || {
+                    assert_eq!(config.zone_file.as_deref(), Some("vale.ron"));
+                });
+            });
+        });
+
         given("the development environment with no key", || {
             let env = env(&[("DAWN_ENV", "development")]);
 

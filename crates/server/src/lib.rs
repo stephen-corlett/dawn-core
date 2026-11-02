@@ -12,9 +12,8 @@ use config::ServerConfig;
 use core::time::Duration;
 use foundation::net::tick_duration;
 use lightyear::prelude::server::ServerPlugins;
-use movement::Surface;
 use movement::server::MovementServerPlugin;
-use protocol::{ProtocolPlugin, forest, movement_config};
+use protocol::{Ground, ProtocolPlugin};
 
 /// How long the main loop sleeps between updates, so an idle server doesn't
 /// spin a CPU core.
@@ -33,13 +32,16 @@ pub fn build_app(config: ServerConfig) -> App {
         tick_duration: tick_duration(),
     });
     app.add_plugins(ProtocolPlugin);
-    let movement = movement_config();
+    let ground = Ground::load(config.zone_file.as_deref()).expect("the zone can be loaded");
     app.add_plugins((
         MovementServerPlugin {
-            config: movement,
-            surface: Surface(forest(&movement)),
+            config: ground.movement_config(),
+            surface: ground.surface(),
         },
-        network::ServerNetworkPlugin { config },
+        network::ServerNetworkPlugin {
+            config,
+            start: ground.start(),
+        },
     ));
     app
 }

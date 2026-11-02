@@ -2,13 +2,13 @@ use bevy::gilrs::GilrsPlugin;
 use bevy::prelude::*;
 use clap::Parser;
 use client::config::ClientConfig;
-use client::look::{avatar_plugin, world_plugin};
+use client::look::{avatar_plugin, world_plugin, zone_plugin};
 use client::movement_plugin;
 use client::network::ClientNetworkPlugin;
 use core::net::SocketAddr;
 use foundation::net::tick_duration;
 use lightyear::prelude::client::ClientPlugins;
-use protocol::{ProtocolPlugin, forest, movement_config};
+use protocol::{Ground, ProtocolPlugin};
 use std::process::ExitCode;
 
 #[derive(Parser)]
@@ -61,13 +61,22 @@ fn main() -> ExitCode {
         tick_duration: tick_duration(),
     });
     app.add_plugins(ProtocolPlugin);
-    let forest = forest(&movement_config());
+    let ground = match Ground::load(config.zone_file.as_deref()) {
+        Ok(ground) => ground,
+        Err(error) => {
+            eprintln!("client: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
     app.add_plugins((
         ClientNetworkPlugin { config },
-        movement_plugin(forest.clone()),
-        world_plugin(forest),
+        movement_plugin(&ground),
         avatar_plugin(),
     ));
+    match ground {
+        Ground::Forest(forest) => app.add_plugins(world_plugin(forest)),
+        Ground::Zone(zone) => app.add_plugins(zone_plugin(zone)),
+    };
     app.run();
     ExitCode::SUCCESS
 }

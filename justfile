@@ -10,6 +10,10 @@ default:
 dev clients="2":
     cargo xtask dev --clients {{clients}}
 
+# Walk a zone in the real game, for example: just dev-zone crates/world/assets/zones/sample.ron
+dev-zone $DAWN_ZONE clients="1":
+    cargo xtask dev --clients {{clients}}
+
 # Run the server on its own
 server:
     cargo run -p server
@@ -21,6 +25,14 @@ client id="1":
 # Run one game module's sandbox, for example: just sandbox movement
 sandbox name:
     cargo run -p {{name}} --example sandbox --all-features --features sandbox_kit/dev
+
+# Capture a zone from above and from a player's eye, for example: just zone-view crates/world/assets/zones/sample.ron ../shots
+zone-view shape folder:
+    cargo run -p world --example zone_view --all-features -- {{shape}} {{folder}}
+
+# Measure a zone against the world bible, for example: just zone-check crates/world/assets/zones/sample.ron
+zone-check shape:
+    cargo run -p world --example zone_check -- {{shape}}
 
 # Show art under the game's real mood, for example: just lookdev --capture ../shots
 lookdev *args:

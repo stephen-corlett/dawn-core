@@ -224,11 +224,13 @@ docs/world/zones/<zone>.md  Why everything is where it is.
 | Skills, templates, and this document | Done | Everything |
 | World bible, `docs/world/bible.md` | Done | Gate 1 |
 | Scale test, [report](world/scale-test.md) | Done for frame rate. Motion and the real game are unproven. | Gate 3 |
-| Zone data: `Zone` and `ZoneShape` in `world` | Done, but the game still runs the forest | Gate 3 |
+| Zone data: `Zone` and `ZoneShape` in `world`, with landmarks, places, and routes | Done | Gate 3 |
 | Solids in a spatial index | Done | Gate 3 |
-| Far view: ground level of detail and forest stand-ins | Proven in the scale test, not in the game | Gate 3 |
-| `zone-view`: top-down maps, and views from a player's eye at named places | Not built | Gates 3 to 6 |
-| `zone-check`: route times, sight graph, and gaps between beats | Not built | Gates 3 and 4 |
+| Far ground: `ZoneClientPlugin` in `world` | Done. Tile changes haven't been judged in motion. | Gate 3 |
+| A zone in the game: `just dev-zone <shape>` | Done. The forest stays the default, and a blockout's fog passes its shadows. | Gate 3 |
+| `zone-view`: `just zone-view <shape> <folder>` | Done | Gates 3 to 6 |
+| `zone-check`: `just zone-check <shape>` | Done. It counts landmarks, and sites wait for gate 4. | Gates 3 and 4 |
+| Forest stand-ins past the near trees | Proven in the scale test, not built | Gate 5 |
 | Dressing separated from shape | Not built | Gate 5 |
 | A mood per zone | Not built | Gate 5 |
 | Fog that follows a place | Not built | Gate 5 |
@@ -243,11 +245,10 @@ Build in that order.
 
 1. Sign off the world bible.
 2. Run gates 1 and 2 for the first zone. They need nothing built.
-3. Build the far view, `zone-view`, and `zone-check`.
-4. Run gate 3 on a calibration zone of about 3 km, with a 10-minute route holding the arrival, the
+3. Run gate 3 on a calibration zone of about 3 km, with a 10-minute route holding the arrival, the
    hub, and one landmark.
-5. Take that through gate 7, and fix this process using what went wrong.
-6. Only then build at full size.
+4. Take that through gate 7, and fix this process using what went wrong.
+5. Only then build at full size.
 
 [cascades]: https://docs.unity3d.com/2018.2/Documentation/Manual/DirLightShadows.html
 [bevy-cascade]: https://doc.qu1x.dev/bevy_trackball/bevy/light/cascade/index.html

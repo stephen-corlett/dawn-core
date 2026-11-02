@@ -12,17 +12,24 @@ use lightyear::prelude::*;
 use movement::{Dodge, PlayerPosition, Sneaking};
 use test_support::{count, local_addr, prepare, run_until};
 
-fn server_app(port: u16) -> App {
+const SAMPLE_ZONE: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../world/assets/zones/sample.ron"
+);
+
+fn server_app(port: u16, zone_file: Option<&str>) -> App {
     prepare(build_app(ServerConfig {
         bind_addr: local_addr(port),
+        zone_file: zone_file.map(String::from),
         ..ServerConfig::dev_default()
     }))
 }
 
-fn client_app(port: u16, client_id: u64) -> App {
+fn client_app(port: u16, client_id: u64, zone_file: Option<&str>) -> App {
     let mut app = build_headless_app(ClientConfig {
         client_id,
         server_addr: local_addr(port),
+        zone_file: zone_file.map(String::from),
         ..ClientConfig::dev_default()
     });
     app.insert_resource(ButtonInput::<KeyCode>::default());
@@ -31,9 +38,14 @@ fn client_app(port: u16, client_id: u64) -> App {
 
 /// A server and two clients that have each found the other's player.
 fn connected_clients(port: u16) -> (App, App, App) {
-    let mut server = server_app(port);
-    let mut first = client_app(port, 1);
-    let mut second = client_app(port, 2);
+    connected_clients_on(port, None)
+}
+
+/// The same, on a zone if one is named.
+fn connected_clients_on(port: u16, zone_file: Option<&str>) -> (App, App, App) {
+    let mut server = server_app(port, zone_file);
+    let mut first = client_app(port, 1, zone_file);
+    let mut second = client_app(port, 2, zone_file);
     run_until(
         &mut [&mut server, &mut first, &mut second],
         "each client seeing the other",
@@ -54,6 +66,16 @@ fn hold_keys(app: &mut App, keys: &[KeyCode]) {
     }
 }
 
+/// Where the first player is on the server.
+fn server_position(app: &mut App) -> Vec3 {
+    app.world_mut()
+        .query_filtered::<&PlayerPosition, With<PlayerId>>()
+        .iter(app.world())
+        .next()
+        .expect("a player exists")
+        .0
+}
+
 /// Whether a client sees a remote player whose component passes a check.
 fn remote_player_has<C: Component>(app: &mut App, check: impl Fn(&C) -> bool) -> bool {
     app.world_mut()
@@ -64,6 +86,31 @@ fn remote_player_has<C: Component>(app: &mut App, check: impl Fn(&C) -> bool) ->
 
 #[spec]
 fn gameplay() {
+    given("two connected clients in a zone", || {
+        let (mut server, mut first, mut second) = connected_clients_on(5104, Some(SAMPLE_ZONE));
+        let start = server_position(&mut server);
+
+        when("the first player holds W", || {
+            hold_keys(&mut first, &[KeyCode::KeyW]);
+
+            test(
+                "the second client sees them walk the zone, far from the origin",
+                || {
+                    assert!(start.xz().length() > 1_000.0, "{start}");
+                    run_until(
+                        &mut [&mut server, &mut first, &mut second],
+                        "second client seeing the first client move",
+                        |apps| {
+                            remote_player_has::<PlayerPosition>(apps[2], |position| {
+                                position.0.z < start.z - 1.0
+                            })
+                        },
+                    );
+                },
+            );
+        });
+    });
+
     given("two connected clients that can see each other", || {
         let (mut server, mut first, mut second) = connected_clients(5101);
 

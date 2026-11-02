@@ -15,12 +15,15 @@ const READY_LINE: &str = "DAWN_SERVER_READY";
 
 pub struct ServerNetworkPlugin {
     pub config: ServerConfig,
+    /// Where new players appear.
+    pub start: Vec3,
 }
 
 impl Plugin for ServerNetworkPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(ReplicationMetadata::new(SEND_INTERVAL));
         app.insert_resource(Settings(self.config.clone()));
+        app.insert_resource(PlayerStart(self.start));
         app.add_systems(Startup, start_server);
         app.add_observer(announce_ready);
         app.add_observer(handle_new_link);
@@ -30,6 +33,9 @@ impl Plugin for ServerNetworkPlugin {
 
 #[derive(Resource)]
 struct Settings(ServerConfig);
+
+#[derive(Resource)]
+struct PlayerStart(Vec3);
 
 fn start_server(mut commands: Commands, settings: Res<Settings>) {
     let settings = &settings.0;
@@ -65,6 +71,7 @@ fn handle_new_link(trigger: On<Add<LinkOf>>, mut commands: Commands) {
 fn spawn_player(
     trigger: On<Add<Connected>>,
     clients: Query<&RemoteId, With<ClientOf>>,
+    start: Res<PlayerStart>,
     mut commands: Commands,
 ) {
     let Ok(client_id) = clients.get(trigger.entity) else {
@@ -74,7 +81,7 @@ fn spawn_player(
     commands.spawn((
         Name::from("Player"),
         PlayerId(client_id),
-        PlayerPosition::default(),
+        PlayerPosition(start.0),
         Replicate::to_clients(NetworkTarget::All),
         // The owner predicts their own character and interpolates everyone else's.
         PredictionTarget::to_clients(NetworkTarget::Single(client_id)),

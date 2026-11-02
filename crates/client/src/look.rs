@@ -8,8 +8,10 @@ use avatar::client::{
 use bevy::prelude::*;
 use core::f32::consts::PI;
 use std::sync::Arc;
-use world::Forest;
-use world::client::{GroundPalette, GroundTexture, Mood, WorldClientPlugin};
+use world::client::{
+    GroundPalette, GroundTexture, Mood, WorldClientPlugin, ZoneClientPlugin, ZoneGroundConfig,
+};
+use world::{Forest, Zone};
 
 const CHARACTER_PARTS: [&str; 3] = [
     "characters/Male_Ranger.gltf",
@@ -19,24 +21,57 @@ const CHARACTER_PARTS: [&str; 3] = [
 const ANIMATION_LIBRARY: &str = "animations/UAL1_Standard.glb";
 
 /// The world's mood: late, low sun through a cold, hazy forest.
+const FOREST_MOOD: Mood = Mood {
+    sun_color: Color::srgb(1.0, 0.8, 0.58),
+    sun_illuminance: 130_000.0,
+    sun_position: Vec3::new(45.0, 24.0, 18.0),
+    exposure_ev100: 14.0,
+    sky_light: 1.8,
+    fog_color: Color::srgb(0.42, 0.5, 0.53),
+    fog_start: 10.0,
+    fog_end: 85.0,
+    shadow_distance: 85.0,
+    shadow_cascades: 2,
+    shadow_resolution: 2048,
+    saturation: 0.78,
+    glow: 0.08,
+};
+
+/// A zone in blockout: grey land and shapes under the forest's light, with the air thin enough to
+/// judge sight lines. Three shadow layers reach as far as a tentpole is seen. Fog passes that,
+/// until fog that follows a place exists, so it's for blockouts only.
+pub fn zone_plugin(zone: Arc<Zone>) -> ZoneClientPlugin {
+    let (center, width) = zone.shape().extent();
+    ZoneClientPlugin {
+        zone,
+        ground: ZoneGroundConfig {
+            center,
+            size: width * 1.4,
+            tile_cells: 32,
+            deepest_level: 7,
+            detail: 1.5,
+            skirt_depth: 30.0,
+            refresh_distance: 8.0,
+            tiles_started_per_frame: 16,
+            view_limit: 12_000.0,
+            open_color: Color::srgb(0.55, 0.55, 0.52),
+            blocked_color: Color::srgb(0.22, 0.2, 0.2),
+        },
+        landmark_color: Color::srgb(0.75, 0.73, 0.7),
+        mood: Mood {
+            fog_start: 300.0,
+            fog_end: 9_000.0,
+            shadow_distance: 3_000.0,
+            shadow_cascades: 3,
+            ..FOREST_MOOD
+        },
+    }
+}
+
 pub fn world_plugin(forest: Arc<Forest>) -> WorldClientPlugin {
     WorldClientPlugin {
         forest,
-        mood: Mood {
-            sun_color: Color::srgb(1.0, 0.8, 0.58),
-            sun_illuminance: 130_000.0,
-            sun_position: Vec3::new(45.0, 24.0, 18.0),
-            exposure_ev100: 14.0,
-            sky_light: 1.8,
-            fog_color: Color::srgb(0.42, 0.5, 0.53),
-            fog_start: 10.0,
-            fog_end: 85.0,
-            shadow_distance: 85.0,
-            shadow_cascades: 2,
-            shadow_resolution: 2048,
-            saturation: 0.78,
-            glow: 0.08,
-        },
+        mood: FOREST_MOOD,
         ground: GroundPalette {
             moss: Color::srgb(0.85, 0.9, 0.8),
             grass: Color::srgb(1.0, 0.98, 0.85),
@@ -191,6 +226,25 @@ mod tests {
 
                 test("it can play fast enough to keep the feet planted", || {
                     assert!(rate <= clip.fastest_rate, "the clip needs a rate of {rate}");
+                });
+            });
+
+            when("a zone's mood is inspected", || {
+                let shape = include_str!("../../world/assets/zones/sample.ron");
+                let shape = world::ZoneShape::parse(shape).unwrap();
+                let plugin = zone_plugin(Arc::new(Zone::new(shape, Vec::new())));
+
+                test("the far land can be seen past the old fog", || {
+                    assert!(plugin.ground.view_limit > 3_000.0);
+                    assert!(plugin.mood.fog_end > 3_000.0);
+                });
+
+                test("shadows reach as far as a tentpole is seen", || {
+                    assert_eq!(plugin.mood.shadow_distance, 3_000.0);
+                });
+
+                test("the ground runs past everything authored", || {
+                    assert!(plugin.ground.size > plugin.zone.shape().extent().1);
                 });
             });
 

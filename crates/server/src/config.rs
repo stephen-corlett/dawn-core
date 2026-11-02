@@ -10,6 +10,8 @@ pub struct ServerConfig {
     pub bind_addr: SocketAddr,
     pub protocol_id: u64,
     pub private_key: [u8; 32],
+    /// The zone shape to run instead of the forest. Clients need the same file.
+    pub zone_file: Option<String>,
 }
 
 impl ServerConfig {
@@ -39,12 +41,19 @@ impl ServerConfig {
                 .dev_default(DEV_PRIVATE_KEY)
                 .forbid_in_production(DEV_PRIVATE_KEY),
         );
+        let zone_file = env.read(
+            "DAWN_ZONE",
+            parsed::<String>()
+                .desc("Zone shape file to run instead of the forest")
+                .default(String::new()),
+        );
         env.validate()?;
 
         Ok(Self {
             bind_addr: bind_addr.value(),
             protocol_id: PROTOCOL_ID,
             private_key: private_key.value(),
+            zone_file: Some(zone_file.value()).filter(|file| !file.is_empty()),
         })
     }
 }
@@ -60,6 +69,30 @@ mod tests {
 
     #[spec]
     fn server_config() {
+        given("no zone is set", || {
+            let env = env(&[("DAWN_ENV", "development")]);
+
+            when("config loads", || {
+                let config = ServerConfig::load(env).unwrap();
+
+                test("the server runs the forest", || {
+                    assert_eq!(config.zone_file, None);
+                });
+            });
+        });
+
+        given("a zone is set", || {
+            let env = env(&[("DAWN_ENV", "development"), ("DAWN_ZONE", "vale.ron")]);
+
+            when("config loads", || {
+                let config = ServerConfig::load(env).unwrap();
+
+                test("the server runs that zone", || {
+                    assert_eq!(config.zone_file.as_deref(), Some("vale.ron"));
+                });
+            });
+        });
+
         given("the development environment with no key", || {
             let env = env(&[("DAWN_ENV", "development")]);
 
