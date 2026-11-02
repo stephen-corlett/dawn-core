@@ -257,6 +257,7 @@ Choices a person made, and why. Only a person adds to this list.
   places, and a lower starting camera.
 - **2026-11-02, the zone's size:** "So one thing I'd say is for a starting zone 5km might be too long.
   Maybe we should be looking more at 3km." Then "Yes, scale to 60%".
+- **2026-11-02, gate 3:** "Gate 3 passes", at 60%. That also accepts gate 2's numbers at the new size.
 
 ## Gate log
 
@@ -1404,7 +1405,7 @@ closed. That doesn't show that nothing traps a player. A walk should check:
 
 ### Gate 3: zone-design, scaled to 60%, 2026-11-02
 
-- **Result:** Needs decision. A person asked for this, and nobody has walked the new size yet.
+- **Result:** Passed. A person walked the slice at this size and passed the gate, as the Decisions say.
 - **Evidence:** `just zone-check assets/zones/oakhallow/shape.ron`, and `just zone-view` with 58 views,
   57 at 450 to 549 frames per second and one at 230, which was not investigated. The first fell's
   `in_game` capture shows the oak as a clear spire. The paper model was rerun at the new size for
