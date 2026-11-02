@@ -212,8 +212,87 @@ anything else clients must never see stay out of this file, because the reposito
 
 Gate 5.
 
-- **Kits:** Which ones, and which are new. Each new kit or asset gets an art brief.
-- **Art briefs:** Links to each one in `docs/art/briefs/`.
+The back wood's plan is proposed and waits on a person. Only the committed first pass is in the game.
+See "Gate 5: zone-dressing, back wood, plan" in the gate log for the evidence and the choices.
+
+- **Kits:** `assets/kits/` doesn't exist yet. Today's art in `assets/nature/` and `assets/ground/` is the
+  forest biome. New: rural human culture, fell biome, and Oakhallow signature, as the atlas says, and
+  sacks in a common kit.
+- **Art briefs:** None yet. `art-integration` writes them from the requests below.
+
+| Thing | Kit | What exists | What's missing |
+|---|---|---|---|
+| The wood | Forest biome | Common, twisted, and dead trees, rocks, undergrowth | Green crowns on the twisted trees and bushes, and a better far tree |
+| The swineherd's holding | Rural human culture | Grey blocks | House, pen rails, burst rails |
+| The torn collar | Signature | A dead tree, if one scales down to a 2.4 m snag | Bell collar, scrape, and the bell's sound |
+| The smokehouse | Rural human culture, common | Grey blocks | Smokehouse, forced door, snapped bar, sacks |
+| The rooted ground | Signature | Trees to build the trunk from | Furrows, rubbed trunk |
+| The last stump | Fell biome, signature | Trees to build the spared oak from | Stump, cut trunk, crown's mark |
+| The great oak, seen from the first fell | Signature | A grey cone | Hero oak, later |
+| Stump knoll, seen from the first fell | Fell biome | Bare ground | Stumps and bramble, later |
+
+- **Scatter, as proposed:**
+  - **Where forests stop:** The back wood stops at the dressing's outline, with the last stump just past
+    it. The first fell stays bare of trees, and so does every slope the fells cover.
+  - **The old wood:** It stands on blocked land, so nobody walks in it. It's seen as a dark mass that
+    walls the fells, and only trees are planted there, because anything smaller would never be seen.
+  - **What grows where:** Common trees are the wood, with twisted and dead trees as a minority.
+    Undergrowth stays under the trees and off the path.
+  - **Around lures:** Clear each site part, not one circle around the site. The smokehouse's circle is 54
+    m in radius, which opens a clearing about 108 m across in a wood meant to be close.
+  - **Bright scatter:** Red bushes and the purple ground plants draw the eye more than the sites do, and
+    nothing scattered may lure a player. Bushes go green with request 1, and the purple plants come out.
+  - **Named gaps to add:** The house from the spawn point, because the trial's trees cover it. The
+    chimney's gap of light, which runs along the sacks, because they lead towards the sun.
+- **Mood, as proposed:** Warm air over today's sun. Open air `(0.66, 0.57, 0.42)` from 300 m to 9 km,
+  and wood air `(0.50, 0.44, 0.33)` from 12 to 120 m, so the wood is darker and the fell brighter. It
+  needs a person's choice, and then a section of its own in the art bible, because the forest's
+  signed-off images carry the same cold fog that this replaces.
+
+### Art requests
+
+Each is a starting point for `art-integration`. A new kit starts with a calibration batch of three
+models, so each group's first three are its batch.
+
+| # | Request | Purpose | Kit | Size | Seen from |
+|---|---|---|---|---|---|
+| 1 | Green twisted-tree crowns and bushes | Replaces the red that fights the brief's muted greens | Forest biome | A texture, or new model files that use it | 5 m to the fog |
+| 2 | Far tree | Reads as a wood, not as separate shapes | Forest biome | 11 to 17 m tall | 110 m to 3 km |
+| 3 | Swineherd's house | Someone lives here | Rural human culture | 9 by 7 by 5 m | 40 m at spawn, then 5 m |
+| 4 | Pen rails, whole and burst | It burst from inside, at the corner facing the path | Rural human culture | 16 m and 7 m runs, 1.1 m tall | 40 m, then 5 m |
+| 5 | Smokehouse | The first look at how little is left | Rural human culture | 5 by 5 by 4 m, with a 7.5 m chimney | 78 m through fog, then 5 m |
+| 6 | Forced door and snapped bar | Someone forced it | Rural human culture | 2.2 m door, 1.6 m bar | 12 m |
+| 7 | Sacks, whole and split | A trail back to the path | Common | 1 by 0.7 m | 30 m, then 5 m |
+| 8 | Torn bell collar | Tells the story once a player is there | Signature | 0.7 m | 12 m, then 2 m |
+| 9 | Rubbed trunk | The marks are too high for any pig | Signature | A standing tree, bare from about 1.5 to 2.6 m | 59 m |
+| 10 | Tree with the crown's mark | It was marked and never cut | Signature | A standing tree | 59 m |
+| 11 | Furrows and scrape | Something heavy passed, and pigs have been here | Signature | 6 to 9 m long, under 0.5 m tall | 59 m, and 12 m for the scrape |
+| 12 | Oak stump | The felling stopped here, and it's the fells' main shape | Fell biome | 1.8 m wide, 1 m tall | 59 m, and hundreds on the fells |
+| 13 | Cut trunk | Left in the middle of the job | Fell biome | 10 m long, 1 m tall | 59 m |
+| 14 | Bramble | The fell starts at the wood's edge | Fell biome | About 1 m tall | 50 m |
+| 15 | Bell | The collar's lure | Sound | One swinging bell | 52 m by ear |
+| 16 | Town smoke | The first fell's second sight. Waits on the valley floor | Effect | 40 m column | 570 m, 61 pixels |
+| 17 | Hero oak | The tentpole. Waits on the oak spur | Signature | 120 m tall, 100 m crown, wedge 11 m wide | 1.8 km, and the wedge from 270 m |
+
+Requests 15 and 16 can't start yet. No approved library offers sound, and `docs/assets.md` covers only
+textures for generated art. Smoke needs an effect that isn't built.
+
+### Built first
+
+Art can't reach the game without these, and none is art:
+
+- A placed model per site part, in place of its grey block.
+- Sound at a point. The workspace turns Bevy's audio off, so this needs the feature and client code in
+  `world`.
+- An effect that isn't solid, for smoke.
+- A far tree's shape. `STAND_IN_RINGS` is a constant, and its thin trunk and high crown are the
+  balloons.
+- Clearing by site part, in `cleared_ground`.
+- Names that stop floating once a site has art. Gate 6's walker reads views, and "the torn collar"
+  over the spot would tell it the plan.
+
+### What earlier gates still owe
+
 - **Sight line to keep clear:** The line from the first fell (972, 1116) to the stump knoll (2100,
   618) stays clear of trees, as the Decisions say. Scatter must leave it open from the fell to the
   knoll's foot. With 15 m trees across the valley the knoll is 25 pixels there, under the 35-pixel
@@ -1572,3 +1651,122 @@ Nothing was changed to pass one.
   the walk with `just dev-zone`.
 - **Notes:** The misses above still stand. Gate 5 owes the wood, the lures, and art that tells the three
   vignettes apart.
+
+### Gate 5: zone-dressing, back wood, plan, 2026-11-02
+
+- **Result:** Needs decision. The art requests and proposed mood are in the Dressing section, and the
+  choices are below. The art pipeline and a person pass this gate.
+- **Evidence:** All outside the repository.
+  - The first dressing, at a29cf89, 73 views:
+    `C:\Users\scorl\AppData\Local\Temp\claude\D--Dev-ProjectDawnCore\b9d558fe-effd-4812-83c8-8aa07ac779c5\scratchpad\oakhallow\gate5\second`.
+  - Warm air alone, 73 views, with the same planting:
+    `C:\Users\scorl\AppData\Local\Temp\claude\D--Dev-ProjectDawnCore\b9d558fe-effd-4812-83c8-8aa07ac779c5\scratchpad\oakhallow\gate5\plan\straw`.
+  - A trial of the rest, 73 views:
+    `C:\Users\scorl\AppData\Local\Temp\claude\D--Dev-ProjectDawnCore\b9d558fe-effd-4812-83c8-8aa07ac779c5\scratchpad\oakhallow\gate5\plan\trial`.
+  - Each trial folder has its dressing, `log.txt`, and `fps.txt`. `plan\contrast.ps1` measured the
+    contrast below, and `plan\make-trial.js` built the trial's dressing.
+- **Notes:** No shape, dressing, or code changed, because no new art has passed the art pipeline. The
+  trial changed two lines of code for its run, the stand-in's rings and clearing by site part, and both
+  were put back. Every capture named here was opened. `zone-check` passes with the committed dressing
+  and with the trial, and every sight line keeps its size. Neither target nor limit moved.
+
+#### What the first dressing showed
+
+- **The wood is thinner than written:** It's written at 259 trees a hectare, and 105 plant. Twisted trees
+  go first, and their 8 m spacing shuts out most of what follows. Common trees reach 72 of their 210 a
+  hectare. So twisted trees are 27% of the wood, and their crowns are about half of what's in view.
+- **The smokehouse stands in a meadow:** Its site circle reaches the farthest sack, so 54 m is cleared
+  around it. The lure capture shows open ground where the wood should close in.
+- **The frame rate depends on where you stand:** The average hides it. In this run of the same planting,
+  49 open views average 553 and never drop under 500, and 24 views in the wood average 216, with 11
+  under the 200 target and a worst of 153. The agreed run's worst was 142.
+- **The home hides the oak, as it must:** The `in_game` capture shows only trees and fog in that
+  direction.
+
+#### Red crowns
+
+Red is the kit's own color. `forest.sh` paints new brushwork into every leaf texture and keeps its hue,
+so the recipe's "single green" can't change it. `Leaves_TwistedTree_C` is also what `Bush_Common` wears,
+which is where the red bushes come from. The signed-off clearing has a little of this red at the back.
+There it's a small accent among pines, and here it's half the view.
+
+| Option | Cost | Effect |
+|---|---|---|
+| New green texture, on new copies of the models | One recipe entry and six small model files, through `art-integration` | Fixes this wood. The default forest and its signed-off images don't change |
+| Re-bake the shared texture | One recipe change | Fixes both, and the art bible's on-style images need taking again |
+| Drop twisted trees and bushes from this dressing | Data only | Loses the gnarled trunks, the most oak-like shapes in the kit |
+| Keep them as a thin minority | Data only | Russet at 14 a hectare in the trial. It's still red, but it could suit a wood heading into winter |
+
+I'd take the first, with the last as a stopgap.
+
+#### Density and frame rate
+
+The trial asked for common trees at 90 a hectare and twisted at 15, with a real-tree reach of 110 m, since
+the wood's fog ends at 120. It also carries the old wood, the lower sun, and clearing by site part.
+
+| | First planting | Trial |
+|---|---|---|
+| Trees a hectare, as planted | 105 | 179 |
+| Wood views, average frames per second | 216 | 148 |
+| Wood views under 200, of 24 | 11 | 23 |
+| Worst view | 153 | 114 |
+| Open views, average | 553 | 537 |
+
+The trial's wood is what the brief asks for: close, with the path as the way on. It misses the 200
+target in nearly every view, and that's before characters and network. The target stands, so the
+plan needs a density between these, or a cheaper near tree. Trees 40 to 110 m away are the likely saving,
+and I haven't tested that. Neither row has been judged in motion.
+
+#### Far trees
+
+The trial's lower crown and wider, darker shapes removed the sticks and the gaps. From 500 m and more, in
+`main_town_west`, the wood reads as one mass. From about 120 m, in `first_fell_west`, it's rows of smooth
+domes. So the fix works far away, and it isn't finished close to. These shapes are also still too
+bright for the "dark blocks" the premise asks for.
+
+#### The old wood
+
+The trial plants only common trees on the blocked outline, at 30,313 trees and 70 a hectare each. Open
+views lost 16 frames on average. `upper_fell_crest_north` shows a wall of wood at last, and the
+first fell shows its top over the shoulder, running to the foot of the oak's hill. The oak itself stays
+clear. `the wood below the oak` is bare too, and needs the same.
+
+#### Mood against the brief
+
+Today's air is `(0.42, 0.5, 0.53)`, copied from the default forest, whose code calls it "cold". So the signed-off forest images have this haze too, and warm air is a change from them, not
+a return to them. I tested two.
+
+| | Today | A: straw | B: amber, lower sun |
+|---|---|---|---|
+| Open air | `0.42, 0.5, 0.53` | `0.66, 0.57, 0.42` | `0.72, 0.56, 0.36` |
+| Wood air | `0.42, 0.5, 0.53` | `0.50, 0.44, 0.33` | `0.52, 0.41, 0.27` |
+| Sun height | 26 degrees | 26 degrees | 18 degrees |
+| Oak against sky, first fell, 1.8 km | 50% | 46% | 47% |
+| Knoll against sky, first fell, 1.2 km | 81% | 79% | 85% |
+| Far ridge against horizon | 84% | 79% | 78% |
+
+Landmarks keep their contrast through either, on grey art, and the chimney still shows at 78 m. B is the
+closest to "low sun", with long shadows down the path, and its shadows at spawn are almost black. Whether
+they're readable can only be judged on the character, and `zone-view` doesn't draw one. A is the safer
+choice, and I'd start there. The oak hasn't been measured at 3 km, because the slice stops short of it.
+
+Warm air doesn't finish the job:
+
+- **The sky stays grey:** Its top half is grey-green in all three, and even B doesn't warm it. A mood has
+  no control over the sky, so that needs code.
+- **The wood's far edge is a flat band:** Past 120 m, trees are pure fog color against a sky that fog
+  doesn't touch, so they show as a jagged cut-out. Warm air recolors it and doesn't soften it.
+
+#### For a person to decide
+
+- What to do about the red: which of the four options above.
+- How close the wood should stand, given the frame rate: about 105 trees a hectare, about 179 with a
+  cheaper near tree, or something between.
+- Which mood: today's, A, B, or a mix, after walking it with a character.
+- Whether a far tree is enough as a better shape, or needs art of its own.
+- Whether the old wood's backdrop belongs to this calibration batch. It isn't in the Skeleton's regions,
+  but the back wood's last view depends on it.
+- Where a bell sound comes from. It could be made here by a script, recorded as "Made here", or a person
+  could add a sound library to `docs/assets.md`.
+- Which group of art requests goes first. I'd start with the wood's greens, then the signature group,
+  because the three vignettes that don't read in grey are what gate 4 left owing.
