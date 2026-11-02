@@ -24,3 +24,10 @@ workspace = true
 [[example]]
 name = "sandbox"
 required-features = ["client"]
+
+[[example]]
+name = "zone_view"
+required-features = ["client"]
+
+[[example]]
+name = "zone_check"

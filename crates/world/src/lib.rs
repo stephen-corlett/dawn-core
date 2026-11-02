@@ -6,6 +6,7 @@
 //! [`WorldConfig`], so the client and server agree on it without sending it over the
 //! network. The `client` feature adds what's only for looking at.
 
+mod check;
 #[cfg(feature = "client")]
 pub mod client;
 mod forest;
@@ -14,8 +15,11 @@ mod solids;
 mod terrain;
 mod zone;
 
+pub use check::{CheckRules, PlaceReport, RouteReport, Sighting, ZoneReport, check_zone};
 pub use forest::{Forest, PlacedProp};
-pub use shape::{BlockedLand, Detail, ShapeError, Stroke, StrokeAction, ZoneShape};
+pub use shape::{
+    BlockedLand, Detail, Landmark, Place, Route, ShapeError, Stroke, StrokeAction, ZoneShape,
+};
 pub use solids::{Solid, Solids};
 pub use zone::Zone;
 

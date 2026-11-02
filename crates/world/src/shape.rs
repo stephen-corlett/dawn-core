@@ -30,6 +30,50 @@ pub struct ZoneShape {
     /// Applied in order, so that a later stroke can change what an earlier one made.
     pub strokes: Vec<Stroke>,
     pub blocked: Vec<BlockedLand>,
+    /// The sights that draw a player, as plain grey shapes until they have art.
+    #[serde(default)]
+    pub landmarks: Vec<Landmark>,
+    /// Where a player stops and looks: arrivals, junctions, and lookouts.
+    #[serde(default)]
+    pub places: Vec<Place>,
+    /// The ways through the zone, which walk times are measured along.
+    #[serde(default)]
+    pub routes: Vec<Route>,
+}
+
+/// A sight players steer by. It's solid, and it stands on the ground wherever it's put.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Landmark {
+    pub name: String,
+    /// What this lures a player towards, or rewards them with.
+    pub why: String,
+    pub at: Point,
+    /// How far it rises above the ground it stands on.
+    pub height: f32,
+    /// How wide it is at the ground.
+    pub width: f32,
+}
+
+/// A named spot in the zone.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Place {
+    pub name: String,
+    /// Why a player would be here.
+    pub why: String,
+    pub at: Point,
+}
+
+/// A way through the zone, from one named place or landmark to another.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Route {
+    pub name: String,
+    /// Why a player would walk this way.
+    pub why: String,
+    /// The places and landmarks it passes, in order.
+    pub stops: Vec<String>,
 }
 
 /// Fine roughness on top of the strokes.
@@ -127,7 +171,10 @@ impl ZoneShape {
             .strokes
             .iter()
             .map(|stroke| (&stroke.name, &stroke.why))
-            .chain(self.blocked.iter().map(|land| (&land.name, &land.why)));
+            .chain(self.blocked.iter().map(|land| (&land.name, &land.why)))
+            .chain(self.landmarks.iter().map(|sight| (&sight.name, &sight.why)))
+            .chain(self.places.iter().map(|place| (&place.name, &place.why)))
+            .chain(self.routes.iter().map(|route| (&route.name, &route.why)));
         for (name, why) in reasons {
             if name.trim().is_empty() {
                 problems.push("something has no name".to_string());
@@ -155,7 +202,52 @@ impl ZoneShape {
                 problems.push(format!("{}: an outline needs three points", land.name));
             }
         }
+        for sight in &self.landmarks {
+            if sight.height <= 0.0 || sight.width <= 0.0 {
+                problems.push(format!("{}: a landmark needs a size", sight.name));
+            }
+        }
+        for route in &self.routes {
+            if route.stops.len() < 2 {
+                problems.push(format!("{}: a route needs two stops", route.name));
+            }
+            for stop in &route.stops {
+                if self.position_of(stop).is_none() {
+                    problems.push(format!("{}: no place called {stop}", route.name));
+                }
+            }
+        }
         problems
+    }
+
+    /// Where a named place or landmark is.
+    pub fn position_of(&self, name: &str) -> Option<Vec2> {
+        let place = self.places.iter().find(|place| place.name == name);
+        let sight = self.landmarks.iter().find(|sight| sight.name == name);
+        place
+            .map(|place| place.at)
+            .or(sight.map(|sight| sight.at))
+            .map(point)
+    }
+
+    /// The middle and width of the smallest square holding everything authored in the zone.
+    pub fn extent(&self) -> (Vec2, f32) {
+        let points = self
+            .strokes
+            .iter()
+            .flat_map(|stroke| &stroke.line)
+            .chain(self.blocked.iter().flat_map(|land| &land.outline))
+            .chain(self.landmarks.iter().map(|sight| &sight.at))
+            .chain(self.places.iter().map(|place| &place.at))
+            .map(|&at| point(at));
+        let (low, high) = points.fold(
+            (Vec2::splat(f32::MAX), Vec2::splat(f32::MIN)),
+            |(low, high), at| (low.min(at), high.max(at)),
+        );
+        if low.x > high.x {
+            return (Vec2::ZERO, 0.0);
+        }
+        ((low + high) * 0.5, (high - low).max_element())
     }
 
     /// How high the ground is at a point.
@@ -368,6 +460,18 @@ mod tests {
             });
         });
 
+        given("the sample zone that the tools are tried on", || {
+            let text = include_str!("../assets/zones/sample.ron");
+
+            when("it's read", || {
+                let shape = ZoneShape::parse(text);
+
+                test("it's valid", || {
+                    assert!(shape.is_ok(), "{shape:?}");
+                });
+            });
+        });
+
         given("text with a misspelled field", || {
             let text = SHAPE.replace("base_height", "base_hieght");
 
@@ -389,6 +493,82 @@ mod tests {
 
                 test("it lists them all", || {
                     assert_eq!(shown, "invalid zone shape: one; two");
+                });
+            });
+        });
+    }
+
+    #[spec]
+    fn sights_and_routes() {
+        given("a shape with a landmark, a place, and a route", || {
+            let tail = r#"
+                landmarks: [
+                    Landmark(name: "the oak", why: "Draws the eye", at: (10.0, 20.0),
+                        height: 120.0, width: 40.0),
+                ],
+                places: [Place(name: "the gate", why: "The arrival", at: (-400.0, 0.0))],
+                routes: [
+                    Route(name: "the road", why: "The way in",
+                        stops: ["the gate", "the oak"]),
+                ],
+            )"#;
+            let text = format!("{}{tail}", SHAPE.trim_end().trim_end_matches(')'));
+
+            when("it's read", || {
+                let shape = ZoneShape::parse(&text).unwrap();
+
+                test("places and landmarks can both be found by name", || {
+                    assert_eq!(shape.position_of("the gate"), Some(Vec2::new(-400.0, 0.0)));
+                    assert_eq!(shape.position_of("the oak"), Some(Vec2::new(10.0, 20.0)));
+                    assert_eq!(shape.position_of("the sea"), None);
+                });
+
+                test("its extent holds everything authored", || {
+                    let (middle, width) = shape.extent();
+                    assert_eq!(middle, Vec2::new(-50.0, 250.0));
+                    assert_eq!(width, 700.0);
+                });
+            });
+
+            when("a route names a place that doesn't exist", || {
+                let found = problems(&text.replace("\"the oak\"]", "\"the sea\"]")).join("\n");
+
+                test("it's reported", || {
+                    assert!(found.contains("no place called the sea"), "{found}");
+                });
+            });
+
+            when("a route has one stop", || {
+                let broken = text.replace(
+                    "stops: [\"the gate\", \"the oak\"]",
+                    "stops: [\"the gate\"]",
+                );
+                let found = problems(&broken).join("\n");
+
+                test("it's reported", || {
+                    assert!(found.contains("needs two stops"), "{found}");
+                });
+            });
+
+            when("a landmark has no size", || {
+                let found = problems(&text.replace("height: 120.0", "height: 0.0")).join("\n");
+
+                test("it's reported", || {
+                    assert!(found.contains("needs a size"), "{found}");
+                });
+            });
+        });
+
+        given("a shape with nothing authored", || {
+            let mut shape = shape();
+            shape.strokes.clear();
+            shape.blocked.clear();
+
+            when("its extent is asked for", || {
+                let extent = shape.extent();
+
+                test("it's empty", || {
+                    assert_eq!(extent, (Vec2::ZERO, 0.0));
                 });
             });
         });

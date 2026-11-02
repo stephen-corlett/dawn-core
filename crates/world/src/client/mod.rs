@@ -1,15 +1,42 @@
 //! Draws the world: the ground, everything growing on it, and its mood.
 
 mod ground;
+mod landmarks;
 mod mood;
 mod props;
+mod zone_ground;
 
 pub use ground::{GroundPalette, GroundTexture};
 pub use mood::Mood;
+pub use zone_ground::ZoneGroundConfig;
 
-use crate::Forest;
+use crate::{Forest, Zone};
 use bevy::prelude::*;
 use std::sync::Arc;
+
+/// Draws a zone as a blockout: its ground out to the horizon, and its mood.
+pub struct ZoneClientPlugin {
+    pub zone: Arc<Zone>,
+    pub ground: ZoneGroundConfig,
+    pub landmark_color: Color,
+    pub mood: Mood,
+}
+
+impl Plugin for ZoneClientPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_plugins((
+            zone_ground::ZoneGroundPlugin {
+                zone: self.zone.clone(),
+                config: self.ground.clone(),
+            },
+            landmarks::LandmarksPlugin {
+                zone: self.zone.clone(),
+                color: self.landmark_color,
+            },
+            mood::MoodPlugin { mood: self.mood },
+        ));
+    }
+}
 
 pub struct WorldClientPlugin {
     pub forest: Arc<Forest>,
@@ -37,7 +64,7 @@ impl Plugin for WorldClientPlugin {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Planting, WorldConfig};
+    use crate::{Planting, WorldConfig, ZoneShape};
     use bdd::spec;
     use bevy::light::atmosphere::ScatteringMedium;
 
@@ -113,6 +140,42 @@ mod tests {
                 test("the ground, props, and sun all appear", || {
                     assert_eq!(ground.iter(app.world()).count(), 1);
                     assert!(props.iter(app.world()).count() > 0);
+                    assert_eq!(suns.iter(app.world()).count(), 1);
+                });
+            });
+        });
+
+        given("a client with the zone plugin", || {
+            let shape = include_str!("../../assets/zones/sample.ron");
+            let mut app = App::new();
+            app.add_plugins((TaskPoolPlugin::default(), AssetPlugin::default()));
+            app.init_asset::<Mesh>();
+            app.init_asset::<StandardMaterial>();
+            app.init_asset::<ScatteringMedium>();
+            app.add_plugins(ZoneClientPlugin {
+                zone: Arc::new(Zone::new(ZoneShape::parse(shape).unwrap(), Vec::new())),
+                ground: ZoneGroundConfig {
+                    center: Vec2::ZERO,
+                    size: 1000.0,
+                    tile_cells: 2,
+                    deepest_level: 1,
+                    detail: 1.0,
+                    skirt_depth: 5.0,
+                    view_limit: 2_000.0,
+                    refresh_distance: 10.0,
+                    tiles_started_per_frame: 4,
+                    open_color: Color::WHITE,
+                    blocked_color: Color::BLACK,
+                },
+                landmark_color: Color::WHITE,
+                mood: plugin().mood,
+            });
+
+            when("it starts", || {
+                app.update();
+                let mut suns = app.world_mut().query::<&DirectionalLight>();
+
+                test("the zone has a sun", || {
                     assert_eq!(suns.iter(app.world()).count(), 1);
                 });
             });

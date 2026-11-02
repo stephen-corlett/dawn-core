@@ -10,7 +10,12 @@ pub struct Zone {
 }
 
 impl Zone {
-    pub fn new(shape: ZoneShape, solids: Vec<Solid>) -> Self {
+    /// Landmarks are solid as well as the things passed in, so nobody walks through a tower.
+    pub fn new(shape: ZoneShape, mut solids: Vec<Solid>) -> Self {
+        solids.extend(shape.landmarks.iter().map(|sight| Solid {
+            center: Vec2::new(sight.at.0, sight.at.1),
+            radius: sight.width * 0.5,
+        }));
         Self {
             shape,
             solids: Solids::new(solids),
@@ -55,6 +60,29 @@ mod tests {
             ],
         )
     "#;
+
+    #[spec]
+    fn landmarks_are_solid() {
+        given("a zone with a landmark", || {
+            let mut shape = ZoneShape::parse(SHAPE).unwrap();
+            shape.landmarks.push(crate::Landmark {
+                name: "the oak".into(),
+                why: "Draws the eye".into(),
+                at: (-100.0, 0.0),
+                height: 120.0,
+                width: 40.0,
+            });
+            let zone = Zone::new(shape, Vec::new());
+
+            when("a body walks into it", || {
+                let pushed = zone.push_out(Vec2::new(-90.0, 0.0), 0.5);
+
+                test("it stops at the landmark's edge", || {
+                    assert_eq!(pushed, Vec2::new(-79.5, 0.0));
+                });
+            });
+        });
+    }
 
     #[spec]
     fn walking_a_zone() {
