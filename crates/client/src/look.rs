@@ -62,6 +62,7 @@ pub fn zone_plugin(zone: Arc<Zone>) -> ZoneClientPlugin {
             place_radius: 20.0,
         },
         landmark_color: Color::srgb(0.75, 0.73, 0.7),
+        site_color: Color::srgb(0.68, 0.66, 0.62),
         place_labels: PlaceLabelConfig {
             height: 3.0,
             reach: 800.0,

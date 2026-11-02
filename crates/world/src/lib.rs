@@ -15,11 +15,13 @@ mod solids;
 mod terrain;
 mod zone;
 
-pub use check::{CheckRules, PlaceReport, RouteReport, Sighting, ZoneReport, check_zone};
+pub use check::{
+    CheckRules, PlaceReport, RouteReport, Sighting, SiteReport, ZoneReport, check_zone,
+};
 pub use forest::{Forest, PlacedProp};
 pub use shape::{
-    BlockedLand, Detail, Landmark, Place, Route, ShapeError, Stroke, StrokeAction, ZoneShape,
-    yaw_towards,
+    BlockedLand, Detail, Landmark, Place, Route, ShapeError, Site, SiteKind, SitePart, Stroke,
+    StrokeAction, ZoneShape, yaw_towards,
 };
 pub use solids::{Solid, Solids};
 pub use zone::Zone;

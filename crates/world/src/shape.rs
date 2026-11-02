@@ -2,7 +2,7 @@
 //! Every stroke and blocked area has a name and a reason, because a zone is a list of decisions
 //! that a person can read and change. See docs/zone-pipeline.md.
 
-use crate::terrain;
+use crate::{Solid, terrain};
 use bevy::prelude::*;
 use serde::Deserialize;
 use std::collections::HashSet;
@@ -36,6 +36,9 @@ pub struct ZoneShape {
     /// Where a player stops and looks: arrivals, junctions, and lookouts.
     #[serde(default)]
     pub places: Vec<Place>,
+    /// What a player finds by exploring, as plain grey blocks until they have art.
+    #[serde(default)]
+    pub sites: Vec<Site>,
     /// The ways through the zone, which walk times are measured along.
     #[serde(default)]
     pub routes: Vec<Route>,
@@ -67,6 +70,50 @@ pub struct Place {
     /// Why a player would be here.
     pub why: String,
     pub at: Point,
+}
+
+/// Something a player finds by exploring. Rewards and spawns never go here, because clients read
+/// this and the repository is public.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Site {
+    pub name: String,
+    /// What lures a player here, and the story it shows.
+    pub why: String,
+    pub kind: SiteKind,
+    /// The middle of it, which is what a player walks towards.
+    pub at: Point,
+    /// Where a player first sees it, which is where its lure is judged from.
+    pub seen_from: Point,
+    pub parts: Vec<SitePart>,
+}
+
+/// How much a site asks of a player. See "How much a zone holds" in docs/world/bible.md.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+pub enum SiteKind {
+    /// A place worth stopping at.
+    Site,
+    /// A small scene that a player reads in passing, with no text.
+    Vignette,
+}
+
+/// One grey block of a site, standing on the ground wherever it's put.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct SitePart {
+    /// What this block stands in for. A block nobody can name is rejected.
+    pub what: String,
+    pub at: Point,
+    pub width: f32,
+    pub depth: f32,
+    /// How far it rises above the ground it stands on.
+    pub height: f32,
+    /// How far it's turned around the vertical, in radians.
+    #[serde(default)]
+    pub turn: f32,
+    /// Whether a player walks over this, as with turned earth. Anything else is solid.
+    #[serde(default)]
+    pub walkable: bool,
 }
 
 /// A way through the zone, from one named place or landmark to another.
@@ -178,6 +225,7 @@ impl ZoneShape {
             .chain(self.blocked.iter().map(|land| (&land.name, &land.why)))
             .chain(self.landmarks.iter().map(|sight| (&sight.name, &sight.why)))
             .chain(self.places.iter().map(|place| (&place.name, &place.why)))
+            .chain(self.sites.iter().map(|site| (&site.name, &site.why)))
             .chain(self.routes.iter().map(|route| (&route.name, &route.why)));
         for (name, why) in reasons {
             if name.trim().is_empty() {
@@ -209,6 +257,19 @@ impl ZoneShape {
         for sight in &self.landmarks {
             if sight.height <= 0.0 || sight.width <= 0.0 {
                 problems.push(format!("{}: a landmark needs a size", sight.name));
+            }
+        }
+        for site in &self.sites {
+            if site.parts.is_empty() {
+                problems.push(format!("{}: a site needs a part", site.name));
+            }
+            for part in &site.parts {
+                if part.what.trim().is_empty() {
+                    problems.push(format!("{}: a part doesn't say what it is", site.name));
+                }
+                if part.width <= 0.0 || part.depth <= 0.0 || part.height <= 0.0 {
+                    problems.push(format!("{}: a part needs a size", site.name));
+                }
             }
         }
         for route in &self.routes {
@@ -265,6 +326,7 @@ impl ZoneShape {
             .chain(self.blocked.iter().flat_map(|land| &land.outline))
             .chain(self.landmarks.iter().map(|sight| &sight.at))
             .chain(self.places.iter().map(|place| &place.at))
+            .chain(self.sites.iter().map(|site| &site.at))
             .map(|&at| point(at));
         let (low, high) = points.fold(
             (Vec2::splat(f32::MAX), Vec2::splat(f32::MIN)),
@@ -296,6 +358,45 @@ impl ZoneShape {
         self.blocked
             .iter()
             .fold(at, |at, land| land.push_out(at, radius))
+    }
+}
+
+impl Site {
+    /// How far its tallest part rises above the ground.
+    pub fn height(&self) -> f32 {
+        self.parts
+            .iter()
+            .map(|part| part.height)
+            .fold(0.0, f32::max)
+    }
+
+    /// How wide a circle around its middle holds all of it.
+    pub fn width(&self) -> f32 {
+        let middle = point(self.at);
+        let reach = |circle: Solid| middle.distance(circle.center) + circle.radius;
+        let parts = self.parts.iter().flat_map(SitePart::footprint);
+        parts.map(reach).fold(0.0, f32::max) * 2.0
+    }
+}
+
+impl SitePart {
+    /// The circles that cover its ground: one, or a row along its longer side.
+    pub fn footprint(&self) -> Vec<Solid> {
+        let (sin, cos) = self.turn.sin_cos();
+        let (long, short, along) = if self.width >= self.depth {
+            (self.width, self.depth, Vec2::new(cos, -sin))
+        } else {
+            (self.depth, self.width, Vec2::new(sin, cos))
+        };
+        let count = (long / short).ceil() as u32;
+        let span = long - short;
+        let step = span / count.saturating_sub(1).max(1) as f32;
+        (0..count)
+            .map(|index| Solid {
+                center: point(self.at) + along * (index as f32 * step - span * 0.5),
+                radius: short * 0.5,
+            })
+            .collect()
     }
 }
 
@@ -609,6 +710,144 @@ mod tests {
 
                 test("it's reported", || {
                     assert!(found.contains("needs a size"), "{found}");
+                });
+            });
+        });
+
+        given("a shape with a site", || {
+            let tail = r#"
+                sites: [
+                    Site(name: "the pen", why: "It shows the sow broke out", kind: Site,
+                        at: (600.0, 0.0), seen_from: (500.0, 0.0),
+                        parts: [
+                            SitePart(what: "the fence", at: (610.0, 0.0),
+                                width: 8.0, depth: 2.0, height: 1.0),
+                            SitePart(what: "the post", at: (600.0, 0.0),
+                                width: 1.0, depth: 1.0, height: 3.0),
+                        ]),
+                ],
+            )"#;
+            let text = format!("{}{tail}", SHAPE.trim_end().trim_end_matches(')'));
+
+            when("it's read", || {
+                let shape = ZoneShape::parse(&text).unwrap();
+                let site = &shape.sites[0];
+
+                test("its height is its tallest part", || {
+                    assert_eq!(site.height(), 3.0);
+                });
+
+                test("its width reaches its farthest part", || {
+                    assert_eq!(site.width(), 28.0);
+                });
+
+                test("its extent counts it", || {
+                    let (middle, width) = shape.extent();
+                    assert_eq!(width, 600.0);
+                    assert_eq!(middle.x, 300.0);
+                });
+            });
+
+            when("a part doesn't say what it is", || {
+                let found = problems(&text.replace("the fence", " ")).join("\n");
+
+                test("it's reported", || {
+                    assert!(found.contains("doesn't say what it is"), "{found}");
+                });
+            });
+
+            when("a part has no size", || {
+                let found = problems(&text.replace("depth: 2.0", "depth: 0.0")).join("\n");
+
+                test("it's reported", || {
+                    assert!(found.contains("a part needs a size"), "{found}");
+                });
+            });
+
+            when("it has no reason", || {
+                let found = problems(&text.replace("It shows the sow broke out", "")).join("\n");
+
+                test("it's reported", || {
+                    assert!(found.contains("the pen: no reason given"), "{found}");
+                });
+            });
+        });
+
+        given("a site with no parts", || {
+            let tail = r#"
+                sites: [
+                    Site(name: "the pen", why: "It shows the sow broke out", kind: Vignette,
+                        at: (0.0, 0.0), seen_from: (10.0, 0.0), parts: []),
+                ],
+            )"#;
+            let text = format!("{}{tail}", SHAPE.trim_end().trim_end_matches(')'));
+
+            when("it's read", || {
+                let found = problems(&text).join("\n");
+
+                test("it's reported", || {
+                    assert!(found.contains("a site needs a part"), "{found}");
+                });
+            });
+        });
+
+        given("a long, thin part", || {
+            let mut part = SitePart {
+                what: "the rail".into(),
+                at: (10.0, 20.0),
+                width: 4.0,
+                depth: 1.0,
+                height: 1.0,
+                turn: 0.0,
+                walkable: false,
+            };
+
+            when("its footprint is worked out", || {
+                let circles = part.footprint();
+
+                test("a row of circles covers its length", || {
+                    assert_eq!(circles.len(), 4);
+                    assert_eq!(circles[0].center, Vec2::new(8.5, 20.0));
+                    assert_eq!(circles[3].center, Vec2::new(11.5, 20.0));
+                    assert_eq!(circles[0].radius, 0.5);
+                });
+            });
+
+            when("it's turned a quarter of the way round", || {
+                part.turn = core::f32::consts::FRAC_PI_2;
+                let drawn = Quat::from_rotation_y(part.turn) * Vec3::X * 1.5;
+                let end = part.footprint()[3].center;
+
+                test("its footprint turns the way its block is drawn", || {
+                    assert!((end.x - (10.0 + drawn.x)).abs() < 0.001, "{end}");
+                    assert!((end.y - (20.0 + drawn.z)).abs() < 0.001, "{end}");
+                });
+            });
+
+            when("it's deeper than it's wide", || {
+                let deep = SitePart {
+                    width: 1.0,
+                    depth: 4.0,
+                    ..part.clone()
+                };
+                let circles = deep.footprint();
+
+                test("the row runs along its depth", || {
+                    assert_eq!(circles[3].center, Vec2::new(10.0, 21.5));
+                });
+            });
+
+            when("it's square", || {
+                let square = SitePart {
+                    width: 2.0,
+                    depth: 2.0,
+                    ..part.clone()
+                };
+                let circles = square.footprint();
+
+                test("one circle covers it", || {
+                    assert_eq!(circles.len(), 1);
+                    assert_eq!(circles[0].center, Vec2::new(10.0, 20.0));
                 });
             });
         });

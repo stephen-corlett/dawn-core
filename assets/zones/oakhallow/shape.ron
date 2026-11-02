@@ -4,7 +4,8 @@
 // brief is (x, -y) here. That keeps the Skeleton's real positions and its compass, so this slice
 // grows into the full zone by adding to it. Heights match the brief's ground heights.
 //
-// Landmarks are grey and the wood isn't drawn. Only the bank and the edge named temporary are the
+// Landmarks and sites are grey and the wood isn't drawn. Sites are the back wood's only, from gate 4,
+// and rewards and spawns never go here. Only the bank and the edge named temporary are the
 // slice's own, and they go when the slice grows. The walkable edge of every other blocked area is
 // the zone's real one, and its outer edge stops at the slice.
 ZoneShape(
@@ -231,6 +232,78 @@ ZoneShape(
             name: "oak crest",
             why: "The top of the natural route, just past the oak, where the second valley and the city will show when the slice grows",
             at: (2664.0, -1776.0),
+        ),
+    ],
+    sites: [
+        Site(
+            name: "the swineherd's holding",
+            why: "A new player stands between one house and a pen with its far corner burst outward, towards the way on. The house says someone lives here and the pen says what she lost, so the first thing a player reads points them along the path. Both stand to the sides of the path's start, clear of the spot itself and of the camera behind it",
+            kind: Site,
+            at: (418.2, -711.0),
+            seen_from: (384.0, -690.0),
+            parts: [
+                SitePart(what: "the house", at: (401.0, -724.5), width: 9.0, depth: 7.0, height: 5.0, turn: 0.63),
+                SitePart(what: "the pen's back rail", at: (428.9, -692.9), width: 16.0, depth: 0.4, height: 1.1, turn: 2.20),
+                SitePart(what: "the pen's far rail", at: (440.0, -691.1), width: 16.0, depth: 0.4, height: 1.1, turn: 0.63),
+                SitePart(what: "what stands of the front rail", at: (444.5, -698.6), width: 7.0, depth: 0.4, height: 1.1, turn: 2.20),
+                SitePart(what: "what stands of the rail by the path", at: (427.0, -701.4), width: 7.0, depth: 0.4, height: 1.1, turn: 0.63),
+                SitePart(what: "a rail burst outward", at: (440.3, -708.6), width: 5.0, depth: 0.4, height: 0.4, turn: 1.33),
+                SitePart(what: "a second rail burst outward", at: (433.3, -709.7), width: 4.5, depth: 0.4, height: 0.4, turn: 1.70),
+            ],
+        ),
+        Site(
+            name: "the torn collar",
+            why: "A snag beside the path holds a torn bell collar, and a scrape carries on up the path. A bell still swinging is the lure, because the wood hides anything far. A player concludes that something heavy went through here at a run and tore free, and it was heading for the light",
+            kind: Vignette,
+            at: (529.9, -778.4),
+            seen_from: (481.2, -760.4),
+            parts: [
+                SitePart(what: "the snag", at: (529.9, -778.4), width: 0.5, depth: 0.5, height: 2.4),
+                SitePart(what: "the torn collar and its bell", at: (530.2, -779.4), width: 0.7, depth: 0.3, height: 0.2, turn: 1.03, walkable: true),
+                SitePart(what: "the scrape", at: (533.3, -783.9), width: 7.0, depth: 1.2, height: 0.06, turn: 0.93, walkable: true),
+            ],
+        ),
+        Site(
+            name: "the smokehouse",
+            why: "A chimney stands just off the path where the wood is flat and nothing else breaks it, so it's the one thing worth a detour here. Its door lies outside with the bar snapped, and dropped sacks trail back to the path, heading east. A player concludes that someone forced it, emptied it in a hurry, and went the way they're going",
+            kind: Site,
+            at: (619.0, -928.1),
+            seen_from: (606.7, -851.3),
+            parts: [
+                SitePart(what: "the smokehouse", at: (619.0, -928.1), width: 5.0, depth: 5.0, height: 4.0, turn: 0.63),
+                SitePart(what: "its chimney", at: (616.9, -928.5), width: 1.2, depth: 1.2, height: 7.5, turn: 0.63),
+                SitePart(what: "the door, lying where it fell", at: (623.5, -925.3), width: 2.2, depth: 1.1, height: 0.15, turn: 0.93, walkable: true),
+                SitePart(what: "the snapped bar", at: (622.7, -923.4), width: 1.6, depth: 0.2, height: 0.15, turn: 0.13, walkable: true),
+                SitePart(what: "a dropped sack", at: (632.0, -920.3), width: 1.0, depth: 0.7, height: 0.5, turn: 0.83),
+                SitePart(what: "a second dropped sack", at: (646.7, -913.7), width: 1.0, depth: 0.7, height: 0.5, turn: 0.23),
+                SitePart(what: "a sack split on the ground", at: (663.0, -908.2), width: 1.6, depth: 1.1, height: 0.3, turn: 1.23, walkable: true),
+            ],
+        ),
+        Site(
+            name: "the rooted ground",
+            why: "Where the ground starts to climb and the light first shows ahead, the path's right side is turned over in long furrows, past a trunk rubbed bare at shoulder height. A player concludes that pigs did this, that there are many of them, and that the marks are far higher than any pig they've seen",
+            kind: Vignette,
+            at: (827.4, -964.3),
+            seen_from: (768.7, -968.7),
+            parts: [
+                SitePart(what: "the rubbed trunk", at: (827.4, -964.3), width: 0.8, depth: 0.8, height: 2.6),
+                SitePart(what: "a furrow", at: (817.2, -963.1), width: 7.0, depth: 1.8, height: 0.5, turn: 0.93, walkable: true),
+                SitePart(what: "a second furrow", at: (828.7, -959.1), width: 8.0, depth: 2.0, height: 0.5, turn: 0.43, walkable: true),
+                SitePart(what: "a third furrow", at: (830.7, -971.7), width: 6.0, depth: 1.6, height: 0.5, turn: 1.13, walkable: true),
+                SitePart(what: "a fourth furrow", at: (840.6, -966.5), width: 9.0, depth: 2.0, height: 0.5, turn: 0.63, walkable: true),
+            ],
+        ),
+        Site(
+            name: "the last stump",
+            why: "The felling stopped at this edge of the wood. The last stump stands beside a trunk cut and left where it fell, and beside them a standing oak has the crown's mark on it and was never cut. A player concludes that the fell ahead was this wood once, and that whoever did it left in the middle of the job",
+            kind: Vignette,
+            at: (857.0, -1059.8),
+            seen_from: (825.3, -1009.7),
+            parts: [
+                SitePart(what: "the last stump", at: (857.0, -1059.8), width: 1.8, depth: 1.8, height: 1.0),
+                SitePart(what: "the trunk, cut and left", at: (863.7, -1061.6), width: 10.0, depth: 1.0, height: 1.0, turn: 1.13),
+                SitePart(what: "the marked oak, spared", at: (849.2, -1060.4), width: 1.1, depth: 1.1, height: 6.5),
+            ],
         ),
     ],
     routes: [

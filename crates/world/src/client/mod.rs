@@ -5,6 +5,7 @@ mod landmarks;
 mod mood;
 mod place_labels;
 mod props;
+mod sites;
 mod zone_ground;
 
 pub use ground::{GroundPalette, GroundTexture};
@@ -21,6 +22,7 @@ pub struct ZoneClientPlugin {
     pub zone: Arc<Zone>,
     pub ground: ZoneGroundConfig,
     pub landmark_color: Color,
+    pub site_color: Color,
     pub place_labels: PlaceLabelConfig,
     pub mood: Mood,
 }
@@ -35,6 +37,10 @@ impl Plugin for ZoneClientPlugin {
             landmarks::LandmarksPlugin {
                 zone: self.zone.clone(),
                 color: self.landmark_color,
+            },
+            sites::SitesPlugin {
+                zone: self.zone.clone(),
+                color: self.site_color,
             },
             place_labels::PlaceLabelsPlugin {
                 zone: self.zone.clone(),
@@ -178,6 +184,7 @@ mod tests {
                     place_radius: 20.0,
                 },
                 landmark_color: Color::WHITE,
+                site_color: Color::WHITE,
                 place_labels: PlaceLabelConfig {
                     height: 3.0,
                     reach: 100.0,

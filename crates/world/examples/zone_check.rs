@@ -1,9 +1,10 @@
 //! Measures a zone against the world bible and prints what it finds. This is `zone-check` in
 //! docs/zone-pipeline.md. Run it with `just zone-check <shape file>`. It fails on a route across
-//! blocked land or a place with nothing in view, and reports everything else for a person.
+//! blocked land, a place with nothing in view, or a site that crowds a place, cuts a sight line, or
+//! can't be reached. It reports everything else for a person.
 
 use std::process::ExitCode;
-use world::{CheckRules, Zone, ZoneReport, ZoneShape, check_zone};
+use world::{CheckRules, SiteKind, Zone, ZoneReport, ZoneShape, check_zone};
 
 /// The targets in docs/world/bible.md, at the speed of a player on foot.
 const RULES: CheckRules = CheckRules {
@@ -12,11 +13,18 @@ const RULES: CheckRules = CheckRules {
     pixels_per_meter: 869.0,
     readable_pixels: 35.0,
     sight_step: 10.0,
-    route_step: 100.0,
+    // Near enough that a vignette, which only reads from close by, isn't walked past unseen.
+    route_step: 20.0,
     area_step: 25.0,
+    // Past the real game's camera, which sits 6.5 m behind a player. See zone_view.rs.
+    place_clearance: 8.0,
 };
 const LONGEST_NOTICE_GAP_SECS: f32 = 90.0;
+const LONGEST_SITE_GAP_SECS: f32 = 300.0;
 const BLOCKED_SHARE: std::ops::RangeInclusive<f32> = 0.4..=0.6;
+/// The most a zone of about 25 minutes holds. These are ceilings, and not targets to fill.
+const MOST_SITES: usize = 16;
+const MOST_VIGNETTES: usize = 50;
 
 fn main() -> ExitCode {
     let Some(path) = std::env::args().nth(1) else {
@@ -35,7 +43,8 @@ fn main() -> ExitCode {
     print_report(&report);
 
     let crossings = report.routes.iter().any(|r| !r.crosses_blocked.is_empty());
-    if crossings || report.dead_ends().next().is_some() {
+    let bad_site = report.sites.iter().any(|site| !site.is_clear());
+    if crossings || bad_site || report.dead_ends().next().is_some() {
         ExitCode::FAILURE
     } else {
         ExitCode::SUCCESS
@@ -46,12 +55,14 @@ fn print_report(report: &ZoneReport) {
     println!("Routes");
     for route in &report.routes {
         println!(
-            "  {}: {:.1} km, {:.1} min, longest gap {:.0} s{}",
+            "  {}: {:.1} km, {:.1} min, longest gap {:.0} s{}, between sites {:.0} s{}",
             route.name,
             route.meters / 1_000.0,
             route.minutes,
             route.longest_gap_secs,
             miss(route.longest_gap_secs > LONGEST_NOTICE_GAP_SECS),
+            route.longest_site_gap_secs,
+            miss(route.longest_site_gap_secs > LONGEST_SITE_GAP_SECS),
         );
         for (from, to) in &route.crosses_blocked {
             println!("    crosses blocked land between {from} and {to}");
@@ -63,12 +74,35 @@ fn print_report(report: &ZoneReport) {
         let sees: Vec<String> = place
             .sees
             .iter()
-            .map(|seen| format!("{} ({:.0} px)", seen.landmark, seen.pixels))
+            .map(|seen| format!("{} ({:.0} px)", seen.sight, seen.pixels))
             .collect();
         println!("  {}: {}", place.name, sees.join(", "));
     }
     for place in report.dead_ends() {
         println!("  dead end: {place}");
+    }
+
+    let count = |kind| report.sites.iter().filter(|s| s.kind == kind).count();
+    let (sites, vignettes) = (count(SiteKind::Site), count(SiteKind::Vignette));
+    println!(
+        "Sites: {sites}{}, vignettes: {vignettes}{}",
+        miss(sites > MOST_SITES),
+        miss(vignettes > MOST_VIGNETTES),
+    );
+    for site in &report.sites {
+        println!(
+            "  {}: {:.0} px from where it's first seen",
+            site.name, site.lure_pixels
+        );
+        for place in &site.crowds {
+            println!("    stands too close to {place}");
+        }
+        for (place, sight) in &site.hides {
+            println!("    cuts the view of {sight} from {place}");
+        }
+        if site.on_blocked {
+            println!("    stands on blocked land");
+        }
     }
 
     let share = report.blocked_share;

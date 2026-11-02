@@ -2,7 +2,8 @@
 //! what a player can see from where. These numbers can find problems, but they can't show that a
 //! place is good. See docs/zone-pipeline.md.
 
-use crate::{Landmark, Zone};
+use crate::shape::nearest_on;
+use crate::{Landmark, Site, SiteKind, Solid, Zone};
 use bevy::prelude::*;
 use movement::WalkSurface;
 
@@ -23,6 +24,9 @@ pub struct CheckRules {
     pub route_step: f32,
     /// How far apart samples of blocked land are, in meters.
     pub area_step: f32,
+    /// How far a site has to stand from a place. A player stops at a place, with the camera behind
+    /// them, so anything nearer stands in the way of what the place is for.
+    pub place_clearance: f32,
 }
 
 /// What a zone measures.
@@ -30,6 +34,7 @@ pub struct CheckRules {
 pub struct ZoneReport {
     pub routes: Vec<RouteReport>,
     pub places: Vec<PlaceReport>,
+    pub sites: Vec<SiteReport>,
     /// How much of the zone's footprint players can't enter, from 0 to 1.
     pub blocked_share: f32,
 }
@@ -40,8 +45,10 @@ pub struct RouteReport {
     pub name: String,
     pub meters: f32,
     pub minutes: f32,
-    /// The longest walk with no new landmark coming into view, in seconds.
+    /// The longest walk with nothing new coming into view, in seconds.
     pub longest_gap_secs: f32,
+    /// The longest walk with no new site coming into view, in seconds. Vignettes don't count.
+    pub longest_site_gap_secs: f32,
     /// Blocked land it runs across, by the two stops on either side.
     pub crosses_blocked: Vec<(String, String)>,
 }
@@ -53,12 +60,92 @@ pub struct PlaceReport {
     pub sees: Vec<Sighting>,
 }
 
-/// One landmark in view, clearly enough to read.
+/// One landmark or site in view, clearly enough to read.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Sighting {
-    pub landmark: String,
+    pub sight: String,
+    /// What kind of site this is, or nothing for a landmark.
+    pub kind: Option<SiteKind>,
     pub meters: f32,
     pub pixels: f32,
+}
+
+/// What one site measures.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SiteReport {
+    pub name: String,
+    pub kind: SiteKind,
+    /// How much of it shows from where a player first sees it, in pixels.
+    pub lure_pixels: f32,
+    /// The places it stands too close to.
+    pub crowds: Vec<String>,
+    /// The sight lines it cuts, as the place and what shows less from there.
+    pub hides: Vec<(String, String)>,
+    /// Whether any of it stands on land players can't enter.
+    pub on_blocked: bool,
+}
+
+impl SiteReport {
+    /// Whether it leaves every place and sight line as it found them, and can be reached.
+    pub fn is_clear(&self) -> bool {
+        self.crowds.is_empty() && self.hides.is_empty() && !self.on_blocked
+    }
+}
+
+/// Something a player can see: a landmark or a site.
+struct Sight<'a> {
+    name: &'a str,
+    kind: Option<SiteKind>,
+    at: Vec2,
+    height: f32,
+    width: f32,
+    natural: bool,
+}
+
+impl<'a> From<&'a Landmark> for Sight<'a> {
+    fn from(landmark: &'a Landmark) -> Self {
+        Self {
+            name: &landmark.name,
+            kind: None,
+            at: Vec2::new(landmark.at.0, landmark.at.1),
+            height: landmark.height,
+            width: landmark.width,
+            natural: landmark.natural,
+        }
+    }
+}
+
+impl<'a> From<&'a Site> for Sight<'a> {
+    fn from(site: &'a Site) -> Self {
+        Self {
+            name: &site.name,
+            kind: Some(site.kind),
+            at: Vec2::new(site.at.0, site.at.1),
+            height: site.height(),
+            width: site.width(),
+            natural: false,
+        }
+    }
+}
+
+fn all_sights(zone: &Zone) -> impl Iterator<Item = Sight<'_>> {
+    let shape = zone.shape();
+    let landmarks = shape.landmarks.iter().map(Sight::from);
+    landmarks.chain(shape.sites.iter().map(Sight::from))
+}
+
+/// The longest stretch of a walk between beats of one kind.
+#[derive(Default)]
+struct Gap {
+    last: f32,
+    longest: f32,
+}
+
+impl Gap {
+    fn beat(&mut self, walked: f32) {
+        self.longest = self.longest.max(walked - self.last);
+        self.last = walked;
+    }
 }
 
 impl ZoneReport {
@@ -94,6 +181,12 @@ pub fn check_zone(zone: &Zone, rules: &CheckRules) -> ZoneReport {
                 ),
             })
             .collect(),
+        sites: zone
+            .shape()
+            .sites
+            .iter()
+            .map(|site| site_report(zone, rules, site))
+            .collect(),
         blocked_share: blocked_share(zone, rules),
     }
 }
@@ -105,8 +198,8 @@ fn route_report(zone: &Zone, rules: &CheckRules, name: &str, stops: &[String]) -
     let mut meters = 0.0;
     let mut crosses_blocked = Vec::new();
     let mut seen = Vec::new();
-    let mut last_new = 0.0;
-    let mut longest_gap: f32 = 0.0;
+    let mut notices = Gap::default();
+    let mut sites = Gap::default();
     for pair in stops.windows(2) {
         let (from, to) = (at(&pair[0]), at(&pair[1]));
         let length = from.distance(to);
@@ -117,10 +210,12 @@ fn route_report(zone: &Zone, rules: &CheckRules, name: &str, stops: &[String]) -
             let here = from.lerp(to, step as f32 / steps as f32);
             crossed |= shape.is_blocked(here);
             for sighting in sightings(zone, rules, here, None) {
-                if !seen.contains(&sighting.landmark) {
-                    seen.push(sighting.landmark);
-                    longest_gap = longest_gap.max(walked - last_new);
-                    last_new = walked;
+                if !seen.contains(&sighting.sight) {
+                    seen.push(sighting.sight);
+                    notices.beat(walked);
+                    if sighting.kind == Some(SiteKind::Site) {
+                        sites.beat(walked);
+                    }
                 }
             }
         }
@@ -129,75 +224,145 @@ fn route_report(zone: &Zone, rules: &CheckRules, name: &str, stops: &[String]) -
         }
         meters += length;
     }
-    longest_gap = longest_gap.max(meters - last_new);
+    notices.beat(meters);
+    sites.beat(meters);
 
     RouteReport {
         name: name.to_string(),
         meters,
         minutes: meters / rules.speed / 60.0,
-        longest_gap_secs: longest_gap / rules.speed,
+        longest_gap_secs: notices.longest / rules.speed,
+        longest_site_gap_secs: sites.longest / rules.speed,
         crosses_blocked,
     }
 }
 
-/// Every landmark readable from a point, except one with the given name.
+/// What one site does to the zone around it.
+fn site_report(zone: &Zone, rules: &CheckRules, site: &Site) -> SiteReport {
+    let shape = zone.shape();
+    let footprint: Vec<Solid> = site.parts.iter().flat_map(|p| p.footprint()).collect();
+    let crowded = |at: Vec2| {
+        let gap = |solid: &Solid| at.distance(solid.center) - solid.radius;
+        footprint
+            .iter()
+            .any(|solid| gap(solid) < rules.place_clearance)
+    };
+    let places = || {
+        let places = shape.places.iter();
+        places.map(|place| (&place.name, Vec2::new(place.at.0, place.at.1)))
+    };
+    let seen_from = Vec2::new(site.seen_from.0, site.seen_from.1);
+    let all_sites: Vec<&Site> = shape.sites.iter().collect();
+    SiteReport {
+        name: site.name.clone(),
+        kind: site.kind,
+        lure_pixels: sighting(zone, rules, seen_from, &site.into(), &all_sites)
+            .map_or(0.0, |seen| seen.pixels),
+        crowds: places()
+            .filter(|(_, at)| crowded(*at))
+            .map(|(name, _)| name.clone())
+            .collect(),
+        hides: places()
+            .flat_map(|(place, at)| {
+                all_sights(zone)
+                    .filter(move |sight| sight.name != site.name)
+                    .filter(move |sight| cuts(zone, rules, at, sight, site))
+                    .map(move |sight| (place.clone(), sight.name.to_string()))
+            })
+            .collect(),
+        on_blocked: footprint.iter().any(|solid| shape.is_blocked(solid.center)),
+    }
+}
+
+/// Whether a site makes something that reads from a point show less.
+fn cuts(zone: &Zone, rules: &CheckRules, from: Vec2, sight: &Sight, site: &Site) -> bool {
+    let pixels =
+        |sites: &[&Site]| sighting(zone, rules, from, sight, sites).map_or(0.0, |seen| seen.pixels);
+    let open = pixels(&[]);
+    open >= rules.readable_pixels && pixels(&[site]) < open
+}
+
+/// Every landmark and site readable from a point, except one with the given name.
 fn sightings(
     zone: &Zone,
     rules: &CheckRules,
     from: Vec2,
     standing_at: Option<&str>,
 ) -> Vec<Sighting> {
-    zone.shape()
-        .landmarks
-        .iter()
-        .filter(|sight| standing_at != Some(sight.name.as_str()))
-        .filter_map(|sight| sighting(zone, rules, from, sight))
+    let sites: Vec<&Site> = zone.shape().sites.iter().collect();
+    all_sights(zone)
+        .filter(|sight| standing_at != Some(sight.name))
+        .filter_map(|sight| sighting(zone, rules, from, &sight, &sites))
         .filter(|sighting| sighting.pixels >= rules.readable_pixels)
         .collect()
 }
 
-fn sighting(zone: &Zone, rules: &CheckRules, from: Vec2, sight: &Landmark) -> Option<Sighting> {
-    let target = Vec2::new(sight.at.0, sight.at.1);
-    let meters = from.distance(target);
+/// How much of something shows from a point, past the ground and the given sites.
+fn sighting(
+    zone: &Zone,
+    rules: &CheckRules,
+    from: Vec2,
+    sight: &Sight,
+    sites: &[&Site],
+) -> Option<Sighting> {
+    let meters = from.distance(sight.at);
     if meters < 1.0 {
         return None;
     }
     let eye = zone.ground_height(from) + rules.eye_height;
-    let ground = zone.ground_height(target);
+    let ground = zone.ground_height(sight.at);
     let (base, top) = if sight.natural {
         (ground - sight.height, ground)
     } else {
         (ground, ground + sight.height)
     };
-    let steepest = highest_slope(zone, rules, from, sight, meters, eye);
+    let steepest = highest_slope(zone, rules, from, sight, eye)
+        .max(highest_site(zone, from, sight, eye, sites));
     let hidden_up_to = eye + steepest * meters;
     let shown = (top - hidden_up_to.max(base)).max(0.0);
     Some(Sighting {
-        landmark: sight.name.clone(),
+        sight: sight.name.to_string(),
+        kind: sight.kind,
         meters,
         pixels: shown * rules.pixels_per_meter / meters,
     })
 }
 
-/// The steepest climb from the eye to any ground before the landmark. Nothing below that line
-/// shows. The landmark's own footprint doesn't count, or a hill would hide its own summit.
-fn highest_slope(
-    zone: &Zone,
-    rules: &CheckRules,
-    from: Vec2,
-    sight: &Landmark,
-    meters: f32,
-    eye: f32,
-) -> f32 {
-    let target = Vec2::new(sight.at.0, sight.at.1);
+/// The steepest climb from the eye to any ground before the sight. Nothing below that line shows.
+/// Its own footprint doesn't count, or a hill would hide its own summit.
+fn highest_slope(zone: &Zone, rules: &CheckRules, from: Vec2, sight: &Sight, eye: f32) -> f32 {
+    let meters = from.distance(sight.at);
     let reach = meters - sight.width * 0.5;
     let steps = (meters / rules.sight_step).ceil().max(2.0) as u32;
     (1..steps)
         .map(|step| step as f32 / steps as f32)
         .filter(|share| meters * share < reach)
         .map(|share| {
-            let ground = zone.ground_height(from.lerp(target, share));
+            let ground = zone.ground_height(from.lerp(sight.at, share));
             (ground - eye) / (meters * share)
+        })
+        .fold(f32::MIN, f32::max)
+}
+
+/// The steepest climb from the eye to the top of any part of the given sites on the line of sight.
+/// A site doesn't hide itself.
+fn highest_site(zone: &Zone, from: Vec2, sight: &Sight, eye: f32, sites: &[&Site]) -> f32 {
+    let reach = from.distance(sight.at) - sight.width * 0.5;
+    let others = sites.iter().filter(|site| site.name != sight.name);
+    others
+        .flat_map(|site| &site.parts)
+        .flat_map(|part| {
+            let height = part.height;
+            part.footprint()
+                .into_iter()
+                .map(move |solid| (solid, height))
+        })
+        .filter_map(|(solid, height)| {
+            let crossing = nearest_on(from, sight.at, solid.center);
+            let along = from.distance(crossing);
+            let on_line = crossing.distance(solid.center) <= solid.radius;
+            (on_line && along > 0.0 && along < reach)
+                .then(|| (zone.ground_height(solid.center) + height - eye) / along)
         })
         .fold(f32::MIN, f32::max)
 }
@@ -231,6 +396,7 @@ mod tests {
         sight_step: 10.0,
         route_step: 50.0,
         area_step: 10.0,
+        place_clearance: 8.0,
     };
 
     /// Flat land, with a wall of hill between the south and the tower behind it.
@@ -291,10 +457,210 @@ mod tests {
     }
 
     fn sees(report: &ZoneReport, from: &str, landmark: &str) -> bool {
-        place(report, from)
-            .sees
-            .iter()
-            .any(|s| s.landmark == landmark)
+        place(report, from).sees.iter().any(|s| s.sight == landmark)
+    }
+
+    /// Flat land with a tower, a place looking at it, and the given sites.
+    fn zone_with_sites(sites: &str) -> Zone {
+        let text = format!(
+            r#"ZoneShape(
+                name: "test vale",
+                seed: 7,
+                base_height: 0.0,
+                detail: Detail(height: 0.0, spacing: 10.0),
+                strokes: [],
+                blocked: [
+                    BlockedLand(name: "the crag", why: "A sheer rock wall",
+                        outline: [(0.0, 900.0), (900.0, 900.0), (900.0, 990.0), (0.0, 990.0)]),
+                ],
+                landmarks: [
+                    Landmark(name: "the tower", why: "A lure", at: (0.0, 0.0),
+                        height: 100.0, width: 20.0),
+                ],
+                places: [Place(name: "the gate", why: "The arrival", at: (0.0, 600.0))],
+                sites: [{sites}],
+                routes: [Route(name: "the walk", why: "The way in",
+                    stops: ["the gate", "the tower"])],
+            )"#
+        );
+        Zone::new(ZoneShape::parse(&text).unwrap(), Vec::new())
+    }
+
+    fn site(name: &str, kind: &str, at: (f32, f32), height: f32) -> String {
+        let (x, y) = at;
+        format!(
+            r#"Site(name: "{name}", why: "A story", kind: {kind}, at: ({x:?}, {y:?}),
+                seen_from: (0.0, 300.0), parts: [
+                    SitePart(what: "a block", at: ({x:?}, {y:?}),
+                        width: 4.0, depth: 4.0, height: {height:?}),
+                ]),"#
+        )
+    }
+
+    #[spec]
+    fn measuring_sites() {
+        given("a site well away from the place and its sight line", || {
+            let zone = zone_with_sites(&site("the hut", "Site", (100.0, 300.0), 6.0));
+
+            when("it's measured", || {
+                let report = check_zone(&zone, &RULES);
+                let hut = &report.sites[0];
+
+                test("it's clear", || {
+                    assert_eq!(hut.name, "the hut");
+                    assert_eq!(hut.kind, SiteKind::Site);
+                    assert!(hut.is_clear(), "{hut:?}");
+                });
+
+                test("its lure is measured from where it's first seen", || {
+                    let expected = 6.0 * RULES.pixels_per_meter / 100.0;
+                    assert!((hut.lure_pixels - expected).abs() < 1.0, "{hut:?}");
+                });
+            });
+        });
+
+        given("a site standing on a place's spot", || {
+            let zone = zone_with_sites(&site("the post", "Vignette", (0.0, 594.0), 3.0));
+
+            when("it's measured", || {
+                let report = check_zone(&zone, &RULES);
+
+                test("it's reported, because it's in a player's way", || {
+                    assert_eq!(report.sites[0].crowds, vec!["the gate".to_string()]);
+                    assert!(!report.sites[0].is_clear());
+                });
+            });
+        });
+
+        given("a post just past a place, in front of the tower", || {
+            let zone = zone_with_sites(&site("the post", "Vignette", (0.0, 580.0), 30.0));
+
+            when("it's measured", || {
+                let report = check_zone(&zone, &RULES);
+
+                test("it's reported as hiding the tower from the place", || {
+                    let line = ("the gate".to_string(), "the tower".to_string());
+                    assert_eq!(report.sites[0].hides, vec![line]);
+                    assert!(!report.sites[0].is_clear());
+                });
+
+                test("the place no longer sees what it hides", || {
+                    assert!(!sees(&report, "the gate", "the tower"));
+                });
+            });
+        });
+
+        given("a low site on the line, below the view", || {
+            let zone = zone_with_sites(&site("the mound", "Vignette", (0.0, 500.0), 0.5));
+
+            when("it's measured", || {
+                let report = check_zone(&zone, &RULES);
+
+                test("it's clear, because the view passes over it", || {
+                    assert!(report.sites[0].hides.is_empty(), "{:?}", report.sites[0]);
+                });
+            });
+        });
+
+        given("a site behind the tower", || {
+            let zone = zone_with_sites(&site("the barn", "Site", (0.0, -200.0), 300.0));
+
+            when("it's measured", || {
+                let report = check_zone(&zone, &RULES);
+
+                test("it hides nothing", || {
+                    assert!(report.sites[0].hides.is_empty(), "{:?}", report.sites[0]);
+                });
+            });
+        });
+
+        given("a site on blocked land", || {
+            let zone = zone_with_sites(&site("the cave", "Site", (100.0, 950.0), 6.0));
+
+            when("it's measured", || {
+                let report = check_zone(&zone, &RULES);
+
+                test("it's reported, because nobody can reach it", || {
+                    assert!(report.sites[0].on_blocked);
+                    assert!(!report.sites[0].is_clear());
+                });
+            });
+        });
+
+        given("a site whose lure is judged from its own spot", || {
+            let zone = zone_with_sites(&site("the hut", "Site", (0.0, 300.0), 6.0));
+
+            when("it's measured", || {
+                let report = check_zone(&zone, &RULES);
+
+                test("nothing shows from there", || {
+                    assert_eq!(report.sites[0].lure_pixels, 0.0);
+                });
+            });
+        });
+
+        given("a site beside the middle of a route", || {
+            let zone = zone_with_sites(&site("the hut", "Site", (20.0, 300.0), 6.0));
+
+            when("the route is measured", || {
+                let report = check_zone(&zone, &RULES);
+                let walk = &report.routes[0];
+
+                test("it breaks both gaps where it comes into view", || {
+                    // It reads 149 m off, so the 50 m samples first show it 200 m along.
+                    assert_eq!(walk.longest_gap_secs, 400.0 / RULES.speed);
+                    assert_eq!(walk.longest_site_gap_secs, 400.0 / RULES.speed);
+                });
+            });
+        });
+
+        given("a vignette beside the middle of a route", || {
+            let zone = zone_with_sites(&site("the grave", "Vignette", (20.0, 300.0), 3.0));
+
+            when("the route is measured", || {
+                let report = check_zone(&zone, &RULES);
+                let walk = &report.routes[0];
+
+                test("it's something to notice", || {
+                    assert!(walk.longest_gap_secs < 600.0 / RULES.speed, "{walk:?}");
+                });
+
+                test("it isn't a site worth stopping at", || {
+                    assert_eq!(walk.longest_site_gap_secs, 600.0 / RULES.speed);
+                });
+            });
+        });
+
+        given("a place that only a site is in view of", || {
+            let hut = site("the hut", "Site", (2000.0, 600.0), 6.0);
+            let mut shape = zone_with_sites(&hut).shape().clone();
+            shape.landmarks.clear();
+            shape.routes.clear();
+            shape.places[0].at = (1980.0, 600.0);
+            let zone = Zone::new(shape, Vec::new());
+
+            when("it looks around", || {
+                let report = check_zone(&zone, &RULES);
+
+                test("the site is its next thing, so it isn't a dead end", || {
+                    assert!(sees(&report, "the gate", "the hut"));
+                    assert!(report.dead_ends().next().is_none());
+                });
+            });
+        });
+
+        given("a route with no sites", || {
+            let zone = zone_with_sites("");
+
+            when("it's measured", || {
+                let report = check_zone(&zone, &RULES);
+
+                test("the whole walk is the gap between sites", || {
+                    let whole = 600.0 / RULES.speed;
+                    assert!((report.routes[0].longest_site_gap_secs - whole).abs() < 0.01);
+                });
+            });
+        });
     }
 
     #[spec]

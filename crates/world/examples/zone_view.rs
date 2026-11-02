@@ -25,6 +25,8 @@ const FRAMES_TO_SAVE: u32 = 30;
 const GAME_CAMERA_DISTANCE: f32 = 6.5;
 const GAME_CAMERA_PITCH: f32 = 0.15;
 const GAME_CAMERA_FOCUS: f32 = 1.6;
+/// How far from a site its close view stands, so a small scene can be read.
+const SITE_CLOSE_VIEW: f32 = 12.0;
 
 struct View {
     name: String,
@@ -95,9 +97,38 @@ fn views(zone: &Zone) -> Vec<View> {
         });
         around.into_iter().chain(sights)
     });
+    // Each site is judged from where a player first sees it, and again from close by.
+    let sites = shape.sites.iter().flat_map(|site| {
+        let file = site.name.replace(' ', "_");
+        let at = Vec2::new(site.at.0, site.at.1);
+        let from = Vec2::new(site.seen_from.0, site.seen_from.1);
+        let close = at + (from - at).normalize_or_zero() * SITE_CLOSE_VIEW;
+        let eye = from.extend(zone.ground_height(from) + EYE_HEIGHT).xzy();
+        let target = at.extend(zone.ground_height(at) + site.height() * 0.5);
+        [
+            View {
+                name: format!("{file}_lure"),
+                eye,
+                target: target.xzy(),
+            },
+            View::in_game(
+                format!("{file}_lure_in_game"),
+                zone,
+                from,
+                yaw_towards(from, at),
+            ),
+            View::in_game(
+                format!("{file}_close_in_game"),
+                zone,
+                close,
+                yaw_towards(close, at),
+            ),
+        ]
+    });
     std::iter::once(above)
         .chain(spawned)
         .chain(places)
+        .chain(sites)
         .collect()
 }
 
@@ -164,6 +195,7 @@ fn main() -> AppExit {
                 place_radius: 20.0,
             },
             landmark_color: Color::srgb(0.75, 0.73, 0.7),
+            site_color: Color::srgb(0.68, 0.66, 0.62),
             place_labels: PlaceLabelConfig {
                 height: 3.0,
                 reach: 800.0,

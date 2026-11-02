@@ -178,11 +178,35 @@ Gate 4. One row per site or vignette.
 
 | Name | Region | Kind | Lures from | Reward | Story it shows | Quest it starts |
 |---|---|---|---|---|---|---|
+| The swineherd's holding | Back wood | Site | The spawn point, with the house 28 degrees left of the path and the pen on the right | Knowing what she lost, and that the way on is the way it went | A house with someone in it, and a pen burst from inside at the corner facing the path | The lost sow |
+| The torn collar | Back wood | Vignette | The path 52 m short of it, by the sound of a bell swinging, since the wood hides anything far | Proof the path is the right way | Something heavy ran up the path, caught on a snag, and tore free | None. It's a step on the lost sow |
+| The smokehouse | Back wood | Site | The path 78 m short of it, by a chimney in a gap of light, 55 m to the left | A first look at how little is left, and a second thread | Its door forced and its bar snapped, with dropped sacks trailing back to the path | Who forced the smokehouse |
+| The rooted ground | Back wood | Vignette | The path 59 m short of it, where the ground starts to climb | The first sense of how big the pigs have grown | Long furrows, past a trunk rubbed bare at shoulder height | None. It's a step on the lost sow |
+| The last stump | Back wood | Vignette | The path 59 m short of it, by the light at the wood's edge | The reason for the bright, empty hillside ahead | A last stump and a trunk cut and left, beside an oak marked for felling and never cut | None |
+
+The Reward column says only what a player gets from going and looking. No item, spawn, or quest reward
+is named here, because the repository is public.
+
+The bible's "from 200 m" doesn't apply here, because "Forest is enclosed" does. Every lure in the back
+wood works from under 85 m, inside today's forest fog, and uses light, sound, or the path.
 
 ## Quests
 
 Gate 4. Only the hook: where it starts, and which existing places it uses. Rewards, spawns, and
 anything else clients must never see stay out of this file, because the repository is public.
+
+| Hook | Source | Starts at | Uses | Thread |
+|---|---|---|---|---|
+| The lost sow | NPC at her home | The swineherd's holding | The torn collar, the rooted ground, and the first fell, where the trail leaves the wood | Hunger |
+| Who forced the smokehouse | Situation, found by exploring | The smokehouse | The dropped sacks, then the first fell and the main town, where the question can be asked | Theft |
+
+- **Directions a person would give:** "She went up the path towards the light." The pen, the collar, and
+  the furrows all lie along that way, so nothing needs a marker.
+- **A stuck player:** Each hook stands alone. A player stuck on the sow has the smokehouse's question,
+  which leads to the town rather than the fells, and the hub's threads are there after that. The wood
+  has one way out, so both threads pass the first fell, and it's where they first go separate ways.
+- **Not used:** No notice board, because this region has no road or crossing to hang one on. The People
+  and Creatures threads don't start here.
 
 ## Dressing
 
@@ -197,6 +221,11 @@ Gate 5.
   744.
 - **The home's wood:** On bare ground the oak shows from the swineherd's home at 42 pixels. The wood
   around the home has to hide it, or the first fell loses its reveal.
+- **The back wood's lures:** Gate 4 relies on these, so the sites work only once they exist:
+  - A side track and a gap of light over the smokehouse's chimney, which stands 55 m off the path.
+  - A swinging bell at the torn collar, since the wood hides it and the game has no sound here yet.
+  - The wood's edge at about the last stump, so the light ahead shows from the rooted ground.
+  - Art for the collar, the furrows, and the rubbed trunk, because in grey they don't tell their stories.
 - **Town smoke:** The blockout has no smoke, because a grey cone can't stand in for it. See gate 3's
   second round in the gate log. Gate 5 owes a real column about 40 m tall, rising at the town. It can't
   be solid or stop a player reaching the town, and it has to read in a capture from the first fell,
@@ -210,8 +239,8 @@ Copied from [the world bible](../bible.md), plus any change a person has agreed 
 |---|---|---|
 | Natural route | 15 to 30 minutes | 15.5 minutes, 6.0 km, on paper, so there's little room below it. Gate 3 slice, as far as the oak: 8.1 minutes, 3.1 km between stops. It can't measure the whole route |
 | Blocked share of the footprint | 40% to 60% | 56.8%, on paper. Gate 3 slice: 41.1% of its 2.9 km square. Neither carries over to the full zone |
-| Longest gap with nothing new to notice | 60 to 90 seconds, 385 to 575 m | Misses for now: 4:47, 1.8 km, on the log road. Only named places count, and vignettes wait for gate 4. Gate 3 slice misses: 231 seconds on the calibration route and 402 seconds on the natural route to the oak, by `zone-check` |
-| Longest gap between sites | 3 to 5 minutes, 1.2 to 1.9 km | Not measured, because no sites exist until gate 4 |
+| Longest gap with nothing new to notice | 60 to 90 seconds, 385 to 575 m | Back wood: 43 seconds, by `zone-check`, on bare ground. The rest of the slice misses until its regions reach gate 4: 236 seconds on the calibration route and 407 on the natural route to the oak. Paper: 4:47, 1.8 km, on the log road |
+| Longest gap between sites | 3 to 5 minutes, 1.2 to 1.9 km | Back wood: 83 seconds. Only this region has sites so far, so the natural route to the oak misses at 457 seconds, past the first fell, and the calibration route's 285 seconds passes only by chance |
 | Longest gap between changes of region | 8 to 10 minutes, 3.1 to 3.8 km | Under the range, because the zone is smaller. Natural route: 5:27, 2.1 km. Round the bend: 6:43, 2.6 km, with the rise in the upper fells, which gate 5 has to make visible. Gate 3 slice: not measured, because its route is too short |
 | Places with no next thing in view | None | 0, on paper. The last thing in view at the gate is the city, which a player can't reach. Gate 3 slice: `zone-check` finds none, but only because it can't see trees. The home is meant to see nothing, and the oak crest is a real dead end for the slice, because all it sees is the oak the player just passed |
 
@@ -1430,3 +1459,104 @@ closed. That doesn't show that nothing traps a player. A walk should check:
 | Oak from the first fell | 36 pixels | 59 pixels | 35 pixels |
 | Knoll from the first fell | 39 pixels | 39 pixels, or 25 with trees on the line | 35 pixels |
 | Longest gaps, by `zone-check` | 337 and 623 seconds | 231 and 402 seconds | Misses 90 seconds |
+
+### Gate 4: zone-sites, back wood, 2026-11-02
+
+- **Result:** Needs decision. The back wood's sites are placed in grey, and a person has to walk them.
+- **Evidence:**
+  - Shape: `assets/zones/oakhallow/shape.ron`, with 2 sites and 3 vignettes.
+  - `just zone-check assets/zones/oakhallow/shape.ron` exits with success. It reports no site crowding
+    a place, no site cutting a sight line, no site on blocked land, and no dead ends.
+  - Captures, outside the repository, 73 views at 544 to 596 frames per second, with no trees,
+    characters, or network:
+    `C:\Users\scorl\AppData\Local\Temp\claude\D--Dev-ProjectDawnCore\b9d558fe-effd-4812-83c8-8aa07ac779c5\scratchpad\oakhallow\gate4\final`.
+  - The real server and client loaded this shape and spawned a player, with no warnings.
+- **How it was measured:** `zone-check` now counts sites and vignettes. Each part of a site is checked
+  as a solid on the ground: a place must have 8 m clear around it, which is past the real camera's 6.5
+  m, and a site that lowers anything a place can read counts as cutting that sight line. `zone-check`
+  still can't see trees, so enclosure comes from the paper's tree cover in `oakhallow\scaled`. The leg's
+  own numbers come from a scratch copy of the shape, `gate4\leg.ron`, whose only route is that leg.
+- **Notes:** No target changed. No terrain, place, landmark, or route moved. The route step in
+  `zone-check` dropped from 100 m to 20 m so a vignette isn't walked past between samples, which moved
+  the old gaps from 231 and 402 seconds to 236 and 407. `zone-view` gained each site's lure and a close
+  view, which wasn't in the agreed code changes but is how step 6's lure views get made.
+
+#### Where a player stops
+
+The walk is `gate4\walk`, from a scratch shape with stops along the leg. The route is straight from the
+home to the first fell, so the path has no turn of its own.
+
+| Along the path | What the land does | What's placed there |
+|---|---|---|
+| 0 m | Level ground, with the path leaving between two sides | The holding |
+| 170 m | Level, and nothing else in the wood to break it | The torn collar |
+| 275 to 330 m | Level, about halfway | The smokehouse, 55 m off the path |
+| 450 m | The ground starts to climb | The rooted ground, seen from 475 m |
+| 590 m | The paper's wood stops | The last stump, 600 m along |
+| 726 m | The first fell, where the route turns | Nothing, so its view stays clear |
+
+The land is level for the first 450 m, so the things placed there make the stops. The holding, the
+smokehouse, and the wood's edge are three clusters with quiet stretches between, not a steady beat.
+
+#### Results
+
+| Measure | Result | Target |
+|---|---|---|
+| Sites and vignettes in the region | 2 and 3 | Ceilings of 16 and 50 for the whole zone |
+| Longest gap on the back wood's leg | 43 seconds | 60 to 90 seconds |
+| Longest gap between sites on the leg | 83 seconds | 3 to 5 minutes |
+| Solids on the painted path | None. The nearest stands about 10 m to the side | None of its own |
+| Oak from the first fell | 59 pixels, unchanged | 35 pixels |
+| Knoll from the first fell | 39 pixels on bare ground, unchanged | 35 pixels |
+
+The first fell's `in_game` captures show the oak and the knoll with nothing in front of them. Every
+site's `in_game` lure and close views were opened, and so were `as_spawned` and the first fell's. The
+other views were not, because no site stands near those places.
+
+| Lure | Distance | Pixels, bare ground | What the `in_game` capture shows |
+|---|---|---|---|
+| The holding | 40 m | 108 | The house left of the path and the pen right of it, both in frame at spawn |
+| The torn collar | 52 m | 37 | A post beside the path, which reads as something and not yet as what |
+| The smokehouse | 78 m | 84 | A hut and chimney, with sacks in a line leading back towards the path |
+| The rooted ground | 59 m | 38 | A post and four long low shapes, with the path climbing beside them |
+| The last stump | 59 m | 95 | A tall post with two low shapes beside it, ahead and left of the path |
+
+The pen's corner was checked from the path ahead of it, in `gate4\pen`. It reads in grey: rails stop
+short of the corner, and two lie outside it, pointing away.
+
+#### Misses
+
+Nothing was changed to pass one.
+
+- **Some stories don't read in grey:** The pen and the smokehouse do. The collar reads as a post and a
+  slab, and the furrows as low planks. The rubbed trunk, the snag, and the spared oak are all plain
+  posts, so three vignettes share one silhouette until they have art. I judged the chain of events
+  from what's placed, not from a capture, so gate 5 has to prove these three.
+- **Enclosure is unproven:** No wood is drawn, so every capture shows the far valley and each lure's
+  pixels are bare ground. By the paper, four of the five stand in wood with their viewers in wood, and
+  the last stump stands just past the edge. Each lure is under the paper's 120 m and the forest fog's
+  85 m. The first try judged the smokehouse from 97 m, past that fog, so its lure moved to 78 m.
+- **The lures depend on gate 5:** The smokehouse's light and side track, and the collar's bell, are
+  plans. Neither exists, so on the plan the collar is seen only by walking within 52 m. The Dressing
+  section lists what's owed.
+- **`zone-check` passes the home for two weak reasons:** It's not a dead end because the oak shows at 42
+  pixels, which only happens on bare ground and which the wood has to hide, and because the holding
+  shows at 108 pixels. The holding is what a player is standing in, not somewhere new. The real next
+  things at the home are still the pen's broken corner, the path, and the bell, as the Skeleton plans.
+- **The sight line test is narrow:** It checks the line to each sight's middle, so a site could cover a
+  sight's edge and pass. That's what the captures are for.
+- **The rest of the slice:** Its gaps still miss, because only this region has sites. See Targets.
+- **The chain of hooks:** Both hooks run through the first fell. Neither can be played, because NPC and
+  quest game modules aren't built.
+- **Nobody has walked this:** The real game loaded it, but no person or independent walker has judged it.
+
+#### For a person to decide
+
+- Whether these five are the right ones, and whether five is too many for a 2-minute region.
+- Whether the smokehouse should be forced by deserters, as placed. It brings the Theft thread to the
+  zone's far end from their camp, and a smaller reading is that it's simply empty. The premise's own
+  wording only says "empty smokehouses".
+- Whether the house should stand in view at spawn, as placed, or behind the player, so that the first
+  view is only the path.
+- Whether a site's name should float over it like a place's, for walking the blockout. It isn't drawn
+  now, so a person sees unnamed grey blocks.

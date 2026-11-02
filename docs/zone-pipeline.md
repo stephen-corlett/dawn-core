@@ -226,12 +226,12 @@ docs/world/zones/<zone>.md  Why everything is where it is.
 | Skills, templates, and this document | Done | Everything |
 | World bible, `docs/world/bible.md` | Done | Gate 1 |
 | Scale test, [report](world/scale-test.md) | Done for frame rate. Motion and the real game are unproven. | Gate 3 |
-| Zone data: `Zone` and `ZoneShape` in `world`, with landmarks, places, and routes | Done | Gate 3 |
+| Zone data: `Zone` and `ZoneShape` in `world`, with landmarks, places, sites, and routes | Done | Gates 3 and 4 |
 | Solids in a spatial index | Done | Gate 3 |
 | Far ground: `ZoneClientPlugin` in `world` | Done. Tile changes haven't been judged in motion. | Gate 3 |
 | A zone in the game: `just dev-zone <shape>` | Done. The forest stays the default, and a blockout's fog passes its shadows. | Gate 3 |
 | `zone-view`: `just zone-view <shape> <folder>` | Done | Gates 3 to 6 |
-| `zone-check`: `just zone-check <shape>` | Done. It counts landmarks, and sites wait for gate 4. | Gates 3 and 4 |
+| `zone-check`: `just zone-check <shape>` | Done. It counts landmarks, sites, and vignettes, and fails a site that crowds a place, cuts a sight line, or can't be reached. | Gates 3 and 4 |
 | Forest stand-ins past the near trees | Proven in the scale test, not built | Gate 5 |
 | Dressing separated from shape | Not built | Gate 5 |
 | A mood per zone | Not built | Gate 5 |

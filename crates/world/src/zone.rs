@@ -1,4 +1,4 @@
-use crate::{Solid, Solids, ZoneShape};
+use crate::{SitePart, Solid, Solids, ZoneShape};
 use bevy::prelude::*;
 use movement::WalkSurface;
 
@@ -10,13 +10,17 @@ pub struct Zone {
 }
 
 impl Zone {
-    /// Landmarks are solid as well as the things passed in, so nobody walks through a tower.
+    /// Landmarks and sites are solid as well as the things passed in, so nobody walks through a
+    /// tower or a house.
     pub fn new(shape: ZoneShape, mut solids: Vec<Solid>) -> Self {
         let built = shape.landmarks.iter().filter(|sight| !sight.natural);
         solids.extend(built.map(|sight| Solid {
             center: Vec2::new(sight.at.0, sight.at.1),
             radius: sight.width * 0.5,
         }));
+        let parts = shape.sites.iter().flat_map(|site| &site.parts);
+        let standing = parts.filter(|part| !part.walkable);
+        solids.extend(standing.flat_map(SitePart::footprint));
         Self {
             shape,
             solids: Solids::new(solids),
@@ -81,6 +85,50 @@ mod tests {
 
                 test("it stops at the landmark's edge", || {
                     assert_eq!(pushed, Vec2::new(-79.5, 0.0));
+                });
+            });
+        });
+    }
+
+    #[spec]
+    fn sites_are_solid() {
+        given("a zone with a site of a wall and turned earth", || {
+            let mut shape = ZoneShape::parse(SHAPE).unwrap();
+            let part = |what: &str, at, walkable| crate::SitePart {
+                what: what.into(),
+                at,
+                width: 2.0,
+                depth: 2.0,
+                height: 2.0,
+                turn: 0.0,
+                walkable,
+            };
+            shape.sites.push(crate::Site {
+                name: "the pen".into(),
+                why: "It shows the sow broke out".into(),
+                kind: crate::SiteKind::Site,
+                at: (-100.0, 0.0),
+                seen_from: (-200.0, 0.0),
+                parts: vec![
+                    part("the wall", (-100.0, 0.0), false),
+                    part("the turned earth", (-100.0, 40.0), true),
+                ],
+            });
+            let zone = Zone::new(shape, Vec::new());
+
+            when("a body walks into the wall", || {
+                let pushed = zone.push_out(Vec2::new(-99.5, 0.0), 0.5);
+
+                test("it stops at the wall's edge", || {
+                    assert_eq!(pushed, Vec2::new(-98.5, 0.0));
+                });
+            });
+
+            when("a body walks onto the turned earth", || {
+                let at = Vec2::new(-99.5, 40.0);
+
+                test("it walks straight over", || {
+                    assert_eq!(zone.push_out(at, 0.5), at);
                 });
             });
         });
