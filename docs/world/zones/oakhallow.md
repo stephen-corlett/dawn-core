@@ -70,102 +70,106 @@ Gate 1, passed. This is premise D, the half-cut oak, changed as the Decisions sa
 
 Gate 2. Each entry has a position, and a reason it's there.
 
-This is layout 2, the bent valley, after the fixes in the gate log. Positions are in meters, with x
-east and y north, and heights are ground height. Everything here is a paper plan until gate 3.
+This is layout 2, the bent valley, after the fixes in the gate log, at 60% of its first size. Positions
+are in meters, with x east and y north, and heights are ground height. Gate log entries from before the
+scaling use the old numbers. Everything past the gate 3 slice is a paper plan.
 
 ![Map of Oakhallow's bent valley, with places, routes, and blocked land](oakhallow-skeleton.png)
 
 - **Way in and way out:**
-  - **Way in:** Swineherd's home, 640, 1150, ground 54. It's the valley's dead top end, where the
-    wood was never worth hauling from, and about 160 m short of the walkable ground farthest from
+  - **Way in:** Swineherd's home, 384, 690, ground 53. It's the valley's dead top end, where the
+    wood was never worth hauling from, and about 100 m short of the walkable ground farthest from
     the city.
-  - **Way out:** Shut gate, 5650, 6340, ground 88, where the log road meets the palisade. The road
+  - **Way out:** Shut gate, 3390, 3804, ground 75, where the log road meets the palisade. The road
     runs on to the city past it. The gate stays shut until there's a city to open it onto, so a
     player turns back or recalls here. It's barred, not planked, so the city still shows through it.
-  - **The brow:** 5650, 6258, ground 95. The top of the rise, at its lowest point, which is why the
-    road crosses here. The road climbs 57 m from the foot of the climb, 5620, 5780, ground 38, where
-    it leaves the wood. The rise hides the city from the road until about 40 m short of the top.
-  - **Crown palisade:** 5 m tall, running 1.9 km from 4800, 6468 through the gate to 6700, 6423, as
-    the zone's north edge. It stands about 80 m past the crest, on the far slope, because a fence on
-    the crest would hide the city from the brow. A player can reach about 920 m of it, and the rest
+  - **The brow:** 3390, 3755, ground 77. The top of the rise, at its lowest point, which is why the
+    road crosses here. The road climbs 35 m from the foot of the climb, 3372, 3468, ground 42, where
+    it leaves the wood. The rise hides the city from the road until about 25 m short of the top.
+  - **Crown palisade:** 5 m tall, running 1.1 km from 2880, 3881 through the gate to 4020, 3854, as
+    the zone's north edge. It stands about 50 m past the crest, on the far slope, because a fence on
+    the crest would hide the city from the brow. A player can reach about 550 m of it, and the rest
     backs blocked land. The gate log has the proposed reason for who built it.
-  - **The city:** 5900, 7700, ground 70, outside the zone, the way the road runs.
-- **Tentpole:** Great oak, 4380, 2820, ground 172, 120 m tall. It stands on the end of the spur in
-  the valley's elbow, about 120 m above the floor. It was the hardest to reach, so it was cut last.
+  - **The city:** 3640, 5197, outside the zone, the way the road runs. It keeps its size, and its
+    1.5 km from the brow, because it's a place of its own.
+- **Tentpole:** Great oak, 2628, 1692, ground 123, 120 m tall. It stands on the end of the spur in
+  the valley's elbow, about 75 m above the floor. It was the hardest to reach, so it was cut last.
   The hilltop is cleared, apart from a belt of wood on its low east flank that keeps the city hidden
   until a player is on high ground.
 - **Major landmarks:**
-  - **Felling camp:** 6200, 1650, ground 97. In a side valley at the bend, by the road, and read by
+  - **Felling camp:** 3720, 990, ground 79. In a side valley at the bend, by the road, and read by
     an 80 m column of smoke.
-  - **Stump knoll:** 3500, 1030, ground 142. A hill about 92 m above the valley floor, stripped to
+  - **Stump knoll:** 2100, 618, ground 105. A hill about 55 m above the valley floor, stripped to
     its foot. It breaks the long view down the first leg, and is the town's second lure.
-  - **Cross-spur:** 5620, 4500, ground 121, with 15 m trees. It hides the city from the valley floor
+  - **Cross-spur:** 3372, 2700, ground 92, with 15 m trees. It hides the city from the valley floor
     and the camp, and bends the north leg. The road runs straight at its nose first, so it ends the
     view along the road.
-- **Settlements:** Main town, 2300, 1200, ground 38. It's in a fold off the first leg, on a brook,
-  below the first fell, and read by a 40 m column of smoke. Its fields run east to the knoll.
+- **Settlements:** Main town, 1380, 720, ground 43. It's in a fold off the first leg, on a brook,
+  below the first fell, and read by a 40 m column of smoke. Its fields run east to the knoll. Its
+  level ground kept its full size in the scaling, so the town has as much room as it did.
 - **Other places:**
-  - **First fell:** 1620, 1860, ground 68. Where the path out of the wood first opens.
-  - **Upper fell crest:** 3200, 2240, ground 65. The top of the walk along the spur's south flank.
-  - **The bend:** 5100, 1800, ground 50. A log yard, where hauling from the first leg turned north.
-  - **The landing:** 5560, 3400, ground 43. A clearing with rotting log stacks, where the track from
+  - **First fell:** 972, 1116, ground 60. Where the path out of the wood first opens.
+  - **Upper fell crest:** 1920, 1344, ground 59. The top of the walk along the spur's south flank.
+  - **The bend:** 3060, 1080, ground 50. A log yard, where hauling from the first leg turned north.
+  - **The landing:** 3336, 2040, ground 46. A clearing with rotting log stacks, where the track from
     the oak meets the log road.
 - **Regions:** All kits are the ones named in [the atlas](../atlas.md).
   - **Back wood:** Dim and close. Forest biome, on leaf litter and worn path.
   - **Upper fells:** Bright, with grey stumps and bramble on the spur's south flank, and again on the
     bare rise up to the brow. Fell biome.
   - **Valley floor:** Town, fields, knoll, and camp. Rural human culture, with fell ground around
-    the knoll and camp. It ends at the narrows, about 400 m north of the bend.
+    the knoll and camp. It ends at the narrows, about 240 m north of the bend.
   - **Oak spur:** Cleared and bright, with the belt of wood on its east side. Oakhallow signature.
   - **Log road:** One long wood, with deep ruts down its cut, ending where the wood stops at the foot
     of the bare rise. Forest biome.
 - **Routes:** Both pass the town and meet at the landing.
   - **Natural route:** Home, first fell, town, upper fell, oak, the landing, the brow, shut gate.
-    10.0 km, 25.9 minutes. The longest stretch in one region is 3.5 km, on the log road.
+    6.0 km, 15.5 minutes. The longest stretch in one region is 2.1 km, on the log road.
   - **Round the bend:** Home, first fell, town, the bend, the landing, the brow, shut gate, without
-    climbing to the oak. 10.3 km, 26.7 minutes. The longest stretches in one region are 3.7 km of
-    valley floor and 4.3 km of log road, which misses the bible's 3.8 km. The gate log says what
-    fixes it. A player on this route first sees the city from the brow.
-  - **Side trip:** The bend to the camp and back is 2.2 km, in the valley floor.
+    climbing to the oak. 6.2 km, 16.0 minutes. The longest stretches in one region are 1.3 km of
+    valley floor and 2.6 km of log road. A player on this route first sees the city from the brow.
+  - **Side trip:** The bend to the camp and back is 1.3 km, in the valley floor.
 
 | Natural route leg | Length | Time |
 |---|---|---|
-| Home to first fell | 1.4 km | 3:38 |
-| First fell to main town | 1.0 km | 2:43 |
-| Town to upper fell | 1.5 km | 3:56 |
-| Up the spur to the oak | 1.7 km | 4:19 |
-| Down to the road | 1.3 km | 3:20 |
-| Log road to the gate | 3.1 km | 7:58 |
+| Home to first fell | 0.8 km | 2:11 |
+| First fell to main town | 0.6 km | 1:38 |
+| Town to upper fell | 0.9 km | 2:22 |
+| Up the spur to the oak | 1.0 km | 2:36 |
+| Down to the road | 0.8 km | 2:00 |
+| Log road to the gate | 1.8 km | 4:47 |
 
-- **Blocked land:** 57.0% of a 32.5 km² footprint, about 6.9 by 6.3 km. The old wood fills the spur,
+- **Blocked land:** 56.8% of an 11.7 km² footprint, about 4.1 by 3.8 km. The old wood fills the spur,
   dark and thick with deadfall. Scarps run along the south and east, so the valley sides rise on both
   hands. The palisade closes the north edge, and it's the only barrier here that's plainly a wall.
-  The old wood and scarps aren't walls yet, as the gate log explains, so gate 3 has to make them so.
   - **The slice's temporary bank:** This isn't part of the zone. While gate 3's calibration slice stops
     short of the valley's east end and the oak hill's east flank, a raised bank along its foot makes
     those open edges read as a wall. It's the stroke `the slice's temporary bank` and the blocked area
     `the slice's temporary edge`. Remove both when the slice grows.
 - **Sight graph:** Sizes are at 720p. Anything under 35 pixels is a glimpse, and nothing relies on it.
-  - **Home:** Nothing far. Bells, path, light.
-  - **First fell:** The oak, 35 pixels at 2.9 km, and town smoke, 37 pixels at 950 m. A glimpse of the
-    knoll, 32 pixels at 2.1 km.
-  - **Main town:** The knoll, 55 pixels at 1.2 km, and the oak, 39 pixels.
-  - **Upper fell crest:** The oak, 77 pixels, and the knoll, 35.5 pixels at 1.2 km.
-  - **Oak hill, south side:** The knoll, 41 pixels at 1.9 km, and camp smoke, 35 pixels at 2 km.
-  - **Oak crest:** The city, 175 by 11 pixels at 5 km, and the cross-spur, 36 pixels at 1.9 km. The
-    city only shows from the oak's hill, on ground at 95 m or higher, and from the top of the rise.
-  - **The bend:** The oak, 80 pixels, camp smoke, 63 pixels at 1.1 km, and the road running north.
-  - **Felling camp:** The oak, 48 pixels. It's the end of a side valley.
-  - **The landing:** The cross-spur, 48 pixels at 1.1 km, and the oak, 77 pixels, with the road
+  The slice's places come from `zone-check` and the rest from the paper model.
+  - **Home:** Nothing far, once the wood stands. On bare ground the oak shows at 42 pixels, so gate 5's
+    trees have to hide it. Bells, path, light.
+  - **First fell:** The oak, 59 pixels at 1.8 km, town smoke, 61 pixels at 570 m, and the knoll, 39
+    pixels at 1.2 km.
+  - **Main town:** The oak, 66 pixels, and the knoll, 57 pixels at 730 m.
+  - **Upper fell crest:** The oak, 130 pixels, and the knoll, 64 pixels at 750 m.
+  - **Oak hill, south side:** The knoll, 42 pixels at 1.1 km, and camp smoke, 58 pixels at 1.2 km.
+  - **Oak crest:** The city, 244 by 15 pixels at 3.6 km, and the cross-spur, 39 pixels at 1.2 km. The
+    city only shows from the oak's hill and from the top of the rise, apart from a 1-pixel sliver on
+    the road's north leg.
+  - **The bend:** The oak, 136 pixels, camp smoke, 104 pixels at 670 m, and the road running north.
+  - **Felling camp:** The oak, 80 pixels. It's the end of a side valley.
+  - **The landing:** The cross-spur, 45 pixels at 660 m, and the oak, 129 pixels, with the road
     running south. A player coming down from the oak has the cross-spur and that open road.
-  - **Log road, first 590 m:** The cross-spur straight ahead, 39 to 63 pixels.
-  - **Log road, round the nose:** Enclosed for about 480 m. The next thing is the road itself.
-  - **Log road, 1.3 km to the foot of the climb:** Glimpses of the rise, then the rise at 45 pixels
-    or more for the last 530 m.
-  - **The climb:** The rise, 101 pixels from the foot and up to 120, and nothing past it.
-  - **The brow:** The city, 594 by 36 pixels at 1.5 km, all of it, and the top of the palisade, 37
-    pixels at 72 m, across the view. Both come into view in the last 40 m of the climb.
-  - **Shut gate:** The city through the bars, 624 by 37 pixels at 1.4 km. It can't be walked to, so
+  - **Log road, first 350 m:** The cross-spur straight ahead.
+  - **Log road, round the nose:** Enclosed for about 290 m. The next thing is the road itself.
+  - **Log road, 780 m to the foot of the climb:** Glimpses of the rise, then the rise at 45 pixels or
+    more for the last 320 m.
+  - **The climb:** The rise, 97 pixels from the foot, and nothing past it.
+  - **The brow:** The city, 594 by 36 pixels at 1.5 km, all of it, and the palisade, about 100 pixels
+    at 43 m, across the view.
+  - **Shut gate:** The city through the bars, 612 by 37 pixels at 1.4 km. It can't be walked to, so
     this is the end of the zone.
 
 ## Sites
@@ -186,15 +190,17 @@ Gate 5.
 
 - **Kits:** Which ones, and which are new. Each new kit or asset gets an art brief.
 - **Art briefs:** Links to each one in `docs/art/briefs/`.
-- **Sight line to keep clear:** The line from the first fell (1620, 1860) to the stump knoll (3500,
-  1030) stays clear of trees, as the Decisions say. Scatter must leave it open from the fell to the
-  knoll's foot. With 15 m trees across the valley the knoll is 33 pixels there, under the 35-pixel
-  rule, and with the line clear it's 39. The trees that hide it stand from about 2700, 1385 to 3020,
-  1240.
+- **Sight line to keep clear:** The line from the first fell (972, 1116) to the stump knoll (2100,
+  618) stays clear of trees, as the Decisions say. Scatter must leave it open from the fell to the
+  knoll's foot. With 15 m trees across the valley the knoll is 25 pixels there, under the 35-pixel
+  rule, and with the line clear it's 39. The trees that hide it stand from about 1620, 831 to 1812,
+  744.
+- **The home's wood:** On bare ground the oak shows from the swineherd's home at 42 pixels. The wood
+  around the home has to hide it, or the first fell loses its reveal.
 - **Town smoke:** The blockout has no smoke, because a grey cone can't stand in for it. See gate 3's
   second round in the gate log. Gate 5 owes a real column about 40 m tall, rising at the town. It can't
   be solid or stop a player reaching the town, and it has to read in a capture from the first fell,
-  against the sky and against the scarp. At 948 m, 40 m is 36 pixels at best, with no margin.
+  against the sky and against the scarp. At 570 m, 40 m is 61 pixels.
 
 ## Targets
 
@@ -202,12 +208,12 @@ Copied from [the world bible](../bible.md), plus any change a person has agreed 
 
 | Target | Value | Measured |
 |---|---|---|
-| Natural route | 15 to 30 minutes | 25.9 minutes, 10.0 km, on paper. Gate 3 slice, as far as the oak: 13.5 minutes, 5.2 km between stops, about 14.8 minutes with the paper's winding. It can't measure the whole route |
-| Blocked share of the footprint | 40% to 60% | 57.0%, on paper. Gate 3 slice: 41.5% of its 4.8 km square, or 54.2% of the 4.8 by 3.72 km it authors. Neither carries over to the full zone |
-| Longest gap with nothing new to notice | 60 to 90 seconds, 385 to 575 m | Misses for now: 3:56, 1.5 km, town to upper fell crest. Only named places count, and vignettes wait for gate 4. Gate 3 slice misses: 337 seconds on the calibration route and 623 seconds on the natural route to the oak, by `zone-check` |
+| Natural route | 15 to 30 minutes | 15.5 minutes, 6.0 km, on paper, so there's little room below it. Gate 3 slice, as far as the oak: 8.1 minutes, 3.1 km between stops. It can't measure the whole route |
+| Blocked share of the footprint | 40% to 60% | 56.8%, on paper. Gate 3 slice: 41.1% of its 2.9 km square. Neither carries over to the full zone |
+| Longest gap with nothing new to notice | 60 to 90 seconds, 385 to 575 m | Misses for now: 4:47, 1.8 km, on the log road. Only named places count, and vignettes wait for gate 4. Gate 3 slice misses: 231 seconds on the calibration route and 402 seconds on the natural route to the oak, by `zone-check` |
 | Longest gap between sites | 3 to 5 minutes, 1.2 to 1.9 km | Not measured, because no sites exist until gate 4 |
-| Longest gap between changes of region | 8 to 10 minutes, 3.1 to 3.8 km | Natural route: 9:04, 3.5 km. Round the bend: 9:23, 3.6 km, with the rise in the upper fells, which gate 5 has to make visible. Gate 3 slice: not measured, because its route is too short |
-| Places with no next thing in view | None | 0, on paper. The last thing in view at the gate is the city, which a player can't reach. Gate 3 slice misses: `zone-check` finds 1 dead end of 7 places, the home, which is planned. It passes the oak crest, which is a real dead end for the slice, because all it sees is the oak the player just passed |
+| Longest gap between changes of region | 8 to 10 minutes, 3.1 to 3.8 km | Under the range, because the zone is smaller. Natural route: 5:27, 2.1 km. Round the bend: 6:43, 2.6 km, with the rise in the upper fells, which gate 5 has to make visible. Gate 3 slice: not measured, because its route is too short |
+| Places with no next thing in view | None | 0, on paper. The last thing in view at the gate is the city, which a player can't reach. Gate 3 slice: `zone-check` finds none, but only because it can't see trees. The home is meant to see nothing, and the oak crest is a real dead end for the slice, because all it sees is the oak the player just passed |
 
 ## Decisions
 
@@ -247,6 +253,10 @@ Choices a person made, and why. Only a person adds to this list.
 - **2026-11-02, the knoll view:** "Gate 5 keeps the valley clear". Dressing leaves the line from the
   first fell to the knoll open.
 - **2026-11-02, hills in `zone-check`:** "Yes, count hills".
+- **2026-11-02, the first walk's fixes:** "Yes, make all three": facing the route, drawing routes and
+  places, and a lower starting camera.
+- **2026-11-02, the zone's size:** "So one thing I'd say is for a starting zone 5km might be too long.
+  Maybe we should be looking more at 3km." Then "Yes, scale to 60%".
 
 ## Gate log
 
@@ -1391,3 +1401,31 @@ closed. That doesn't show that nothing traps a player. A walk should check:
   - The game's starting camera tilt drops to 0.15 radians everywhere, not just in zones.
   - Routes and places are painted on the ground, and place names float over them. A first try used
     posts, which stood where the player stands and blocked the view, so nothing solid marks a place.
+
+### Gate 3: zone-design, scaled to 60%, 2026-11-02
+
+- **Result:** Needs decision. A person asked for this, and nobody has walked the new size yet.
+- **Evidence:** `just zone-check assets/zones/oakhallow/shape.ron`, and `just zone-view` with 58 views,
+  57 at 450 to 549 frames per second and one at 230, which was not investigated. The first fell's
+  `in_game` capture shows the oak as a clear spire. The paper model was rerun at the new size for
+  everything past the slice, and it redrew the map. The tree sight test was rerun for the knoll and
+  the town's smoke, but not for the oak.
+- **Notes:** The land's positions and widths shrank to 60%, and its heights shrank by the same amount
+  towards the 50 m valley floor, so slopes barely changed: the steepest on the route is 41%, up from
+  38%. Heights alone left at full size gave 66%. These kept their size, because they stand on the land
+  rather than being part of it: the oak, the smoke columns, the palisade, the level ground under the
+  town and the home, and the city, which also stays 1.5 km past the brow. Moved with the land, the city
+  nearly filled the screen from the brow and showed from the log road.
+  - **The palisade:** The decision said 80 m past the crest. It's now about 50 m, in proportion, and
+    that's unproven until the slice reaches it.
+  - **The gate 2 pass:** It was given to the larger layout. The layout is the same, but the numbers
+    are new, so a person should say whether it still stands.
+
+| Measure | Before | Now | Target |
+|---|---|---|---|
+| Route as far as the oak | 5.2 km, 13.5 minutes | 3.1 km, 8.1 minutes | None of its own |
+| Whole natural route, on paper | 10.0 km, 25.9 minutes | 6.0 km, 15.5 minutes | 15 to 30 minutes |
+| Footprint, on paper | 6.9 by 6.3 km | 4.1 by 3.8 km | About 4 to 8 km across |
+| Oak from the first fell | 36 pixels | 59 pixels | 35 pixels |
+| Knoll from the first fell | 39 pixels | 39 pixels, or 25 with trees on the line | 35 pixels |
+| Longest gaps, by `zone-check` | 337 and 623 seconds | 231 and 402 seconds | Misses 90 seconds |
