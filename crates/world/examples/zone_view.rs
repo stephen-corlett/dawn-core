@@ -53,10 +53,15 @@ fn views(zone: &Zone) -> Vec<View> {
         // Four directions leave gaps, so each landmark also gets a view of its own.
         let sights = shape.landmarks.iter().map(move |sight| {
             let at = Vec2::new(sight.at.0, sight.at.1);
+            let middle = if sight.natural {
+                0.0
+            } else {
+                sight.height * 0.5
+            };
             View {
                 name: format!("{file}_to_{}", sight.name.replace(' ', "_")),
                 eye,
-                target: at.extend(zone.ground_height(at) + sight.height * 0.5).xzy(),
+                target: at.extend(zone.ground_height(at) + middle).xzy(),
             }
         });
         around.into_iter().chain(sights)

@@ -12,7 +12,8 @@ pub struct Zone {
 impl Zone {
     /// Landmarks are solid as well as the things passed in, so nobody walks through a tower.
     pub fn new(shape: ZoneShape, mut solids: Vec<Solid>) -> Self {
-        solids.extend(shape.landmarks.iter().map(|sight| Solid {
+        let built = shape.landmarks.iter().filter(|sight| !sight.natural);
+        solids.extend(built.map(|sight| Solid {
             center: Vec2::new(sight.at.0, sight.at.1),
             radius: sight.width * 0.5,
         }));
@@ -71,6 +72,7 @@ mod tests {
                 at: (-100.0, 0.0),
                 height: 120.0,
                 width: 40.0,
+                natural: false,
             });
             let zone = Zone::new(shape, Vec::new());
 

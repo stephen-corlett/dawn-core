@@ -163,10 +163,15 @@ fn sighting(zone: &Zone, rules: &CheckRules, from: Vec2, sight: &Landmark) -> Op
         return None;
     }
     let eye = zone.ground_height(from) + rules.eye_height;
-    let base = zone.ground_height(target);
-    let steepest = highest_slope(zone, rules, from, target, meters, eye);
+    let ground = zone.ground_height(target);
+    let (base, top) = if sight.natural {
+        (ground - sight.height, ground)
+    } else {
+        (ground, ground + sight.height)
+    };
+    let steepest = highest_slope(zone, rules, from, sight, meters, eye);
     let hidden_up_to = eye + steepest * meters;
-    let shown = (base + sight.height - hidden_up_to.max(base)).max(0.0);
+    let shown = (top - hidden_up_to.max(base)).max(0.0);
     Some(Sighting {
         landmark: sight.name.clone(),
         meters,
@@ -174,19 +179,23 @@ fn sighting(zone: &Zone, rules: &CheckRules, from: Vec2, sight: &Landmark) -> Op
     })
 }
 
-/// The steepest climb from the eye to any ground before the target. Nothing below that line shows.
+/// The steepest climb from the eye to any ground before the landmark. Nothing below that line
+/// shows. The landmark's own footprint doesn't count, or a hill would hide its own summit.
 fn highest_slope(
     zone: &Zone,
     rules: &CheckRules,
     from: Vec2,
-    target: Vec2,
+    sight: &Landmark,
     meters: f32,
     eye: f32,
 ) -> f32 {
+    let target = Vec2::new(sight.at.0, sight.at.1);
+    let reach = meters - sight.width * 0.5;
     let steps = (meters / rules.sight_step).ceil().max(2.0) as u32;
     (1..steps)
-        .map(|step| {
-            let share = step as f32 / steps as f32;
+        .map(|step| step as f32 / steps as f32)
+        .filter(|share| meters * share < reach)
+        .map(|share| {
             let ground = zone.ground_height(from.lerp(target, share));
             (ground - eye) / (meters * share)
         })
@@ -286,6 +295,56 @@ mod tests {
             .sees
             .iter()
             .any(|s| s.landmark == landmark)
+    }
+
+    #[spec]
+    fn seeing_hills() {
+        given("a hill with a place on the flat land before it", || {
+            let text = r#"
+                ZoneShape(
+                    name: "test vale",
+                    seed: 7,
+                    base_height: 0.0,
+                    detail: Detail(height: 0.0, spacing: 10.0),
+                    strokes: [
+                        Stroke(
+                            name: "the knoll",
+                            why: "It hides what's behind it",
+                            action: Raise(100.0),
+                            line: [(0.0, 0.0)],
+                            flat: 0.0,
+                            falloff: 300.0,
+                        ),
+                    ],
+                    blocked: [],
+                    landmarks: [
+                        Landmark(name: "the top", why: "It draws the eye", at: (0.0, 0.0),
+                            height: 100.0, width: 600.0, natural: true),
+                    ],
+                    places: [Place(name: "the road", why: "The way past", at: (0.0, 1000.0))],
+                )
+            "#;
+            let shape = ZoneShape::parse(text).unwrap();
+            let zone = Zone::new(shape.clone(), Vec::new());
+
+            when("it's looked at from a distance", || {
+                let report = check_zone(&zone, &RULES);
+
+                test("its own slopes don't hide it", || {
+                    let seen = &place(&report, "the road").sees[0];
+                    let whole = 100.0 * RULES.pixels_per_meter / 1000.0;
+                    assert!((seen.pixels - whole).abs() < 5.0, "{}", seen.pixels);
+                });
+            });
+
+            when("a body walks onto it", || {
+                let pushed = zone.push_out(Vec2::ZERO, 0.5);
+
+                test("it isn't solid, because it's only ground", || {
+                    assert_eq!(pushed, Vec2::ZERO);
+                });
+            });
+        });
     }
 
     #[spec]

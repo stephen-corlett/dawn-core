@@ -53,6 +53,10 @@ pub struct Landmark {
     pub height: f32,
     /// How wide it is at the ground.
     pub width: f32,
+    /// Whether this is a hill already in the ground, with no shape of its own. Its position is
+    /// the summit, and its height is how far that rises above the land around it.
+    #[serde(default)]
+    pub natural: bool,
 }
 
 /// A named spot in the zone.

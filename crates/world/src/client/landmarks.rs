@@ -26,7 +26,7 @@ impl Plugin for LandmarksPlugin {
                     perceptual_roughness: LANDMARK_ROUGHNESS,
                     ..default()
                 });
-                for sight in &zone.shape().landmarks {
+                for sight in zone.shape().landmarks.iter().filter(|sight| !sight.natural) {
                     let at = Vec2::new(sight.at.0, sight.at.1);
                     let ground = zone.ground_height(at);
                     commands.spawn((
@@ -61,6 +61,8 @@ mod tests {
             landmarks: [
                 Landmark(name: "the oak", why: "Draws the eye", at: (50.0, -20.0),
                     height: 120.0, width: 40.0),
+                Landmark(name: "the knoll", why: "Already in the ground", at: (0.0, 0.0),
+                    height: 30.0, width: 90.0, natural: true),
             ],
         )
     "#;
