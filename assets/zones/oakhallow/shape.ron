@@ -1,0 +1,184 @@
+// Oakhallow, the calibration slice of about 3 km. See docs/world/zones/oakhallow.md.
+//
+// Positions: the brief gives x east and y north. The game's north is -z, so a point at x, y in the
+// brief is (x, -y) here. That keeps the Skeleton's real positions and its compass, so this slice
+// grows into the full zone by adding to it. Heights match the brief's ground heights.
+//
+// Landmarks are grey and the wood isn't drawn. Only the east edge is the slice's own. The walkable
+// edge of every other blocked area is the zone's real one, and its outer edge stops at the slice.
+ZoneShape(
+    name: "oakhallow",
+    seed: 11,
+    base_height: 50.0,
+    detail: Detail(height: 2.0, spacing: 40.0),
+    strokes: [
+        Stroke(
+            name: "the south scarp",
+            why: "Scarps run along the south, so the valley side rises on that hand. The foot follows the walkable edge, because gate 2 found the paper scarps too gentle to read as walls. The three walls are Level, not Raise, so they meet at the corners without doubling into a hill nobody chose",
+            action: Level(200.0),
+            line: [(560.0, -520.0), (1050.0, -570.0), (1750.0, -530.0), (2300.0, -380.0), (3200.0, -360.0), (3920.0, -320.0)],
+            flat: 120.0,
+            falloff: 200.0,
+        ),
+        Stroke(
+            name: "the valley's dead end",
+            why: "The valley's dead top end, where the wood was never worth hauling from, closed by steep ground behind the swineherd's home",
+            action: Level(155.0),
+            line: [(560.0, -520.0), (260.0, -900.0), (260.0, -2250.0), (600.0, -2750.0)],
+            flat: 20.0,
+            falloff: 170.0,
+        ),
+        Stroke(
+            name: "the old wood's rise",
+            why: "The spur's south flank, where the old wood fills the high ground and walls the fells to the north",
+            action: Level(170.0),
+            line: [(600.0, -2750.0), (1500.0, -3050.0), (2600.0, -3350.0), (3500.0, -3350.0), (3920.0, -3100.0)],
+            flat: 120.0,
+            falloff: 420.0,
+        ),
+        Stroke(
+            name: "the first shoulder",
+            why: "The shoulder that makes the first fell a hillside, so the path out of the wood opens high above the fold",
+            action: Raise(78.0),
+            line: [(1100.0, -2250.0), (2900.0, -2750.0)],
+            flat: 0.0,
+            falloff: 760.0,
+        ),
+        Stroke(
+            name: "the stump knoll",
+            why: "A hill about 92 m above the valley floor, stripped to its foot. It breaks the long view down the first leg, and is the town's second lure",
+            action: Raise(92.0),
+            line: [(3500.0, -1030.0)],
+            flat: 0.0,
+            falloff: 510.0,
+        ),
+        Stroke(
+            name: "the knoll's north arm",
+            why: "The arm off the knoll that the log road bows north around",
+            action: Raise(30.0),
+            line: [(3430.0, -1290.0), (3400.0, -1350.0)],
+            flat: 0.0,
+            falloff: 200.0,
+        ),
+        Stroke(
+            name: "the upper fell",
+            why: "The top of the walk along the spur's south flank, so the fell has a crest to reach",
+            action: Raise(6.0),
+            line: [(3200.0, -2240.0)],
+            flat: 80.0,
+            falloff: 420.0,
+        ),
+        Stroke(
+            name: "the town's fold",
+            why: "The fold off the first leg that holds the town and its brook, below the first fell",
+            action: Raise(-14.0),
+            line: [(2500.0, -850.0), (2300.0, -1250.0)],
+            flat: 40.0,
+            falloff: 380.0,
+        ),
+        Stroke(
+            name: "the town's level",
+            why: "The main town stands on level ground in the fold, by the brook",
+            action: Level(38.0),
+            line: [(2300.0, -1200.0)],
+            flat: 120.0,
+            falloff: 160.0,
+        ),
+        Stroke(
+            name: "the swineherd's level",
+            why: "One house and a broken pen need level ground, at the back of the wood",
+            action: Level(54.0),
+            line: [(640.0, -1150.0)],
+            flat: 40.0,
+            falloff: 110.0,
+        ),
+    ],
+    blocked: [
+        BlockedLand(
+            name: "the old wood on the spur",
+            why: "The old wood fills the spur, dark and thick with deadfall. Grey has no trees yet, so only dark ground and the rise show it",
+            outline: [
+                (200.0, -3920.0), (3920.0, -3920.0), (3920.0, -2110.0), (3560.0, -2125.0),
+                (3500.0, -2770.0), (2306.0, -2753.0), (1133.0, -2210.0), (830.0, -2150.0),
+                (570.0, -1960.0), (200.0, -1960.0),
+            ],
+        ),
+        BlockedLand(
+            name: "the valley head",
+            why: "Steep ground closes the valley's dead top end, about 160 m past the swineherd's home",
+            outline: [
+                (200.0, -1960.0), (570.0, -1960.0), (440.0, -1640.0), (430.0, -1250.0),
+                (490.0, -1040.0), (690.0, -905.0), (690.0, -200.0), (200.0, -200.0),
+            ],
+        ),
+        BlockedLand(
+            name: "the south wall",
+            why: "The south scarp, so the valley side rises on that hand and nobody climbs out of the first leg",
+            outline: [
+                (690.0, -200.0), (690.0, -905.0), (1050.0, -905.0), (1400.0, -960.0),
+                (1667.0, -1000.0), (1900.0, -800.0), (2300.0, -724.0), (2700.0, -700.0),
+                (3200.0, -680.0), (3820.0, -640.0), (3920.0, -640.0), (3920.0, -200.0),
+            ],
+        ),
+        BlockedLand(
+            name: "the slice's east edge",
+            why: "The calibration slice stops here. This is the slice's edge, not the skeleton's: the valley floor, the upper fells, and the log road all run on east in the full zone, so remove this when the slice grows",
+            outline: [(3820.0, -640.0), (3920.0, -640.0), (3920.0, -2110.0), (3820.0, -2110.0)],
+        ),
+    ],
+    landmarks: [
+        Landmark(
+            name: "the town smoke",
+            why: "The main town's 40 m column of smoke, the first thing that shows people live here, from the first fell",
+            at: (2300.0, -1200.0),
+            height: 40.0,
+            width: 12.0,
+        ),
+        Landmark(
+            name: "stump knoll",
+            why: "The hill is the landmark. This is one 1 m stump marking its top, under eye height, so the tools can aim at it. zone-check counts what stands on the ground, so it never counts the hill's own face, and captures have to show that",
+            at: (3500.0, -1030.0),
+            height: 1.0,
+            width: 2.0,
+        ),
+    ],
+    places: [
+        Place(
+            name: "swineherd's home",
+            why: "Where a new character starts, at the back of the wood and about as far from the city as the zone goes",
+            at: (640.0, -1150.0),
+        ),
+        Place(
+            name: "first fell",
+            why: "Where the path out of the wood first opens, onto a bright felled hillside above the fold",
+            at: (1620.0, -1860.0),
+        ),
+        Place(
+            name: "main town",
+            why: "The hub, in a fold off the first leg, found on the way in rather than started in",
+            at: (2300.0, -1200.0),
+        ),
+        Place(
+            name: "upper fell crest",
+            why: "The top of the walk along the spur's south flank, on the natural route out of town",
+            at: (3200.0, -2240.0),
+        ),
+        Place(
+            name: "knoll top",
+            why: "The top of the stump knoll, where a player who follows the town's second lure ends up",
+            at: (3500.0, -1030.0),
+        ),
+    ],
+    routes: [
+        Route(
+            name: "the calibration route",
+            why: "Pig bells and a worn path lead to the first fell, which shows the town's smoke and the knoll. The town then sends a player out to the knoll, its second lure",
+            stops: ["swineherd's home", "first fell", "main town", "stump knoll"],
+        ),
+        Route(
+            name: "the natural route's start",
+            why: "The first three legs of the zone's natural route, as far as the slice reaches",
+            stops: ["swineherd's home", "first fell", "main town", "upper fell crest"],
+        ),
+    ],
+)

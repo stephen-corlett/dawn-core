@@ -189,12 +189,12 @@ Copied from [the world bible](../bible.md), plus any change a person has agreed 
 
 | Target | Value | Measured |
 |---|---|---|
-| Natural route | 15 to 30 minutes | 25.9 minutes, 10.0 km, on paper |
-| Blocked share of the footprint | 40% to 60% | 57.0%, on paper |
-| Longest gap with nothing new to notice | 60 to 90 seconds, 385 to 575 m | Misses for now: 3:56, 1.5 km, town to upper fell crest. Only named places count, and vignettes wait for gate 4 |
+| Natural route | 15 to 30 minutes | 25.9 minutes, 10.0 km, on paper. Gate 3 slice: 8.8 minutes, 3.4 km between stops, about 9.8 minutes with the paper's winding. It can't measure the whole route |
+| Blocked share of the footprint | 40% to 60% | 57.0%, on paper. Gate 3 slice: 59.4% of its 3.72 km square, which won't carry over to the full zone |
+| Longest gap with nothing new to notice | 60 to 90 seconds, 385 to 575 m | Misses for now: 3:56, 1.5 km, town to upper fell crest. Only named places count, and vignettes wait for gate 4. Gate 3 slice misses: 337 seconds by `zone-check`, which can't count the knoll, and 5:57 counting it |
 | Longest gap between sites | 3 to 5 minutes, 1.2 to 1.9 km | Not measured, because no sites exist until gate 4 |
-| Longest gap between changes of region | 8 to 10 minutes, 3.1 to 3.8 km | Natural route: 9:04, 3.5 km. Round the bend: 9:23, 3.6 km, with the rise in the upper fells, which gate 5 has to make visible |
-| Places with no next thing in view | None | 0, on paper. The last thing in view at the gate is the city, which a player can't reach |
+| Longest gap between changes of region | 8 to 10 minutes, 3.1 to 3.8 km | Natural route: 9:04, 3.5 km. Round the bend: 9:23, 3.6 km, with the rise in the upper fells, which gate 5 has to make visible. Gate 3 slice: not measured, because its route is too short |
+| Places with no next thing in view | None | 0, on paper. The last thing in view at the gate is the city, which a player can't reach. Gate 3 slice misses: `zone-check` finds 4 dead ends of 5 places. Captures show 2 are hills it can't count, the home is planned, and the knoll top is real |
 
 ## Decisions
 
@@ -1170,3 +1170,169 @@ No choice is needed.
   model's rounds in this log.
 - **Notes:** The rise was regrouped into the upper fells after the last model run, so the map's region
   labels and the 3.6 km gap are by hand, not remeasured. All sight lines stay a plan until gate 3.
+
+### Gate 3: zone-blockout, calibration slice, 2026-11-02
+
+- **Result:** Needs decision. The slice is ready for a person to walk, and it has misses. This job
+  can't walk the game, so the gate's walk hasn't been done, and nothing here claims it.
+- **Evidence:**
+  - Shape: `assets/zones/oakhallow/shape.ron`.
+  - `just zone-check assets/zones/oakhallow/shape.ron` runs, and exits with a failure for the dead ends
+    below.
+  - Captures, outside the repository:
+    `C:\Users\scorl\AppData\Local\Temp\claude\D--Dev-ProjectDawnCore\b9d558fe-effd-4812-83c8-8aa07ac779c5\scratchpad\oakhallow\gate3\final2`.
+    `just zone-view` remakes all 31 from the shape. All 31 views were opened. The last change only
+    moved the knoll, so the 15 views that show it were opened again on the final shape.
+  - The probe, in the `gate3` folder above `final2`: `probe.js` reads the shape and answers what
+    `zone-check` can't, using the paper model's 15 m trees and clearings from `round3\layouts.js`. It
+    leaves out the 2 m ground detail.
+- **How it was measured:** Route times, the blocked share, and standing shapes are from `zone-check`.
+  Hill faces, tree cover, slopes, and the flood fill are from the probe, so they're ray tests and paper
+  tree cover. No trees exist in the game yet, so every view is bare ground.
+- **Notes:** No target changed, and the Skeleton's positions and heights are unchanged. Only the natural
+  route's first three legs are real ground.
+
+#### What was built
+
+- **Size:** Walkable ground is 3.4 by 2.1 km and 5.6 km², inside a 3.72 km square footprint, so it's
+  a little over the 3 km asked for.
+- **Positions:** A point at x, y in this brief is (x, -y) in the shape, because the game's north is -z.
+  `zone-view` uses that north too, so its map matches the Skeleton's. Using y directly would have
+  mirrored the valley and swapped every compass label.
+- **Arrival:** A zone starts players at its first place, so the swineherd's home is listed first.
+- **Heights:** Within 2 m of the Skeleton: home 54, first fell 69, town 38, upper fell crest 66, and the
+  knoll 142, which is also the real top of the hill. These are from the probe, before ground detail.
+- **Upper fell crest:** It wasn't in the scope. It's included because the natural route goes there
+  from the town, and it gives a second view of the knoll.
+- **Not built:** The log road, the brook, and everything from gate 4 on, such as the house and pen.
+
+#### The oak doesn't fit
+
+The natural route from home to the oak is 5.6 km, or 14:36, against about 3.84 km for 10 minutes. The
+oak stands 3.7 km east of home, before counting its hill. So the stump knoll stands in for it, as the
+nearest landmark to the first fell.
+
+The first view of the oak is what the premise leans on most, and this slice doesn't test it. It also
+doesn't test the 35 pixels the Skeleton gives that view, or the step out of dim wood onto the fell.
+
+#### Terrain that differs from the paper model
+
+The Skeleton doesn't list these strokes, so no Skeleton entry changes. They come from gate 2's paper
+model, and only the positions and heights above carry over exactly.
+
+- **Walls:** The paper's south wall ran at y -400 and its west hills at x -400, and its blocked ground
+  was too gentle, at 31 degrees and 0.8% over 25. The slice's walls stand along the walkable edge
+  instead. Blocked land now reaches about 50 degrees, with 13.9% over 25 and 10.1% over 35. The steepest
+  walkable ground is 22.5 degrees, by the knoll's arm.
+- **Why the walls use `Level`:** `Raise` strokes add up where they cross. On the first builds this
+  stood hills about 105 m above the walls at two corners, which the captures showed and `zone-check`
+  didn't. The same thing moved the knoll's top about 100 m north and up to about 150 m. Later strokes
+  need the same care.
+
+#### Results
+
+| Measure | Result | Target |
+|---|---|---|
+| Calibration route: home, first fell, town, knoll | 3.4 km, 8.8 minutes between stops. About 3.8 km, 9.8 minutes with the paper's winding | About 10 minutes |
+| Natural route's start: home, first fell, town, upper fell crest | 3.5 km, 9.2 minutes between stops. About 3.9 km, 10.3 minutes with winding | None of its own |
+| Blocked share | 59.4% of the 3.72 km square | 40% to 60% |
+| Longest gap, by `zone-check` | 337 and 363 seconds | Misses 90 seconds |
+| Dead ends, by `zone-check` | 4 of 5 places | Misses none |
+| Crossing blocked land | None | None |
+| Frame rate at 720p | 487 to 542, averaging 519, with no trees, characters, or network | 200 |
+
+| Place | Frames a second, across its six views |
+|---|---|
+| From above, one view | 488 |
+| Swineherd's home | 487 to 531 |
+| First fell | 513 to 542 |
+| Main town | 505 to 530 |
+| Upper fell crest | 515 to 533 |
+| Knoll top | 490 to 529 |
+
+`zone-check` measures straight lines between stops, so it will always be short of a real walk. The
+winding figures use the paper's factors, and only a walk can confirm them.
+
+#### Sight lines, and what they depend on
+
+`zone-check` doesn't model trees, so the first column is bare ground. The second uses the paper's 15 m
+trees and clearings. Every line here also depends on fog that follows a place, which isn't built.
+
+| Sight line | Bare ground | With 15 m trees | Open ground it needs |
+|---|---|---|---|
+| First fell to town smoke, 948 m | 37 pixels | 37 pixels | The town's clearing, and the fell running down to the fences. Wood on the strip gives 17 pixels, and on the clearing 23 |
+| First fell to the knoll, 2.1 km | 39 pixels | 33 pixels, a glimpse | Clear valley floor. Trees there cut it below the 35-pixel rule, so it reads only on open ground |
+| Main town to the knoll, 1.2 km | 56 pixels | 56 pixels | The town's east fields. Wood on them gives 19 pixels |
+| Upper fell crest to the knoll, 1.2 km | 60 pixels | 55 pixels | The knoll's bald ground, which is worth 6 pixels |
+| Upper fell crest to town smoke, 1.4 km | 23 pixels | 23 pixels | Under 35 pixels either way |
+| Knoll top to town smoke, 1.2 km | 23 pixels | 23 pixels | A ray test only. The capture shows a faint smudge, so it doesn't read |
+
+Each viewer also has to stand in the open, so wood on the fells or the town's clearing ends every line
+above. Nothing shows from the back wood in the paper's cover, which matches "Forest is enclosed".
+
+- **The town smoke:** `first_fell_to_the_town_smoke.png` shows it, but as a thin pale spike about 5
+  pixels wide, and only because the dark scarp is behind it. A grey cone says little about smoke.
+- **The knoll:** `first_fell_to_stump_knoll.png` shows a long, low hill. It reads, but it's the weaker
+  shape, because the south scarp behind it is bigger and darker.
+- **The upper fell's view:** The Skeleton gave the knoll 35.5 pixels here, and the probe gives 55 with
+  trees. That difference isn't explained yet, so don't lean on it.
+- **Along the route:** On bare ground the knoll reads from 860 m and the smoke from 1.1 km. With trees
+  the knoll waits until about 2 km, when the player is nearly at the town.
+
+#### Misses
+
+Each of these stands. Nothing was changed to pass one.
+
+- **`zone-check` fails, with four dead ends:**
+
+| Place | Why | Is it real? |
+|---|---|---|
+| Swineherd's home | The Skeleton plans nothing far here, only bells, path, and light, which the tool can't count | Planned. But the wood isn't drawn, so these views show the far valley, which trees will hide |
+| Main town | The next thing is the knoll, and the tool counts only what stands on the ground, not a hill's face | No. The capture shows the knoll, 56 pixels by the probe |
+| Upper fell crest | The same | No. The capture shows the knoll, 60 pixels by the probe |
+| Knoll top | Nothing else in the slice reads from here. The oak would be the next thing | Yes, for the slice. Whether the oak fixes it is unmeasured |
+
+- **The knoll's marker:** It's a real 1 m stump, so that no false shape stands on the hill. Round two
+  rejected counting a 40 m shape on it for the same reason. So `zone-check` never sees the knoll. A
+  place beside the stump passed falsely, so the knoll top stands exactly on it.
+- **Longest gap:** 337 and 363 seconds, against 90. Even counting the knoll, the last new thing is the
+  smoke at 1.1 km, so the last 5:57 of the route has nothing new. Vignettes wait for gate 4.
+- **The east edge doesn't look blocked:** It's the slice's edge, not the skeleton's, and the shape's
+  reason says so. It's a 100 m dark strip on level ground, and the plain carries on past it, so it looks
+  like a low ribbon rather than a wall. `upper_fell_crest_east.png` shows it. A player will stop at an
+  unseen wall there. The south scarp's cut end shows behind the knoll for the same reason.
+- **The old wood has no wood:** The top of the fells stops at a dark line, with no trees to explain it.
+- **Town smoke as a solid:** It's a 12 m cone standing on the town's point, so a player can't stand
+  there, and the town's views show its inside as a dark shape at the foot of the frame.
+- **Two captures show nothing:** `main_town_to_the_town_smoke.png` is from inside the cone, and
+  `knoll_top_to_stump_knoll.png` looks straight down at the stump. Neither is a sight line.
+- **Region gaps and sites:** Not measured. The route is too short for the first, and gate 4 places
+  the second.
+
+#### The walk
+
+A person needs to run `just dev-zone assets/zones/oakhallow/shape.ron`. This job didn't run it, so the
+slice has never loaded in the real game. `zone-view` reads the shape through the same parser, and the
+code puts a player at the swineherd's home.
+
+A flood fill on 20 m cells reaches every walkable cell from home and doesn't leak, so the outlines are
+closed. That doesn't show that nothing traps a player. A walk should check:
+
+- That nothing traps a player, especially at the outlines' corners.
+- That blocked land looks blocked, apart from the east edge above.
+- How long the route takes at a natural pace.
+- Whether tile changes show in motion, which nobody has judged.
+
+#### For a person to decide
+
+- **The oak:** Accept that this slice can't test the first view of the oak, or extend the slice to
+  hold it. That adds about 1.8 km of route and about 1 km to the footprint, so it stops being a 3 km
+  slice.
+- **The knoll from the first fell:** 39 pixels on bare ground and 33 with trees, where the Skeleton said
+  32 and called it a glimpse. Gate 5 can keep the valley clear to its foot, or a person can accept a
+  glimpse. Growing it isn't the fix, because round two moved it to stay smaller than the oak there.
+- **`zone-check` and hills:** The knoll and the cross-spur are hills, and so is the rise, and the tool
+  can't see any of them. They'll report as missing until it can. That's a code change a person should
+  agree first.
+- **The east edge:** Leave it, since it goes when the slice grows, or add a temporary bank so it reads
+  as a wall for the walk.
