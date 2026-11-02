@@ -77,7 +77,7 @@ mod tests {
     use super::*;
     use crate::ZoneShape;
     use bdd::spec;
-    use bevy::camera::RenderTargetInfo;
+    use bevy::camera::{CameraProjection, RenderTargetInfo};
 
     const SHAPE: &str = r#"
         ZoneShape(
@@ -111,8 +111,7 @@ mod tests {
     /// A camera looking north, with what rendering would work out already filled in.
     fn camera_at(at: Vec3) -> impl Bundle {
         let mut camera = Camera::default();
-        camera.computed.clip_from_view =
-            Mat4::perspective_infinite_reverse_rh(core::f32::consts::FRAC_PI_4, 16.0 / 9.0, 0.1);
+        camera.computed.clip_from_view = PerspectiveProjection::default().get_clip_from_view();
         camera.computed.target_info = Some(RenderTargetInfo {
             physical_size: UVec2::new(1280, 720),
             scale_factor: 1.0,
