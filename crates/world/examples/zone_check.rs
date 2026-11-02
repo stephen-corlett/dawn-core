@@ -4,7 +4,7 @@
 //! can't be reached. It reports everything else for a person.
 
 use std::process::ExitCode;
-use world::{CheckRules, SiteKind, Zone, ZoneReport, ZoneShape, check_zone};
+use world::{CheckRules, SiteKind, ZoneReport, check_zone, load_zone};
 
 /// The targets in docs/world/bible.md, at the speed of a player on foot.
 const RULES: CheckRules = CheckRules {
@@ -18,6 +18,9 @@ const RULES: CheckRules = CheckRules {
     area_step: 25.0,
     // Past the real game's camera, which sits 6.5 m behind a player. See zone_view.rs.
     place_clearance: 8.0,
+    // "Forest is enclosed" in the bible, which is about how far the forest's own fog lets a player
+    // see.
+    wood_sight: 85.0,
 };
 const LONGEST_NOTICE_GAP_SECS: f32 = 90.0;
 const LONGEST_SITE_GAP_SECS: f32 = 300.0;
@@ -31,15 +34,14 @@ fn main() -> ExitCode {
         eprintln!("usage: zone_check <shape file>");
         return ExitCode::FAILURE;
     };
-    let text = std::fs::read_to_string(&path).expect("the shape file can be read");
-    let shape = match ZoneShape::parse(&text) {
-        Ok(shape) => shape,
+    let zone = match load_zone(&path) {
+        Ok(zone) => zone,
         Err(error) => {
             eprintln!("{error}");
             return ExitCode::FAILURE;
         }
     };
-    let report = check_zone(&Zone::new(shape, Vec::new()), &RULES);
+    let report = check_zone(&zone, &RULES);
     print_report(&report);
 
     let crossings = report.routes.iter().any(|r| !r.crosses_blocked.is_empty());

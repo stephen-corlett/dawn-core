@@ -1,4 +1,4 @@
-﻿//! How this game looks and handles: its mood, its one kind of character, and its
+//! How this game looks and handles: its mood, its one kind of character, and its
 //! camera. The game modules know how to draw these, and this is what they're told to draw.
 
 use avatar::client::{
@@ -9,8 +9,8 @@ use bevy::prelude::*;
 use core::f32::consts::PI;
 use std::sync::Arc;
 use world::client::{
-    GroundPalette, GroundTexture, Mood, PlaceLabelConfig, WorldClientPlugin, ZoneClientPlugin,
-    ZoneGroundConfig,
+    DressingConfig, GroundPalette, GroundTexture, Mood, PlaceLabelConfig, WorldClientPlugin,
+    ZoneClientPlugin, ZoneGroundConfig,
 };
 use world::{Forest, Zone};
 
@@ -39,10 +39,23 @@ const FOREST_MOOD: Mood = Mood {
 };
 
 /// A zone in blockout: grey land and shapes under the forest's light, with the air thin enough to
-/// judge sight lines. Three shadow layers reach as far as a tentpole is seen. Fog passes that,
-/// until fog that follows a place exists, so it's for blockouts only.
+/// judge sight lines. Three shadow layers reach as far as a tentpole is seen. Fog passes that, so
+/// it's for blockouts only. A dressed zone brings its own mood.
+const BLOCKOUT_MOOD: Mood = Mood {
+    fog_start: 300.0,
+    fog_end: 9_000.0,
+    shadow_distance: 3_000.0,
+    shadow_cascades: 3,
+    ..FOREST_MOOD
+};
+
+/// How a zone draws: grey land under its own mood, and whatever it's dressed with so far.
 pub fn zone_plugin(zone: Arc<Zone>) -> ZoneClientPlugin {
     let (center, width) = zone.shape().extent();
+    let mood = zone.dressing().map_or(BLOCKOUT_MOOD, |dressing| {
+        Mood::from(&dressing.authored().mood)
+    });
+    let texture = zone.dressing().map(|_| ground_texture());
     ZoneClientPlugin {
         zone,
         ground: ZoneGroundConfig {
@@ -60,6 +73,13 @@ pub fn zone_plugin(zone: Arc<Zone>) -> ZoneClientPlugin {
             route_color: Color::srgb(0.8, 0.78, 0.7),
             route_width: 8.0,
             place_radius: 20.0,
+            texture,
+        },
+        dressing: DressingConfig {
+            cell_size: 40.0,
+            refresh_distance: 8.0,
+            cells_spawned_per_frame: 6,
+            linger: 30.0,
         },
         landmark_color: Color::srgb(0.75, 0.73, 0.7),
         site_color: Color::srgb(0.68, 0.66, 0.62),
@@ -69,13 +89,16 @@ pub fn zone_plugin(zone: Arc<Zone>) -> ZoneClientPlugin {
             site_reach: 100.0,
             font_size: 16.0,
         },
-        mood: Mood {
-            fog_start: 300.0,
-            fog_end: 9_000.0,
-            shadow_distance: 3_000.0,
-            shadow_cascades: 3,
-            ..FOREST_MOOD
-        },
+        mood,
+    }
+}
+
+fn ground_texture() -> GroundTexture {
+    GroundTexture {
+        color: "ground/Painted_Ground_Color.jpg".into(),
+        normal: "ground/Flat_Normal.jpg".into(),
+        roughness: "ground/Painted_Ground_Roughness.jpg".into(),
+        tile_size: 8.0,
     }
 }
 
@@ -88,12 +111,7 @@ pub fn world_plugin(forest: Arc<Forest>) -> WorldClientPlugin {
             grass: Color::srgb(1.0, 0.98, 0.85),
             dirt: Color::srgb(0.9, 0.72, 0.58),
         },
-        ground_texture: GroundTexture {
-            color: "ground/Painted_Ground_Color.jpg".into(),
-            normal: "ground/Flat_Normal.jpg".into(),
-            roughness: "ground/Painted_Ground_Roughness.jpg".into(),
-            tile_size: 8.0,
-        },
+        ground_texture: ground_texture(),
     }
 }
 
@@ -172,6 +190,7 @@ pub fn avatar_plugin(start_yaw: f32) -> AvatarClientPlugin {
 mod tests {
     use super::*;
     use bdd::spec;
+    use movement::WalkSurface;
     use protocol::{forest, movement_config};
     use std::path::Path;
 
@@ -262,6 +281,34 @@ mod tests {
                     assert!(plugin.ground.size > plugin.zone.shape().extent().1);
                 });
             });
+
+            when(
+                "Oakhallow's dressing is compared with the asset folder",
+                || {
+                    let shape = assets.join("zones/oakhallow/shape.ron");
+                    let zone = world::load_zone(shape.to_str().unwrap()).unwrap();
+                    let dressing = zone.dressing().unwrap();
+                    let plugin = zone_plugin(Arc::new(zone.clone()));
+
+                    test("every model exists", || {
+                        for stand in dressing.stands() {
+                            assert!(assets.join(&stand.model).exists(), "{}", stand.model);
+                        }
+                    });
+
+                    test("the zone uses its own mood", || {
+                        assert_eq!(plugin.mood, Mood::from(&dressing.authored().mood));
+                    });
+
+                    test("something is planted, and the path stays walkable", || {
+                        assert!(!dressing.props().is_empty());
+                        assert!(zone.shape().places.iter().all(|place| {
+                            let at = Vec2::new(place.at.0, place.at.1);
+                            zone.push_out(at, 0.5) == at
+                        }));
+                    });
+                },
+            );
 
             when("the camera's limits are inspected", || {
                 let camera = avatar.camera;

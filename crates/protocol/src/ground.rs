@@ -22,8 +22,7 @@ impl Ground {
         let Some(file) = zone_file else {
             return Ok(Self::Forest(forest(&movement_config())));
         };
-        let text = std::fs::read_to_string(file).map_err(|error| format!("{file}: {error}"))?;
-        Self::from_shape(&text).map_err(|error| format!("{file}: {error}"))
+        world::load_zone(file).map(|zone| Self::Zone(Arc::new(zone)))
     }
 
     /// Builds a zone from a shape's text.

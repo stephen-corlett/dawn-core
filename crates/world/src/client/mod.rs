@@ -1,5 +1,6 @@
 ﻿//! Draws the world: the ground, everything growing on it, and its mood.
 
+mod dressing;
 mod ground;
 mod landmarks;
 mod mood;
@@ -8,6 +9,7 @@ mod props;
 mod sites;
 mod zone_ground;
 
+pub use dressing::DressingConfig;
 pub use ground::{GroundPalette, GroundTexture};
 pub use mood::Mood;
 pub use place_labels::PlaceLabelConfig;
@@ -17,10 +19,12 @@ use crate::{Forest, Zone};
 use bevy::prelude::*;
 use std::sync::Arc;
 
-/// Draws a zone as a blockout: its ground out to the horizon, and its mood.
+/// Draws a zone: its ground out to the horizon, its mood, and whatever it's dressed with so far.
+/// Grey shapes stand in for anything without art.
 pub struct ZoneClientPlugin {
     pub zone: Arc<Zone>,
     pub ground: ZoneGroundConfig,
+    pub dressing: DressingConfig,
     pub landmark_color: Color,
     pub site_color: Color,
     pub place_labels: PlaceLabelConfig,
@@ -33,6 +37,10 @@ impl Plugin for ZoneClientPlugin {
             zone_ground::ZoneGroundPlugin {
                 zone: self.zone.clone(),
                 config: self.ground.clone(),
+            },
+            dressing::DressingPlugin {
+                zone: self.zone.clone(),
+                config: self.dressing,
             },
             landmarks::LandmarksPlugin {
                 zone: self.zone.clone(),
@@ -165,6 +173,7 @@ mod tests {
             app.init_asset::<Mesh>();
             app.init_asset::<StandardMaterial>();
             app.init_asset::<ScatteringMedium>();
+            app.init_asset::<WorldAsset>();
             app.add_plugins(ZoneClientPlugin {
                 zone: Arc::new(Zone::new(ZoneShape::parse(shape).unwrap(), Vec::new())),
                 ground: ZoneGroundConfig {
@@ -182,6 +191,13 @@ mod tests {
                     route_color: Color::WHITE,
                     route_width: 4.0,
                     place_radius: 20.0,
+                    texture: None,
+                },
+                dressing: DressingConfig {
+                    cell_size: 40.0,
+                    refresh_distance: 8.0,
+                    cells_spawned_per_frame: 8,
+                    linger: 20.0,
                 },
                 landmark_color: Color::WHITE,
                 site_color: Color::WHITE,

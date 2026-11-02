@@ -27,6 +27,8 @@ pub struct CheckRules {
     /// How far a site has to stand from a place. A player stops at a place, with the camera behind
     /// them, so anything nearer stands in the way of what the place is for.
     pub place_clearance: f32,
+    /// How far a viewer inside a wood sees between the trunks before the wood closes in.
+    pub wood_sight: f32,
 }
 
 /// What a zone measures.
@@ -328,18 +330,33 @@ fn sighting(
     })
 }
 
-/// The steepest climb from the eye to any ground before the sight. Nothing below that line shows.
-/// Its own footprint doesn't count, or a hill would hide its own summit.
+/// The steepest climb from the eye to any ground or canopy before the sight. Nothing below that
+/// line shows. Its own footprint doesn't count, or a hill would hide its own summit. A viewer in a
+/// wood sees between its nearest trunks, and past that the canopy stands in the way.
 fn highest_slope(zone: &Zone, rules: &CheckRules, from: Vec2, sight: &Sight, eye: f32) -> f32 {
     let meters = from.distance(sight.at);
     let reach = meters - sight.width * 0.5;
     let steps = (meters / rules.sight_step).ceil().max(2.0) as u32;
+    let canopy_at = |at| {
+        zone.dressing()
+            .map_or(0.0, |dressing| dressing.canopy_at(at))
+    };
+    let sees_through = if canopy_at(from) > 0.0 {
+        rules.wood_sight
+    } else {
+        0.0
+    };
     (1..steps)
         .map(|step| step as f32 / steps as f32)
         .filter(|share| meters * share < reach)
         .map(|share| {
-            let ground = zone.ground_height(from.lerp(sight.at, share));
-            (ground - eye) / (meters * share)
+            let at = from.lerp(sight.at, share);
+            let canopy = if meters * share > sees_through {
+                canopy_at(at)
+            } else {
+                0.0
+            };
+            (zone.ground_height(at) + canopy - eye) / (meters * share)
         })
         .fold(f32::MIN, f32::max)
 }
@@ -397,6 +414,7 @@ mod tests {
         route_step: 50.0,
         area_step: 10.0,
         place_clearance: 8.0,
+        wood_sight: 85.0,
     };
 
     /// Flat land, with a wall of hill between the south and the tower behind it.
@@ -708,6 +726,100 @@ mod tests {
 
                 test("it isn't solid, because it's only ground", || {
                     assert_eq!(pushed, Vec2::ZERO);
+                });
+            });
+        });
+    }
+
+    /// Flat land where a wood stands between the meadow and a tower. The glade is inside the wood,
+    /// and a lantern stands near it.
+    const WOODED_SHAPE: &str = r#"
+        ZoneShape(
+            name: "test vale",
+            seed: 7,
+            base_height: 0.0,
+            detail: Detail(height: 0.0, spacing: 10.0),
+            strokes: [],
+            blocked: [
+                BlockedLand(name: "the crag", why: "A sheer rock wall",
+                    outline: [(500.0, 900.0), (900.0, 900.0), (900.0, 990.0), (500.0, 990.0)]),
+            ],
+            landmarks: [
+                Landmark(name: "the tower", why: "A lure", at: (0.0, 0.0),
+                    height: 100.0, width: 20.0),
+                Landmark(name: "the lantern", why: "A lure", at: (0.0, 540.0),
+                    height: 50.0, width: 4.0),
+            ],
+            places: [
+                Place(name: "the glade", why: "The arrival", at: (0.0, 600.0)),
+                Place(name: "the meadow", why: "The way out", at: (0.0, 800.0)),
+            ],
+        )
+    "#;
+
+    const WOOD: &str = r#"
+        ZoneDressing(
+            seed: 3,
+            mood: ZoneMood(
+                sun_color: (1.0, 0.8, 0.6), sun_illuminance: 100.0,
+                sun_position: (10.0, 10.0, 10.0), exposure_ev100: 14.0, sky_light: 1.0,
+                air: Air(color: (0.5, 0.5, 0.5), start: 100.0, end: 9000.0),
+                shadow_distance: 3000.0, shadow_cascades: 3, shadow_resolution: 1024,
+                saturation: 0.8, glow: 0.1,
+            ),
+            route_clearance: 6.0, site_clearance: 4.0, place_clearance: 20.0,
+            regions: [
+                DressedRegion(
+                    name: "the wood", why: "It was never felled",
+                    outline: [(-100.0, 500.0), (100.0, 500.0), (100.0, 700.0), (-100.0, 700.0)],
+                    ground: (0.2, 0.15, 0.1), path: (0.4, 0.3, 0.2),
+                    air_depth: 40.0, canopy: 30.0,
+                    stands: [
+                        Stand(model: "oak.gltf", per_hectare: 10.0, scale: (1.0, 1.0),
+                            reach: 100.0),
+                    ],
+                ),
+            ],
+        )
+    "#;
+
+    #[spec]
+    fn seeing_through_a_wood() {
+        given("a zone with a wood in it", || {
+            let zone = Zone::dressed(
+                ZoneShape::parse(WOODED_SHAPE).unwrap(),
+                crate::ZoneDressing::parse(WOOD).unwrap(),
+            );
+
+            when("sight lines are checked", || {
+                let report = check_zone(&zone, &RULES);
+
+                test(
+                    "someone in the wood sees between its nearest trunks",
+                    || {
+                        assert!(sees(&report, "the glade", "the lantern"));
+                    },
+                );
+
+                test("past those trunks the canopy stands in the way", || {
+                    assert!(!sees(&report, "the glade", "the tower"));
+                });
+
+                test("someone outside can't see through it either", || {
+                    assert!(!sees(&report, "the meadow", "the tower"));
+                });
+            });
+        });
+
+        given("the same land with no wood", || {
+            let zone = Zone::new(ZoneShape::parse(WOODED_SHAPE).unwrap(), Vec::new());
+
+            when("sight lines are checked", || {
+                let report = check_zone(&zone, &RULES);
+
+                test("the tower shows from both places", || {
+                    assert!(sees(&report, "the glade", "the tower"));
+                    assert!(sees(&report, "the meadow", "the tower"));
                 });
             });
         });

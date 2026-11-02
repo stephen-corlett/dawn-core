@@ -38,7 +38,7 @@ The player's character is the reference for quality: clean, painted, and readabl
 Each zone sets its own palette, lighting, and fog, so a dark graveyard and a whimsical forest can
 both belong. Zones can't break the world rules.
 
-The game has one `Mood` for now, so zones with their own moods still have to be built.
+A zone writes its mood in its `dressing.ron`. A blockout has none, and takes a plain grey one.
 
 ### The forest
 

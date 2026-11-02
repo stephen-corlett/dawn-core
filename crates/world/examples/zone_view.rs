@@ -1,7 +1,8 @@
-﻿//! Captures a zone's shape from above and from a player's eye, and reports the frame rate of each
+//! Captures a zone's shape from above and from a player's eye, and reports the frame rate of each
 //! view. This is `zone-view` in docs/zone-pipeline.md. Run it with
 //! `just zone-view <shape file> <folder>`, and keep the folder outside the repository.
 
+use bevy::gilrs::GilrsPlugin;
 use bevy::prelude::*;
 use bevy::render::view::screenshot::{Screenshot, save_to_disk};
 use bevy::window::{PresentMode, WindowResolution};
@@ -9,8 +10,10 @@ use bevy::winit::WinitSettings;
 use movement::WalkSurface;
 use std::path::PathBuf;
 use std::sync::Arc;
-use world::client::{Mood, PlaceLabelConfig, ZoneClientPlugin, ZoneGroundConfig};
-use world::{Zone, ZoneShape, yaw_towards};
+use world::client::{
+    DressingConfig, GroundTexture, Mood, PlaceLabelConfig, ZoneClientPlugin, ZoneGroundConfig,
+};
+use world::{Zone, load_zone, yaw_towards};
 
 const WINDOW_SIZE: (u32, u32) = (1280, 720);
 const EYE_HEIGHT: f32 = 1.6;
@@ -27,6 +30,24 @@ const GAME_CAMERA_PITCH: f32 = 0.15;
 const GAME_CAMERA_FOCUS: f32 = 1.6;
 /// How far from a site its close view stands, so a small scene can be read.
 const SITE_CLOSE_VIEW: f32 = 12.0;
+/// Where the game's art is, from this crate.
+const ASSET_FOLDER: &str = "../../assets";
+/// The mood of a zone with no dressing. This matches `crates/client/src/look.rs`.
+const BLOCKOUT_MOOD: Mood = Mood {
+    sun_color: Color::srgb(1.0, 0.8, 0.58),
+    sun_illuminance: 130_000.0,
+    sun_position: Vec3::new(45.0, 24.0, 18.0),
+    exposure_ev100: 14.0,
+    sky_light: 1.8,
+    fog_color: Color::srgb(0.42, 0.5, 0.53),
+    fog_start: 300.0,
+    fog_end: 9_000.0,
+    shadow_distance: 3_000.0,
+    shadow_cascades: 3,
+    shadow_resolution: 2048,
+    saturation: 0.78,
+    glow: 0.08,
+};
 
 struct View {
     name: String,
@@ -148,24 +169,33 @@ fn main() -> AppExit {
         eprintln!("usage: zone_view <shape file> <folder>");
         return AppExit::error();
     };
-    let text = std::fs::read_to_string(&shape).expect("the shape file can be read");
-    let zone = Zone::new(
-        ZoneShape::parse(&text).expect("the shape is valid"),
-        Vec::new(),
-    );
+    let zone = load_zone(&shape).expect("the zone is valid");
     let (center, width) = zone.shape().extent();
+    let dressed = zone.dressing().is_some();
+    let mood = zone
+        .dressing()
+        .map_or(BLOCKOUT_MOOD, |dressing| (&dressing.authored().mood).into());
     std::fs::create_dir_all(&folder).expect("the folder can be made");
 
     App::new()
-        .add_plugins(DefaultPlugins.set(WindowPlugin {
-            primary_window: Some(Window {
-                title: "Zone view".into(),
-                resolution: WindowResolution::new(WINDOW_SIZE.0, WINDOW_SIZE.1),
-                present_mode: PresentMode::AutoNoVsync,
-                ..default()
-            }),
-            ..default()
-        }))
+        .add_plugins(
+            DefaultPlugins
+                .set(WindowPlugin {
+                    primary_window: Some(Window {
+                        title: "Zone view".into(),
+                        resolution: WindowResolution::new(WINDOW_SIZE.0, WINDOW_SIZE.1),
+                        present_mode: PresentMode::AutoNoVsync,
+                        ..default()
+                    }),
+                    ..default()
+                })
+                .set(AssetPlugin {
+                    file_path: ASSET_FOLDER.into(),
+                    ..default()
+                })
+                // Nothing here uses gamepads, and this stops keyboards that claim to be one.
+                .disable::<GilrsPlugin>(),
+        )
         // Bevy slows an unfocused window to 60 frames a second, which reads as a false frame rate.
         .insert_resource(WinitSettings::continuous())
         .insert_resource(Tour {
@@ -193,6 +223,18 @@ fn main() -> AppExit {
                 route_color: Color::srgb(0.8, 0.78, 0.7),
                 route_width: 8.0,
                 place_radius: 20.0,
+                texture: dressed.then(|| GroundTexture {
+                    color: "ground/Painted_Ground_Color.jpg".into(),
+                    normal: "ground/Flat_Normal.jpg".into(),
+                    roughness: "ground/Painted_Ground_Roughness.jpg".into(),
+                    tile_size: 8.0,
+                }),
+            },
+            dressing: DressingConfig {
+                cell_size: 40.0,
+                refresh_distance: 8.0,
+                cells_spawned_per_frame: 64,
+                linger: 30.0,
             },
             landmark_color: Color::srgb(0.75, 0.73, 0.7),
             site_color: Color::srgb(0.68, 0.66, 0.62),
@@ -202,21 +244,7 @@ fn main() -> AppExit {
                 site_reach: 100.0,
                 font_size: 16.0,
             },
-            mood: Mood {
-                sun_color: Color::srgb(1.0, 0.8, 0.58),
-                sun_illuminance: 130_000.0,
-                sun_position: Vec3::new(45.0, 24.0, 18.0),
-                exposure_ev100: 14.0,
-                sky_light: 1.8,
-                fog_color: Color::srgb(0.42, 0.5, 0.53),
-                fog_start: 300.0,
-                fog_end: 9_000.0,
-                shadow_distance: 3_000.0,
-                shadow_cascades: 3,
-                shadow_resolution: 2048,
-                saturation: 0.78,
-                glow: 0.08,
-            },
+            mood,
         })
         .add_systems(Startup, spawn_camera)
         .add_systems(Update, tour)

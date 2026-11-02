@@ -1,6 +1,7 @@
 //! Draws a zone's ground out to the horizon. The ground is split into square tiles that halve
 //! near the camera, and each tile is built away from the main thread, so a walk never stalls.
 
+use super::ground::{GroundTexture, ground_material};
 use crate::shape::nearest_on;
 use crate::{Place, Zone};
 use bevy::asset::RenderAssetUsages;
@@ -50,6 +51,9 @@ pub struct ZoneGroundConfig {
     /// How far around each place the route's color spreads, to mark the spot. Nothing stands
     /// there, because a player stands there, and anything solid would block their view.
     pub place_radius: f32,
+    /// What the ground is made of, tinted by the colors above. A blockout has none, so that it
+    /// reads as grey.
+    pub texture: Option<GroundTexture>,
 }
 
 /// One square of ground. Level 0 is the whole square, and each level halves it.
@@ -165,8 +169,16 @@ fn tile_mesh(zone: &Zone, config: &ZoneGroundConfig, tile: Tile) -> Mesh {
         let at_place = |place: &Place| at.distance(place.at.into()) <= place_reach;
         legs.iter().any(on_leg) || places.iter().any(at_place)
     };
+    let linear = |(red, green, blue)| LinearRgba::from(Color::srgb(red, green, blue));
     let color = |at: Vec2| {
-        if zone.shape().is_blocked(at) {
+        let region = zone.dressing().and_then(|dressing| dressing.region_at(at));
+        if let Some(region) = region {
+            linear(if marked(at) {
+                region.path
+            } else {
+                region.ground
+            })
+        } else if zone.shape().is_blocked(at) {
             blocked
         } else if marked(at) {
             route
@@ -178,7 +190,9 @@ fn tile_mesh(zone: &Zone, config: &ZoneGroundConfig, tile: Tile) -> Mesh {
     let mut positions = Vec::new();
     let mut normals = Vec::new();
     let mut colors = Vec::new();
+    let mut texture_coordinates = Vec::new();
     let mut indices = Vec::new();
+    let tile_size = config.texture.as_ref().map(|texture| texture.tile_size);
     let mut push = |at: Vec2, drop: f32| -> u32 {
         positions.push([
             at.x - middle.x,
@@ -187,6 +201,7 @@ fn tile_mesh(zone: &Zone, config: &ZoneGroundConfig, tile: Tile) -> Mesh {
         ]);
         normals.push(surface_normal(zone, at, cell.max(FINEST_NORMAL_STEP)).to_array());
         colors.push(color(at).to_f32_array());
+        texture_coordinates.push((at / tile_size.unwrap_or(1.0)).to_array());
         positions.len() as u32 - 1
     };
 
@@ -230,6 +245,7 @@ fn tile_mesh(zone: &Zone, config: &ZoneGroundConfig, tile: Tile) -> Mesh {
     )
     .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, positions)
     .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals)
+    .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, texture_coordinates)
     .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, colors)
     .with_inserted_indices(Indices::U32(indices))
 }
@@ -251,12 +267,19 @@ impl Plugin for ZoneGroundPlugin {
         let config = self.config.clone();
         app.add_systems(
             Startup,
-            move |mut commands: Commands, mut materials: ResMut<Assets<StandardMaterial>>| {
-                let material = materials.add(StandardMaterial {
+            move |mut commands: Commands,
+                  assets: Res<AssetServer>,
+                  mut materials: ResMut<Assets<StandardMaterial>>| {
+                let textured = config.texture.as_ref().map(|texture| StandardMaterial {
+                    // The tiles have no tangents, and the ground has no fine relief to show.
+                    normal_map_texture: None,
+                    ..ground_material(&assets, texture)
+                });
+                let material = materials.add(textured.unwrap_or(StandardMaterial {
                     perceptual_roughness: GROUND_ROUGHNESS,
                     reflectance: GROUND_REFLECTANCE,
                     ..default()
-                });
+                }));
                 commands.insert_resource(GroundTiles {
                     zone: zone.clone(),
                     config: config.clone(),
@@ -414,6 +437,7 @@ mod tests {
             route_color: Color::srgb(1.0, 0.0, 0.0),
             route_width: 4.0,
             place_radius: 20.0,
+            texture: None,
         }
     }
 
@@ -678,6 +702,153 @@ mod tests {
 
                 test("it faces straight up", || {
                     assert_eq!(normal, Vec3::Y);
+                });
+            });
+        });
+    }
+
+    /// A wood over the west of the zone, with a place in it.
+    fn wooded_zone() -> Zone {
+        let shape = SHAPE.replace(
+            "blocked: [",
+            r#"places: [Place(name: "the mill", why: "A stop", at: (-200.0, 0.0))], blocked: ["#,
+        );
+        let dressing = r#"
+            ZoneDressing(
+                seed: 3,
+                mood: ZoneMood(
+                    sun_color: (1.0, 0.8, 0.6), sun_illuminance: 100.0,
+                    sun_position: (10.0, 10.0, 10.0), exposure_ev100: 14.0, sky_light: 1.0,
+                    air: Air(color: (0.5, 0.5, 0.5), start: 100.0, end: 9000.0),
+                    shadow_distance: 3000.0, shadow_cascades: 3, shadow_resolution: 1024,
+                    saturation: 0.8, glow: 0.1,
+                ),
+                route_clearance: 6.0, site_clearance: 4.0, place_clearance: 20.0,
+                regions: [
+                    DressedRegion(
+                        name: "the wood", why: "It was never felled",
+                        outline: [(-500.0, -500.0), (0.0, -500.0), (0.0, 500.0), (-500.0, 500.0)],
+                        ground: (0.2, 0.15, 0.1), path: (0.4, 0.3, 0.2),
+                        air_depth: 40.0, canopy: 15.0,
+                        stands: [
+                            Stand(model: "oak.gltf", per_hectare: 1.0, scale: (1.0, 1.0),
+                                reach: 100.0),
+                        ],
+                    ),
+                ],
+            )
+        "#;
+        Zone::dressed(
+            ZoneShape::parse(&shape).unwrap(),
+            crate::ZoneDressing::parse(dressing).unwrap(),
+        )
+    }
+
+    fn textured() -> ZoneGroundConfig {
+        ZoneGroundConfig {
+            texture: Some(GroundTexture {
+                color: "color.jpg".into(),
+                normal: "normal.jpg".into(),
+                roughness: "roughness.jpg".into(),
+                tile_size: 8.0,
+            }),
+            ..config()
+        }
+    }
+
+    /// The one material an app's ground is drawn with.
+    fn ground_material_of(config: ZoneGroundConfig) -> StandardMaterial {
+        let mut app = App::new();
+        app.add_plugins((TaskPoolPlugin::default(), AssetPlugin::default()));
+        app.init_asset::<Mesh>();
+        app.init_asset::<Image>();
+        app.init_asset::<StandardMaterial>();
+        app.add_plugins(ZoneGroundPlugin {
+            zone: Arc::new(zone()),
+            config,
+        });
+        app.update();
+        let materials = app.world().resource::<Assets<StandardMaterial>>();
+        let (_, material) = materials.iter().next().expect("the ground has a material");
+        material.clone()
+    }
+
+    #[spec]
+    fn dressed_ground() {
+        given("a mesh of a zone with a wood on it", || {
+            let zone = wooded_zone();
+            let mesh = tile_mesh(&zone, &config(), Tile::WHOLE);
+
+            when("its colors are inspected", || {
+                let colors = colors(&mesh);
+                let positions = positions(&mesh);
+                let linear = |(red, green, blue)| {
+                    LinearRgba::from(Color::srgb(red, green, blue)).to_f32_array()
+                };
+                let color_at = |x: f32, z: f32| {
+                    let distance = |at: &[f32; 3]| Vec2::new(at[0] - x, at[2] - z).length();
+                    let nearest = positions
+                        .iter()
+                        .zip(colors)
+                        .min_by(|(a, _), (b, _)| distance(a).total_cmp(&distance(b)));
+                    *nearest.expect("the mesh has vertices").1
+                };
+
+                test("the wood's ground has its own color", || {
+                    assert_eq!(color_at(-400.0, -400.0), linear((0.2, 0.15, 0.1)));
+                });
+
+                test("the wood's paths have their own color", || {
+                    assert_eq!(color_at(-200.0, 0.0), linear((0.4, 0.3, 0.2)));
+                });
+
+                test("land outside the wood keeps the open color", || {
+                    assert_eq!(color_at(400.0, -400.0), [1.0, 1.0, 1.0, 1.0]);
+                });
+            });
+        });
+
+        given("a mesh of ground with a texture", || {
+            let mesh = tile_mesh(&zone(), &textured(), Tile::WHOLE);
+
+            when("its texture coordinates are inspected", || {
+                let Some(VertexAttributeValues::Float32x2(coordinates)) =
+                    mesh.attribute(Mesh::ATTRIBUTE_UV_0)
+                else {
+                    panic!("the mesh has no texture coordinates");
+                };
+
+                test("the texture repeats across the land by its size", || {
+                    for (at, coordinate) in positions(&mesh).iter().zip(coordinates) {
+                        assert_eq!(*coordinate, [at[0] / 8.0, at[2] / 8.0]);
+                    }
+                });
+            });
+        });
+
+        given("ground with a texture", || {
+            when("it's drawn", || {
+                let material = ground_material_of(textured());
+
+                test("it uses the texture's color", || {
+                    assert!(material.base_color_texture.is_some());
+                });
+
+                test(
+                    "it leaves out the normals, which it has no tangents for",
+                    || {
+                        assert!(material.normal_map_texture.is_none());
+                    },
+                );
+            });
+        });
+
+        given("a blockout's ground", || {
+            when("it's drawn", || {
+                let material = ground_material_of(config());
+
+                test("it has no texture, so it reads as grey", || {
+                    assert!(material.base_color_texture.is_none());
                 });
             });
         });

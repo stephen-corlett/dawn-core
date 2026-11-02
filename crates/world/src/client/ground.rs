@@ -68,7 +68,7 @@ impl Plugin for GroundPlugin {
     }
 }
 
-fn ground_material(assets: &AssetServer, texture: &GroundTexture) -> StandardMaterial {
+pub(super) fn ground_material(assets: &AssetServer, texture: &GroundTexture) -> StandardMaterial {
     let load = |path: &str, is_srgb: bool| {
         assets
             .load_builder()

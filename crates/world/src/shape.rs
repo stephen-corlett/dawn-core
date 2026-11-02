@@ -9,9 +9,9 @@ use std::collections::HashSet;
 use std::fmt;
 
 /// A position on the XZ plane, in meters.
-type Point = (f32, f32);
+pub(crate) type Point = (f32, f32);
 
-fn point(at: Point) -> Vec2 {
+pub(crate) fn point(at: Point) -> Vec2 {
     Vec2::new(at.0, at.1)
 }
 
@@ -423,22 +423,11 @@ impl Stroke {
 
 impl BlockedLand {
     fn edges(&self) -> impl Iterator<Item = (Vec2, Vec2)> {
-        let next = self.outline.iter().cycle().skip(1);
-        self.outline
-            .iter()
-            .zip(next)
-            .map(|(&from, &to)| (point(from), point(to)))
+        outline_edges(&self.outline)
     }
 
     fn contains(&self, at: Vec2) -> bool {
-        self.edges()
-            .filter(|(from, to)| {
-                (from.y > at.y) != (to.y > at.y)
-                    && at.x < from.x + (at.y - from.y) / (to.y - from.y) * (to.x - from.x)
-            })
-            .count()
-            % 2
-            == 1
+        inside_outline(&self.outline, at)
     }
 
     fn push_out(&self, at: Vec2, radius: f32) -> Vec2 {
@@ -473,6 +462,27 @@ impl BlockedLand {
             across
         }
     }
+}
+
+/// Each side of an outline. The last point joins back to the first.
+pub(crate) fn outline_edges(outline: &[Point]) -> impl Iterator<Item = (Vec2, Vec2)> {
+    let next = outline.iter().cycle().skip(1);
+    outline
+        .iter()
+        .zip(next)
+        .map(|(&from, &to)| (point(from), point(to)))
+}
+
+/// Whether a point is inside an outline.
+pub(crate) fn inside_outline(outline: &[Point], at: Vec2) -> bool {
+    outline_edges(outline)
+        .filter(|(from, to)| {
+            (from.y > at.y) != (to.y > at.y)
+                && at.x < from.x + (at.y - from.y) / (to.y - from.y) * (to.x - from.x)
+        })
+        .count()
+        % 2
+        == 1
 }
 
 /// The yaw that faces from one point towards another. A yaw of zero faces north, which is -Z.

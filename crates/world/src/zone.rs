@@ -1,12 +1,17 @@
-use crate::{SitePart, Solid, Solids, ZoneShape};
+use crate::{Dressing, SitePart, Solid, Solids, ZoneDressing, ZoneShape};
 use bevy::prelude::*;
 use movement::WalkSurface;
+use std::path::Path;
+
+/// The file beside a shape that dresses it. A shape with none is a blockout.
+const DRESSING_FILE: &str = "dressing.ron";
 
 /// A zone players can walk on: its authored shape, and the solid things standing on it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Zone {
     shape: ZoneShape,
     solids: Solids,
+    dressing: Option<Dressing>,
 }
 
 impl Zone {
@@ -24,12 +29,44 @@ impl Zone {
         Self {
             shape,
             solids: Solids::new(solids),
+            dressing: None,
+        }
+    }
+
+    /// A zone with everything planted on it. Trunks and rocks are solid too.
+    pub fn dressed(shape: ZoneShape, dressing: ZoneDressing) -> Self {
+        let dressing = Dressing::plant(dressing, &shape);
+        let solids = dressing.solids(&shape);
+        Self {
+            dressing: Some(dressing),
+            ..Self::new(shape, solids)
         }
     }
 
     pub fn shape(&self) -> &ZoneShape {
         &self.shape
     }
+
+    /// What's planted here, if this isn't a blockout.
+    pub fn dressing(&self) -> Option<&Dressing> {
+        self.dressing.as_ref()
+    }
+}
+
+/// Reads a zone from its shape file, and the dressing beside it if there is one.
+pub fn load_zone(file: &str) -> Result<Zone, String> {
+    let read = |path: &Path| {
+        std::fs::read_to_string(path).map_err(|error| format!("{}: {error}", path.display()))
+    };
+    let shape = read(Path::new(file))?;
+    let shape = ZoneShape::parse(&shape).map_err(|error| format!("{file}: {error}"))?;
+    let dressing = Path::new(file).with_file_name(DRESSING_FILE);
+    if !dressing.exists() {
+        return Ok(Zone::new(shape, Vec::new()));
+    }
+    let parsed = ZoneDressing::parse(&read(&dressing)?);
+    let parsed = parsed.map_err(|error| format!("{}: {error}", dressing.display()))?;
+    Ok(Zone::dressed(shape, parsed))
 }
 
 impl WalkSurface for Zone {
@@ -65,6 +102,130 @@ mod tests {
             ],
         )
     "#;
+
+    const DRESSING: &str = r#"
+        ZoneDressing(
+            seed: 3,
+            mood: ZoneMood(
+                sun_color: (1.0, 0.8, 0.6), sun_illuminance: 100.0,
+                sun_position: (10.0, 10.0, 10.0), exposure_ev100: 14.0, sky_light: 1.0,
+                air: Air(color: (0.5, 0.5, 0.5), start: 100.0, end: 9000.0),
+                shadow_distance: 3000.0, shadow_cascades: 3, shadow_resolution: 1024,
+                saturation: 0.8, glow: 0.1,
+            ),
+            route_clearance: 6.0, site_clearance: 4.0, place_clearance: 20.0,
+            regions: [
+                DressedRegion(
+                    name: "the wood", why: "It was never felled",
+                    outline: [(-200.0, -200.0), (0.0, -200.0), (0.0, 200.0), (-200.0, 200.0)],
+                    ground: (0.2, 0.15, 0.1), path: (0.4, 0.3, 0.2),
+                    air_depth: 40.0, canopy: 15.0,
+                    stands: [
+                        Stand(model: "oak.gltf", per_hectare: 100.0, scale: (1.0, 1.0),
+                            spacing: 8.0, solid_radius: 0.5, reach: 100.0),
+                    ],
+                ),
+            ],
+        )
+    "#;
+
+    /// Writes zone files into a folder of their own, and returns the shape's path.
+    fn zone_files(name: &str, shape: &str, dressing: Option<&str>) -> String {
+        let folder = std::env::temp_dir()
+            .join(format!("dawn-zone-{}", std::process::id()))
+            .join(name);
+        std::fs::create_dir_all(&folder).unwrap();
+        if let Some(dressing) = dressing {
+            std::fs::write(folder.join(DRESSING_FILE), dressing).unwrap();
+        }
+        let file = folder.join("shape.ron");
+        std::fs::write(&file, shape).unwrap();
+        file.to_str().unwrap().to_string()
+    }
+
+    #[spec]
+    fn loading_a_zone() {
+        given("a shape with nothing beside it", || {
+            let file = zone_files("blockout", SHAPE, None);
+
+            when("it's loaded", || {
+                let zone = load_zone(&file).unwrap();
+
+                test("it's a blockout", || {
+                    assert!(zone.dressing().is_none());
+                });
+            });
+        });
+
+        given("a shape with a dressing beside it", || {
+            let file = zone_files("dressed", SHAPE, Some(DRESSING));
+
+            when("it's loaded", || {
+                let zone = load_zone(&file).unwrap();
+
+                test("it's dressed", || {
+                    assert!(zone.dressing().is_some());
+                });
+            });
+        });
+
+        given("a dressing that can't be read", || {
+            let file = zone_files("bad_dressing", SHAPE, Some("nonsense"));
+
+            when("it's loaded", || {
+                let error = load_zone(&file).unwrap_err();
+
+                test("the error names the dressing", || {
+                    assert!(error.contains(DRESSING_FILE), "{error}");
+                });
+            });
+        });
+
+        given("a shape that can't be read", || {
+            let file = zone_files("bad_shape", "nonsense", None);
+
+            when("it's loaded", || {
+                let error = load_zone(&file).unwrap_err();
+
+                test("the error names the shape", || {
+                    assert!(error.contains(&file), "{error}");
+                });
+            });
+        });
+
+        given("a shape that isn't there", || {
+            let file = "no/such/shape.ron";
+
+            when("it's loaded", || {
+                let error = load_zone(file).unwrap_err();
+
+                test("the error names the shape", || {
+                    assert!(error.contains(file), "{error}");
+                });
+            });
+        });
+    }
+
+    #[spec]
+    fn dressed_zones_are_solid() {
+        given("a zone with a wood planted on it", || {
+            let zone = Zone::dressed(
+                ZoneShape::parse(SHAPE).unwrap(),
+                ZoneDressing::parse(DRESSING).unwrap(),
+            );
+            let dressing = zone.dressing().expect("the zone is dressed");
+            let trunk = dressing.solids(zone.shape())[0];
+
+            when("a body walks into a trunk", || {
+                let pushed = zone.push_out(trunk.center + Vec2::X * 0.1, 0.5);
+
+                test("it stops at the trunk's edge", || {
+                    let edge = trunk.radius + 0.5;
+                    assert!(pushed.distance(trunk.center) >= edge - 0.001, "{pushed}");
+                });
+            });
+        });
+    }
 
     #[spec]
     fn landmarks_are_solid() {

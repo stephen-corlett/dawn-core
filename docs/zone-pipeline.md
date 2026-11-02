@@ -1,6 +1,6 @@
 # Zone pipeline
 
-**Status:** Designed, and not used yet. Gates 1 and 2 work today, because they only need documents.
+**Status:** In use. Oakhallow is the first zone through it, and its first region has passed gate 4.
 See [What's built](#whats-built) for the rest.
 
 Start with the `zone-design` skill, which runs this whole process.
@@ -198,13 +198,14 @@ what each player receives, which an MMO this size will need.
 ```text
 assets/zones/<zone>/      Shape and dressing, as text. Clients and the server may read shape.
   shape.ron               Terrain strokes and blocked land. Both sides need these.
-  dressing                Regions, scatter rules, and models. Only clients need these.
+  dressing.ron            Mood, regions, and what grows. Clients draw it, and both sides plant it.
 Server-only data folder   Spawns, quest rewards, and anything clients must never see.
 docs/world/zones/<zone>.md  Why everything is where it is.
 ```
 
-- **Three kinds of data:** Shape is shared, dressing is client-only, and quest secrets are server-only.
-  This also solves the known problem that art and gameplay layout are tied together in
+- **Three kinds of data:** Shape and dressing are shared, and quest secrets are server-only. Only
+  clients draw dressing, but trunks and rocks stop players, so the server plants it too and keeps the
+  solid things. Clients predict movement, so both sides must agree on every trunk. This also solves the known problem that art and gameplay layout are tied together in
   `crates/protocol/src/forest.rs`.
 - **Terrain is a recipe:** The shape file is RON, read by `ZoneShape::parse` in `world`, which takes
   text so that the game and tools can each supply it. It's an ordered list of named strokes along
@@ -217,7 +218,14 @@ docs/world/zones/<zone>.md  Why everything is where it is.
 - **Tools live in `world`:** `xtask` can't depend on game crates, so zone checks belong in a `world`
   example, run from `just`.
 - **New crates pass the tests:** Quests and NPCs each have to pass "What makes a game module".
-- **The dressing format isn't decided.** Work it out when separating dressing from shape.
+- **Dressing is a recipe too:** `dressing.ron` sits beside `shape.ron`, read by `ZoneDressing::parse`
+  in `world`. It holds the zone's mood, and for each region its outline, ground, air, and stands, with
+  named lines kept clear. Routes, sites, and places clear themselves. A shape with no dressing beside
+  it is a blockout.
+- **Dressing streams:** Real models exist only near the camera, in cells of one stand each. Past that,
+  a merged stand-in per cell draws the trees, and anything smaller isn't drawn at all.
+- **Air follows a place:** A region can have air of its own, which takes over across a set depth in
+  from its edge. Fog distances blend by ratio, so the change feels even from 120 m to 9 km.
 
 ## What's built
 
@@ -232,12 +240,13 @@ docs/world/zones/<zone>.md  Why everything is where it is.
 | A zone in the game: `just dev-zone <shape>` | Done. The forest stays the default, and a blockout's fog passes its shadows. | Gate 3 |
 | `zone-view`: `just zone-view <shape> <folder>` | Done | Gates 3 to 6 |
 | `zone-check`: `just zone-check <shape>` | Done. It counts landmarks, sites, and vignettes, and fails a site that crowds a place, cuts a sight line, or can't be reached. | Gates 3 and 4 |
-| Forest stand-ins past the near trees | Proven in the scale test, not built | Gate 5 |
-| Dressing separated from shape | Not built | Gate 5 |
-| A mood per zone | Not built | Gate 5 |
-| Fog that follows a place | Not built | Gate 5 |
+| Forest stand-ins past the near trees | Done. How they meet the real trees in motion hasn't been judged. | Gate 5 |
+| Dressing separated from shape: `dressing.ron`, `Dressing` in `world` | Done | Gate 5 |
+| A mood per zone | Done, one per zone with blending only for fog | Gate 5 |
+| Fog that follows a place | Done | Gate 5 |
 | Removing sprint, with 6.4 m/s on foot | Done | Gate 3, for route times |
-| Prop and terrain streaming | Not built | Gate 5, at full size |
+| Prop streaming | Done for one region. Unproven across a whole zone. | Gate 5, at full size |
+| A placed model or effect per site part, and sound | Not built | Gate 5, for lures |
 | Seamless joins between zones | Not built | The second zone |
 | NPC and quest game modules | Not built | Playable quests, not their placement |
 
