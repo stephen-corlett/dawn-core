@@ -22,7 +22,8 @@ sandbox_kit.workspace = true
 workspace = true
 
 [[example]]
-name = "sandbox"
+name = "world_sandbox"
+path = "examples/sandbox.rs"
 required-features = ["client"]
 
 [[example]]

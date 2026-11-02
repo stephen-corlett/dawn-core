@@ -23,6 +23,7 @@ sandbox_kit.workspace = true
 workspace = true
 
 [[example]]
-name = "sandbox"
+name = "movement_sandbox"
+path = "examples/sandbox.rs"
 required-features = ["server"]
 test = true

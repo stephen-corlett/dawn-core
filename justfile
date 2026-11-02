@@ -24,7 +24,7 @@ client id="1":
 
 # Run one game module's sandbox, for example: just sandbox movement
 sandbox name:
-    cargo run -p {{name}} --example sandbox --all-features --features sandbox_kit/dev
+    cargo run -p {{name}} --example {{name}}_sandbox --all-features --features sandbox_kit/dev
 
 # Capture a zone from above and from a player's eye, for example: just zone-view crates/world/assets/zones/sample.ron ../shots
 zone-view shape folder:
