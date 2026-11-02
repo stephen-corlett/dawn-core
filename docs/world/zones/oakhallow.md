@@ -290,6 +290,7 @@ Choices a person made, and why. Only a person adds to this list.
 - **2026-11-02, the back wood's sites:** "Keep all five". That keeps the two sites and three vignettes as
   placed, with the smokehouse forced by deserters, the house in view at spawn, and site names floating
   over the blocks for the walk.
+- **2026-11-02, gate 4:** "Gate 4 passes", for the back wood.
 
 ## Gate log
 
@@ -1563,3 +1564,11 @@ Nothing was changed to pass one.
   view is only the path.
 - Whether a site's name should float over it like a place's, for walking the blockout. It isn't drawn
   now, so a person sees unnamed grey blocks.
+
+### Gate 4: zone-design, back wood, 2026-11-02
+
+- **Result:** Passed, by the design director, who walked the region in the real game
+- **Evidence:** The five sites in the Sites table, the views in `gate4\final` and `gate4\labels`, and
+  the walk with `just dev-zone`.
+- **Notes:** The misses above still stand. Gate 5 owes the wood, the lures, and art that tells the three
+  vignettes apart.

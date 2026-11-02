@@ -1,6 +1,6 @@
 # World atlas
 
-**Status:** One zone, Oakhallow, has passed gate 3 of [the zone pipeline](../zone-pipeline.md).
+**Status:** One zone, Oakhallow, has passed gate 3 of [the zone pipeline](../zone-pipeline.md), and its first region, the back wood, has passed gate 4.
 
 The atlas is how zones fit together. Update it at gate 1 of each new zone, and only with a person's
 decision.
