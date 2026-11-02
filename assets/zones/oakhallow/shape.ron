@@ -1,11 +1,12 @@
-// Oakhallow, the calibration slice of about 3 km. See docs/world/zones/oakhallow.md.
+// Oakhallow, the calibration slice, grown to hold the great oak. See docs/world/zones/oakhallow.md.
 //
 // Positions: the brief gives x east and y north. The game's north is -z, so a point at x, y in the
 // brief is (x, -y) here. That keeps the Skeleton's real positions and its compass, so this slice
 // grows into the full zone by adding to it. Heights match the brief's ground heights.
 //
-// Landmarks are grey and the wood isn't drawn. Only the east edge is the slice's own. The walkable
-// edge of every other blocked area is the zone's real one, and its outer edge stops at the slice.
+// Landmarks are grey and the wood isn't drawn. Only the bank and the edge named temporary are the
+// slice's own, and they go when the slice grows. The walkable edge of every other blocked area is
+// the zone's real one, and its outer edge stops at the slice.
 ZoneShape(
     name: "oakhallow",
     seed: 11,
@@ -16,7 +17,7 @@ ZoneShape(
             name: "the south scarp",
             why: "Scarps run along the south, so the valley side rises on that hand. The foot follows the walkable edge, because gate 2 found the paper scarps too gentle to read as walls. The three walls are Level, not Raise, so they meet at the corners without doubling into a hill nobody chose",
             action: Level(200.0),
-            line: [(560.0, -520.0), (1050.0, -570.0), (1750.0, -530.0), (2300.0, -380.0), (3200.0, -360.0), (3920.0, -320.0)],
+            line: [(560.0, -520.0), (1050.0, -570.0), (1750.0, -530.0), (2300.0, -380.0), (3200.0, -360.0), (3920.0, -320.0), (5000.0, -300.0)],
             flat: 120.0,
             falloff: 200.0,
         ),
@@ -32,7 +33,7 @@ ZoneShape(
             name: "the old wood's rise",
             why: "The spur's south flank, where the old wood fills the high ground and walls the fells to the north",
             action: Level(170.0),
-            line: [(600.0, -2750.0), (1500.0, -3050.0), (2600.0, -3350.0), (3500.0, -3350.0), (3920.0, -3100.0)],
+            line: [(600.0, -2750.0), (1500.0, -3050.0), (2600.0, -3350.0), (3500.0, -3350.0), (3700.0, -3300.0)],
             flat: 120.0,
             falloff: 420.0,
         ),
@@ -69,6 +70,38 @@ ZoneShape(
             falloff: 420.0,
         ),
         Stroke(
+            name: "the old wood's south foot",
+            why: "The rise where the old wood comes down to the worn path, so that the wood's edge above the path reads as a wall and not a dark strip on level ground",
+            action: Level(110.0),
+            line: [(3690.0, -2660.0), (3700.0, -3000.0)],
+            flat: 40.0,
+            falloff: 100.0,
+        ),
+        Stroke(
+            name: "the spur",
+            why: "The old wood's high ground running down to the great oak, lower than the oak's own top, so that the hill stands clear of it from the first fell",
+            action: Level(150.0),
+            line: [(3700.0, -3300.0), (4130.0, -2990.0)],
+            flat: 100.0,
+            falloff: 300.0,
+        ),
+        Stroke(
+            name: "the oak hill",
+            why: "The end of the spur in the valley's elbow, about 120 m above the floor, with its top at the oak. It was the hardest to reach, so it was cut last",
+            action: Level(172.0),
+            line: [(4380.0, -2820.0)],
+            flat: 20.0,
+            falloff: 430.0,
+        ),
+        Stroke(
+            name: "the ridge below the oak",
+            why: "The old wood's low ridge between the oak's hill and the valley floor, so a player can't climb straight up from the valley and comes along the fell instead",
+            action: Level(90.0),
+            line: [(3650.0, -2165.0), (3780.0, -2200.0), (4400.0, -2170.0), (4950.0, -2230.0)],
+            flat: 40.0,
+            falloff: 110.0,
+        ),
+        Stroke(
             name: "the town's fold",
             why: "The fold off the first leg that holds the town and its brook, below the first fell",
             action: Raise(-14.0),
@@ -92,15 +125,32 @@ ZoneShape(
             flat: 40.0,
             falloff: 110.0,
         ),
+        Stroke(
+            name: "the slice's temporary bank",
+            why: "Temporary, and not part of the zone: remove this when the slice grows. The valley floor, the log road, and the oak hill's east flank all run on past here in the full zone, so the slice's open edge needs a raised bank to read as a wall for the walk",
+            action: Level(150.0),
+            line: [(4950.0, -520.0), (4950.0, -3000.0), (4940.0, -3360.0), (4760.0, -3570.0), (4400.0, -3600.0), (4100.0, -3530.0)],
+            flat: 30.0,
+            falloff: 120.0,
+        ),
     ],
     blocked: [
         BlockedLand(
             name: "the old wood on the spur",
             why: "The old wood fills the spur, dark and thick with deadfall. Grey has no trees yet, so only dark ground and the rise show it",
             outline: [
-                (200.0, -3920.0), (3920.0, -3920.0), (3920.0, -2110.0), (3560.0, -2125.0),
+                (200.0, -3920.0), (4400.0, -3920.0), (4400.0, -3450.0), (4100.0, -3380.0),
+                (3900.0, -3150.0), (3790.0, -2800.0), (3830.0, -2540.0), (3640.0, -2500.0),
                 (3500.0, -2770.0), (2306.0, -2753.0), (1133.0, -2210.0), (830.0, -2150.0),
                 (570.0, -1960.0), (200.0, -1960.0),
+            ],
+        ),
+        BlockedLand(
+            name: "the wood below the oak",
+            why: "The old wood's low ridge under the oak's hill, thick with deadfall, which keeps the worn path along the fell the only way up from this side",
+            outline: [
+                (3560.0, -2125.0), (3950.0, -2290.0), (4400.0, -2330.0), (4820.0, -2320.0),
+                (4820.0, -2120.0), (4400.0, -2030.0), (3900.0, -2060.0),
             ],
         ),
         BlockedLand(
@@ -117,29 +167,33 @@ ZoneShape(
             outline: [
                 (690.0, -200.0), (690.0, -905.0), (1050.0, -905.0), (1400.0, -960.0),
                 (1667.0, -1000.0), (1900.0, -800.0), (2300.0, -724.0), (2700.0, -700.0),
-                (3200.0, -680.0), (3820.0, -640.0), (3920.0, -640.0), (3920.0, -200.0),
+                (3200.0, -680.0), (3820.0, -640.0), (5000.0, -640.0), (5000.0, -200.0),
             ],
         ),
         BlockedLand(
-            name: "the slice's east edge",
-            why: "The calibration slice stops here. This is the slice's edge, not the skeleton's: the valley floor, the upper fells, and the log road all run on east in the full zone, so remove this when the slice grows",
-            outline: [(3820.0, -640.0), (3920.0, -640.0), (3920.0, -2110.0), (3820.0, -2110.0)],
+            name: "the slice's temporary edge",
+            why: "Temporary, and not part of the zone: remove this with the bank when the slice grows. The calibration slice stops at the foot of its temporary bank. The valley floor, the log road, and the oak hill's east flank all run on past here",
+            outline: [
+                (4820.0, -640.0), (5000.0, -640.0), (5000.0, -3920.0), (4400.0, -3920.0),
+                (4400.0, -3450.0), (4700.0, -3400.0), (4820.0, -3200.0),
+            ],
         ),
     ],
     landmarks: [
         Landmark(
-            name: "the town smoke",
-            why: "The main town's 40 m column of smoke, the first thing that shows people live here, from the first fell",
-            at: (2300.0, -1200.0),
-            height: 40.0,
-            width: 12.0,
+            name: "the great oak",
+            why: "The tentpole: a plain old tree standing alone on the spur's end, and what the first fell's view leans on. A grey cone at the brief's 120 m height and 100 m crown width, so it's far wider at the ground than the real trunk will be",
+            at: (4380.0, -2820.0),
+            height: 120.0,
+            width: 100.0,
         ),
         Landmark(
             name: "stump knoll",
-            why: "The hill is the landmark. This is one 1 m stump marking its top, under eye height, so the tools can aim at it. zone-check counts what stands on the ground, so it never counts the hill's own face, and captures have to show that",
+            why: "A bald hill about 92 m above the valley floor. It breaks the long view down the first leg, and is the town's second lure",
             at: (3500.0, -1030.0),
-            height: 1.0,
-            width: 2.0,
+            height: 92.0,
+            width: 960.0,
+            natural: true,
         ),
     ],
     places: [
@@ -168,17 +222,27 @@ ZoneShape(
             why: "The top of the stump knoll, where a player who follows the town's second lure ends up",
             at: (3500.0, -1030.0),
         ),
+        Place(
+            name: "oak hill south side",
+            why: "The walk up reaches the oak here, and the view back over the valley gives the knoll",
+            at: (4480.0, -2640.0),
+        ),
+        Place(
+            name: "oak crest",
+            why: "The top of the natural route, just past the oak, where the second valley and the city will show when the slice grows",
+            at: (4440.0, -2960.0),
+        ),
     ],
     routes: [
         Route(
             name: "the calibration route",
-            why: "Pig bells and a worn path lead to the first fell, which shows the town's smoke and the knoll. The town then sends a player out to the knoll, its second lure",
+            why: "Pig bells and a worn path lead to the first fell, which shows the oak and the knoll. The town then sends a player out to the knoll, its second lure",
             stops: ["swineherd's home", "first fell", "main town", "stump knoll"],
         ),
         Route(
             name: "the natural route's start",
-            why: "The first three legs of the zone's natural route, as far as the slice reaches",
-            stops: ["swineherd's home", "first fell", "main town", "upper fell crest"],
+            why: "The first four legs of the zone's natural route, up to the oak, as far as the slice reaches",
+            stops: ["swineherd's home", "first fell", "main town", "upper fell crest", "oak hill south side", "oak crest"],
         ),
     ],
 )

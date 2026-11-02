@@ -141,6 +141,10 @@ east and y north, and heights are ground height. Everything here is a paper plan
   dark and thick with deadfall. Scarps run along the south and east, so the valley sides rise on both
   hands. The palisade closes the north edge, and it's the only barrier here that's plainly a wall.
   The old wood and scarps aren't walls yet, as the gate log explains, so gate 3 has to make them so.
+  - **The slice's temporary bank:** This isn't part of the zone. While gate 3's calibration slice stops
+    short of the valley's east end and the oak hill's east flank, a raised bank along its foot makes
+    those open edges read as a wall. It's the stroke `the slice's temporary bank` and the blocked area
+    `the slice's temporary edge`. Remove both when the slice grows.
 - **Sight graph:** Sizes are at 720p. Anything under 35 pixels is a glimpse, and nothing relies on it.
   - **Home:** Nothing far. Bells, path, light.
   - **First fell:** The oak, 35 pixels at 2.9 km, and town smoke, 37 pixels at 950 m. A glimpse of the
@@ -182,6 +186,15 @@ Gate 5.
 
 - **Kits:** Which ones, and which are new. Each new kit or asset gets an art brief.
 - **Art briefs:** Links to each one in `docs/art/briefs/`.
+- **Sight line to keep clear:** The line from the first fell (1620, 1860) to the stump knoll (3500,
+  1030) stays clear of trees, as the Decisions say. Scatter must leave it open from the fell to the
+  knoll's foot. With 15 m trees across the valley the knoll is 33 pixels there, under the 35-pixel
+  rule, and with the line clear it's 39. The trees that hide it stand from about 2700, 1385 to 3020,
+  1240.
+- **Town smoke:** The blockout has no smoke, because a grey cone can't stand in for it. See gate 3's
+  second round in the gate log. Gate 5 owes a real column about 40 m tall, rising at the town. It can't
+  be solid or stop a player reaching the town, and it has to read in a capture from the first fell,
+  against the sky and against the scarp. At 948 m, 40 m is 36 pixels at best, with no margin.
 
 ## Targets
 
@@ -189,12 +202,12 @@ Copied from [the world bible](../bible.md), plus any change a person has agreed 
 
 | Target | Value | Measured |
 |---|---|---|
-| Natural route | 15 to 30 minutes | 25.9 minutes, 10.0 km, on paper. Gate 3 slice: 8.8 minutes, 3.4 km between stops, about 9.8 minutes with the paper's winding. It can't measure the whole route |
-| Blocked share of the footprint | 40% to 60% | 57.0%, on paper. Gate 3 slice: 59.4% of its 3.72 km square, which won't carry over to the full zone |
-| Longest gap with nothing new to notice | 60 to 90 seconds, 385 to 575 m | Misses for now: 3:56, 1.5 km, town to upper fell crest. Only named places count, and vignettes wait for gate 4. Gate 3 slice misses: 337 seconds by `zone-check`, which can't count the knoll, and 5:57 counting it |
+| Natural route | 15 to 30 minutes | 25.9 minutes, 10.0 km, on paper. Gate 3 slice, as far as the oak: 13.5 minutes, 5.2 km between stops, about 14.8 minutes with the paper's winding. It can't measure the whole route |
+| Blocked share of the footprint | 40% to 60% | 57.0%, on paper. Gate 3 slice: 41.5% of its 4.8 km square, or 54.2% of the 4.8 by 3.72 km it authors. Neither carries over to the full zone |
+| Longest gap with nothing new to notice | 60 to 90 seconds, 385 to 575 m | Misses for now: 3:56, 1.5 km, town to upper fell crest. Only named places count, and vignettes wait for gate 4. Gate 3 slice misses: 337 seconds on the calibration route and 623 seconds on the natural route to the oak, by `zone-check` |
 | Longest gap between sites | 3 to 5 minutes, 1.2 to 1.9 km | Not measured, because no sites exist until gate 4 |
 | Longest gap between changes of region | 8 to 10 minutes, 3.1 to 3.8 km | Natural route: 9:04, 3.5 km. Round the bend: 9:23, 3.6 km, with the rise in the upper fells, which gate 5 has to make visible. Gate 3 slice: not measured, because its route is too short |
-| Places with no next thing in view | None | 0, on paper. The last thing in view at the gate is the city, which a player can't reach. Gate 3 slice misses: `zone-check` finds 4 dead ends of 5 places. Captures show 2 are hills it can't count, the home is planned, and the knoll top is real |
+| Places with no next thing in view | None | 0, on paper. The last thing in view at the gate is the city, which a player can't reach. Gate 3 slice misses: `zone-check` finds 1 dead end of 7 places, the home, which is planned. It passes the oak crest, which is a real dead end for the slice, because all it sees is the oak the player just passed |
 
 ## Decisions
 
@@ -229,6 +242,11 @@ Choices a person made, and why. Only a person adds to this list.
 - **2026-11-01, the zone's end and gate 2:** "Yes, for now". The view of the city counts as the next
   thing, and gate 2 passes. Players turn back or recall until the city exists.
 - **2026-11-01, the long stretch:** "Yes, regroup it". The bare rise joins the upper fells.
+- **2026-11-02, the calibration slice:** "Grow to hold the oak".
+- **2026-11-02, the slice's edge:** "Add a temporary bank", removed when the slice grows.
+- **2026-11-02, the knoll view:** "Gate 5 keeps the valley clear". Dressing leaves the line from the
+  first fell to the knoll open.
+- **2026-11-02, hills in `zone-check`:** "Yes, count hills".
 
 ## Gate log
 
@@ -1336,3 +1354,24 @@ closed. That doesn't show that nothing traps a player. A walk should check:
   agree first.
 - **The east edge:** Leave it, since it goes when the slice grows, or add a temporary bank so it reads
   as a wall for the walk.
+
+### Gate 3: zone-blockout and zone-design, slice grown to hold the oak, 2026-11-02
+
+- **Result:** Needs decision. It's ready for a person to walk, and nobody has walked it yet.
+- **Evidence:** `just zone-check assets/zones/oakhallow/shape.ron`, and `just zone-view` with 43 views
+  at 454 to 523 frames per second, with no trees, characters, or network. The real server and client
+  loaded this shape and spawned a player, with no warnings.
+- **Notes:** The job was cut off by a usage limit after finishing the shape and the Dressing and
+  Targets sections, so `zone-design` checked its work and wrote this entry. The bank and edge named
+  temporary aren't part of the zone. No target changed.
+
+| Measure | Result | Target |
+|---|---|---|
+| Route as far as the oak | 5.2 km, 13.5 minutes between stops | None of its own |
+| Blocked share | 41.5% of the 4.8 km square, or 54.2% of what's authored | 40% to 60% |
+| Longest gap, by `zone-check` | 337 and 623 seconds, because only landmarks count until gate 4 | Misses 90 seconds |
+| Dead ends | The swineherd's home only, as planned, since the wood hides everything | One miss |
+
+- **First view of the oak:** It reads, at 36 pixels from the first fell on bare ground. The capture
+  shows a clear spire on its hill, ahead of the knoll. The ray test gives 35.5 pixels, with or without 15 m trees,
+  so the valley's trees don't hide it, but it has less than 1 pixel of margin.
