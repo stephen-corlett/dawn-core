@@ -188,6 +188,7 @@ mod tests {
                 place_labels: PlaceLabelConfig {
                     height: 3.0,
                     reach: 100.0,
+                    site_reach: 40.0,
                     font_size: 16.0,
                 },
                 mood: plugin().mood,

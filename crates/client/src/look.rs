@@ -66,6 +66,7 @@ pub fn zone_plugin(zone: Arc<Zone>) -> ZoneClientPlugin {
         place_labels: PlaceLabelConfig {
             height: 3.0,
             reach: 800.0,
+            site_reach: 100.0,
             font_size: 16.0,
         },
         mood: Mood {

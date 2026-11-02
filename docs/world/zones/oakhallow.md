@@ -287,6 +287,9 @@ Choices a person made, and why. Only a person adds to this list.
 - **2026-11-02, the zone's size:** "So one thing I'd say is for a starting zone 5km might be too long.
   Maybe we should be looking more at 3km." Then "Yes, scale to 60%".
 - **2026-11-02, gate 3:** "Gate 3 passes", at 60%. That also accepts gate 2's numbers at the new size.
+- **2026-11-02, the back wood's sites:** "Keep all five". That keeps the two sites and three vignettes as
+  placed, with the smokehouse forced by deserters, the house in view at spawn, and site names floating
+  over the blocks for the walk.
 
 ## Gate log
 

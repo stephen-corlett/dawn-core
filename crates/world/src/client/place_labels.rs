@@ -1,5 +1,5 @@
-//! Floats each of a zone's place names over its spot, so a blockout can be walked before it has
-//! anything else to recognize a place by.
+//! Floats the name of each of a zone's places and sites over its spot, so a blockout can be walked
+//! before it has anything else to recognize them by.
 
 use crate::Zone;
 use bevy::prelude::*;
@@ -11,8 +11,10 @@ use std::sync::Arc;
 pub struct PlaceLabelConfig {
     /// How far above the ground a name floats.
     pub height: f32,
-    /// How far away a name can be read.
+    /// How far away a place's name can be read.
     pub reach: f32,
+    /// How far away a site's name can be read. It's shorter, because sites sit close together.
+    pub site_reach: f32,
     pub font_size: f32,
 }
 
@@ -26,14 +28,23 @@ impl Plugin for PlaceLabelsPlugin {
         let zone = self.zone.clone();
         let config = self.config;
         app.add_systems(Startup, move |mut commands: Commands| {
-            for place in &zone.shape().places {
-                let at = Vec2::new(place.at.0, place.at.1);
+            let shape = zone.shape();
+            let places = shape
+                .places
+                .iter()
+                .map(|place| (&place.name, place.at, config.reach));
+            let sites = shape
+                .sites
+                .iter()
+                .map(|site| (&site.name, site.at, config.site_reach));
+            for (name, at, reach) in places.chain(sites) {
+                let at = Vec2::new(at.0, at.1);
                 commands.spawn((
                     PlaceLabel {
                         at: Vec3::new(at.x, zone.ground_height(at) + config.height, at.y),
-                        reach: config.reach,
+                        reach,
                     },
-                    Text::new(place.name.clone()),
+                    Text::new(name.clone()),
                     TextFont::from_font_size(config.font_size),
                     Node {
                         position_type: PositionType::Absolute,
@@ -75,7 +86,7 @@ fn place_labels(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ZoneShape;
+    use crate::{Site, SiteKind, ZoneShape};
     use bdd::spec;
     use bevy::camera::{CameraProjection, RenderTargetInfo};
 
@@ -94,7 +105,11 @@ mod tests {
     "#;
 
     fn labelled_zone() -> App {
-        let zone = Arc::new(Zone::new(ZoneShape::parse(SHAPE).unwrap(), Vec::new()));
+        labelled(ZoneShape::parse(SHAPE).unwrap())
+    }
+
+    fn labelled(shape: ZoneShape) -> App {
+        let zone = Arc::new(Zone::new(shape, Vec::new()));
         let mut app = App::new();
         app.add_plugins((TaskPoolPlugin::default(), AssetPlugin::default()));
         app.add_plugins(PlaceLabelsPlugin {
@@ -102,6 +117,7 @@ mod tests {
             config: PlaceLabelConfig {
                 height: 3.0,
                 reach: 100.0,
+                site_reach: 40.0,
                 font_size: 16.0,
             },
         });
@@ -131,6 +147,44 @@ mod tests {
 
     #[spec]
     fn naming_places() {
+        given("a zone with a site", || {
+            let mut shape = ZoneShape::parse(SHAPE).unwrap();
+            shape.places.clear();
+            shape.sites.push(Site {
+                name: "the pen".into(),
+                why: "Something burst it".into(),
+                kind: SiteKind::Site,
+                at: (50.0, -20.0),
+                seen_from: (50.0, 0.0),
+                parts: Vec::new(),
+            });
+            let mut app = labelled(shape);
+
+            when(
+                "a camera looks at its name from past a site's reach",
+                || {
+                    app.world_mut()
+                        .spawn(camera_at(Vec3::new(50.0, 13.0, 40.0)));
+                    app.update();
+                    let (name, _, visibility) = label(&mut app);
+
+                    test("the name stays hidden, though a place's would show", || {
+                        assert_eq!(name, "the pen");
+                        assert_eq!(visibility, Visibility::Hidden);
+                    });
+                },
+            );
+
+            when("a camera looks at its name from nearby", || {
+                app.world_mut().spawn(camera_at(Vec3::new(50.0, 13.0, 0.0)));
+                app.update();
+
+                test("it shows", || {
+                    assert_eq!(label(&mut app).2, Visibility::Visible);
+                });
+            });
+        });
+
         given("a zone with a place", || {
             let mut app = labelled_zone();
 
