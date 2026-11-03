@@ -256,7 +256,7 @@ models, so each group's first three are its batch.
 
 | # | Request | Purpose | Kit | Size | Seen from |
 |---|---|---|---|---|---|
-| 1 | Green twisted-tree crowns and bushes | Replaces the red that fights the brief's muted greens | Forest biome | A texture, or new model files that use it | 5 m to the fog |
+| 1 | Green twisted-tree crowns and bushes. Done, see [its brief](../../art/briefs/oakhallow-green-crowns.md) | Replaces the red that fights the brief's muted greens | Forest biome | A texture, or new model files that use it | 5 m to the fog |
 | 2 | Far tree | Reads as a wood, not as separate shapes | Forest biome | 11 to 17 m tall | 110 m to 3 km |
 | 3 | Swineherd's house | Someone lives here | Rural human culture | 9 by 7 by 5 m | 40 m at spawn, then 5 m |
 | 4 | Pen rails, whole and burst | It burst from inside, at the corner facing the path | Rural human culture | 16 m and 7 m runs, 1.1 m tall | 40 m, then 5 m |
