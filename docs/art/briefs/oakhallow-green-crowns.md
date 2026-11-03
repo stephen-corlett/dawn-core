@@ -149,6 +149,7 @@ Choices a person made, and why. Only a person adds to this list.
 - **2026-11-03, gate 3:** "Gate 3 passes".
 - **2026-11-03, the brown far shapes:** "Leave for request 2", so the twisted trees' stand-ins stay
   at `0.16, 0.2, 0.12`, and request 2, the far tree, fixes how they read.
+- **2026-11-03, the salmon bark:** "Keep it", to be judged on a person's walk of the back wood.
 
 ## Gate log
 
@@ -484,3 +485,36 @@ For a person to decide:
     `lookdev-before` and `lookdev-after` with `lookdev-diff.txt`, `zone-before-1` and `-2` and
     `zone-after-1` and `-2`, each with a log and `-fps.txt`, `zone-diff-1.txt`, `crowns-20m.txt`,
     `crops\first_fell_west_after.png`, `dev-zone.log`, and `beforezone`, the before's zone files.
+
+### Gate 5: art-review, 2026-11-03, after the decisions
+
+- **Result:** Passed
+- **Evidence:** A rerun after the decisions "Leave for request 2" and "Keep it". Nothing was captured
+  again, because nothing the captures show has changed:
+  - `git diff fb2bf02 -- assets crates` is empty, `git log 5f1e5c5..HEAD -- assets crates` lists no
+    commit, and `git status --ignored` shows nothing changed, new, or ignored under `assets/` or
+    `crates/`. `fb2bf02` only touched this brief and `docs/world/zones/oakhallow.md`.
+  - No file under `assets/` or `crates/` is newer than the review's `cook.log`, so the cook, the
+    `_Green` copies, and the code are the ones the captures used.
+  - The review's `beforezone\dressing.ron` is byte for byte `5f1e5c5^`'s, and its `shape.ron` is
+    byte for byte today's. The committed `dressing.ron` has the six `_Green` models and the stand-in
+    color `0.16, 0.2, 0.12`, as the after was captured.
+  - So the earlier entry's figures stand: the change shows in every view with back wood in it, the
+    crowns are 0.74 to 0.78 of the common crowns' value near, and the wood's frame rate is unchanged
+    within its noise.
+- **The earlier misses:**
+  1. **The far shapes read brown.** Still true, at H 42 to 43 against the near crowns' H 52 to 55. A
+     person left it for request 2, the far tree, so it's not a miss of this request.
+  2. **The salmon bark.** Unchanged, and a person kept it, to be judged on their walk of the back wood
+     at gate 6.
+  3. **The wood under 200 fps.** It predates this art, which changes no triangles or leaf coverage, and
+     the captures show no cost from it.
+- **Not verified:**
+  - Motion. Every capture is a still, so shimmer on the new leaves is unjudged.
+  - The leaves on the back wood's own floor tint up close, which lookdev doesn't show.
+  - The bark against the green, which is now the gate 6 walk's to judge.
+- **Notes:**
+  - Nothing in the repository changed except this entry. Nothing is committed.
+  - The evidence is the earlier entry's, in
+    `C:\Users\scorl\AppData\Local\Temp\claude\D--Dev-ProjectDawnCore\b9d558fe-effd-4812-83c8-8aa07ac779c5\scratchpad\green-crowns\review`.
+  - Passing here doesn't finish the asset. A person signs off at gate 6, on a walk of the back wood.
