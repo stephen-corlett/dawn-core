@@ -312,3 +312,39 @@ For a person to decide:
   - The run's logs, hashes, and captures are outside the repository, in
     `C:\Users\scorl\AppData\Local\Temp\claude\D--Dev-ProjectDawnCore\b9d558fe-effd-4812-83c8-8aa07ac779c5\scratchpad\green-crowns\final`.
   - Nothing is committed.
+
+### Gate 4: art-cook, 2026-11-03
+
+- **Result:** Passed
+- **Evidence:** `just cook --fresh`, because the cook's example was newer than the last cook, reported
+  "Cooked 33 textures and 42 models: 0 blocking, 0 warnings", with no other warning or error in its
+  log. The cooked files in `imported_assets/Default/nature/` were read directly:
+  - `textures/Leaves_TwistedTree_Green.png` is a KTX2 file of 350,509 bytes. Its header gives format
+    146, BC7 sRGB, at 1024 by 1024, with 11 mipmap levels down to 1 by 1 and Zstandard supercompression.
+    Every level's unpacked size is exactly the BC7 block count for its size. Its `.meta` loads it as
+    KTX2 with `is_srgb: true`, the same as `Leaves_TwistedTree_C`'s, so it's cooked as color.
+  - The bark it's worn with is cooked the same way, with 11 levels each: `Bark_TwistedTree` as BC7 sRGB,
+    and `Bark_TwistedTree_Normal` as format 141, BC5, with `is_srgb: false`.
+  - The six `*_Green.gltf` copies are byte for byte their sources in `assets/nature/`, with
+    `GltfLoader` `.meta` files, and every `.bin` and texture they name exists in the cooked folder.
+  - The six copies and `CommonTree_1` were captured from the cooked files at 1, 5, and 20 m in sun and
+    shadow, with `cargo run -p client --example lookdev -- --zone assets/zones/oakhallow/shape.ron
+    --region "the back wood"`, and compared with gate 3's captures of the same views from the source
+    files. In all 42, the changed pixels' mean color moved by 2 levels at most, and the mean change was
+    1.2 to 4.7 levels. The 20 m view of `TwistedTree_3_Green` and the 1 m view of the bush were looked
+    at: the crowns are the same green with the same leaf coverage, and the brushwork is slightly
+    softer at 20 m.
+- **Notes:**
+  - Every view changed, including `CommonTree_1` and the ground, by about the same amount, so the
+    change comes from compression and mipmaps across the whole scene, not from this asset. Single
+    pixels changed by up to 142 levels, at leaf and shadow edges.
+  - The licence rule passes the six copies through the kit's `nature/` row in `assets/SOURCES.md`, not
+    their own. Their row names `TwistedTree_1_Green` "to" `TwistedTree_5_Green`, and the cook doesn't
+    read ranges, so 2 to 4 aren't named. That's not a failure, because the kit's row covers them, and
+    nothing was changed.
+  - No other asset had a finding. Nothing in `assets/` or the working tree changed, and no fix or
+    recipe was needed.
+  - The cook's log, the captures, and the comparison are outside the repository, in
+    `C:\Users\scorl\AppData\Local\Temp\claude\D--Dev-ProjectDawnCore\b9d558fe-effd-4812-83c8-8aa07ac779c5\scratchpad\green-crowns`,
+    as `cook.log` and under `gate4`.
+  - Nothing is committed.
