@@ -376,6 +376,12 @@ Choices a person made, and why. Only a person adds to this list.
   `0.50, 0.44, 0.33`, with the sun at 26 degrees, as it was.
 - **2026-11-03, the twisted trees' far shapes:** "Leave for request 2". With green crowns, the far shapes
   past 160 m read brown in the straw air, and request 2, the far tree, fixes how they're lit and fogged.
+- **2026-11-03, the back wood's shrubs:** "The shrub density is a bit too much. We may want fewer shrubs
+  and to make some smaller variants as well. This density would get hectic when we introduce more
+  enemies."
+- **2026-11-03, the path and the forest floor:** "The road should be a brown dirt, man-made path. The
+  forest floor should look like a grassy/pebbly/weedy forest." Today both are the one painted ground
+  texture, only tinted differently.
 
 ## Gate log
 
