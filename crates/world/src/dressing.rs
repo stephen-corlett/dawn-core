@@ -594,6 +594,18 @@ mod tests {
                 });
             });
 
+            when("a stand's model and far color are swapped in place", || {
+                let text = DRESSING
+                    .replace("oak.gltf", "oak_green.gltf")
+                    .replace("color: (0.2, 0.3, 0.2)", "color: (0.1, 0.2, 0.1)");
+                let swapped = Dressing::plant(ZoneDressing::parse(&text).unwrap(), &shape());
+
+                test("everything lands in the same spot", || {
+                    assert_ne!(swapped.authored(), dressing.authored());
+                    assert_eq!(swapped.props(), dressing.props());
+                });
+            });
+
             when("its trees are counted", || {
                 test(
                     "there are about as many as asked for, less what's kept clear",

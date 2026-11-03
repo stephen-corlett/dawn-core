@@ -348,3 +348,137 @@ For a person to decide:
     `C:\Users\scorl\AppData\Local\Temp\claude\D--Dev-ProjectDawnCore\b9d558fe-effd-4812-83c8-8aa07ac779c5\scratchpad\green-crowns`,
     as `cook.log` and under `gate4`.
   - Nothing is committed.
+
+### Gate 5: art-integrate, 2026-11-03
+
+- **Result:** Passed
+- **What changed:**
+  - `assets/zones/oakhallow/dressing.ron`: the six stands' models are now `TwistedTree_1_Green` to
+    `TwistedTree_5_Green` and `Bush_Common_Green`, changed in place, and the five twisted trees' stand-in
+    color is `0.16, 0.2, 0.12` in place of `0.3, 0.13, 0.11`. Nothing else in the file changed.
+  - `crates/world/src/dressing.rs`: a unit test that swapping a stand's model and stand-in color in
+    place plants everything in the same spot.
+  - The originals, `Leaves_TwistedTree_C`, `crates/protocol/src/forest.rs`, and the bible's images are
+    untouched. No game code changed.
+- **Evidence:**
+  - **Planting:** A temporary example printed every planted prop of Oakhallow, with its stand, position,
+    yaw, and scale, from the committed `dressing.ron` and from the edited one. Both list 118,390 props,
+    and the two lists are byte for byte the same. The example was removed after.
+  - **The after:** `just cook` reported "Cooked 33 textures and 42 models: 0 blocking, 0 warnings". Then
+    `just zone-view assets/zones/oakhallow/shape.ron` captured all 73 views, against the straw before
+    captures this brief names, with no warning or error in its log. Over the 73 views, pixels with red
+    well over green and blue fell from 1,414,497 to 273,240, and what's left is the twisted bark, which
+    didn't change. `first_fell_west`, `main_town_west`, `the_last_stump_lure`, `swineherd's_home_south`,
+    and `as_spawned` were looked at: the crowns, the bushes, and the far shapes are green, and nothing
+    in the wood moved.
+  - **The stand-in color:** Four values were captured in all 73 views: a `0.16, 0.2, 0.12`, gate 3's
+    suggestion, b `0.14, 0.17, 0.11`, c `0.12, 0.16, 0.11`, and d `0.1, 0.13, 0.09`. A fifth run with the
+    common trees' stand-ins in magenta marked which pixels are theirs. Twisted stand-ins are the pixels
+    that were red in the before. Means of those pixels, in open views past the 160 m switch:
+
+    | View | Common stand-ins | a | b | c | d |
+    |---|---|---|---|---|---|
+    | `first_fell_west` | H 54, S 39%, V 28% | H 42, S 42%, V 30% | H 40, S 41%, V 28% | H 42, S 40%, V 27% | H 39, S 40%, V 26% |
+    | `main_town_west` | H 51, S 38%, V 30% | H 42, S 40%, V 31% | H 40, S 40%, V 30% | H 41, S 38%, V 30% | H 39, S 38%, V 29% |
+    | `knoll_top_west` | H 46, S 32%, V 38% | H 40, S 34%, V 37% | H 39, S 34%, V 36% | H 40, S 33%, V 36% | H 39, S 33%, V 35% |
+
+    Near, in the cooked lookdev views at 20 m under the wood's air, the green crowns are H 45 to 56,
+    S 33 to 42%, and V 21 to 32%, against gate 3's common crowns at H 66 to 70, S 41%, and V 31 to 37%. So
+    the new crowns sit at about 0.85 of the common crowns' value, at the same saturation, and yellower.
+    Value `0.16, 0.2, 0.12` was picked: lit the way the twisted stand-ins are lit, the common color would
+    show at about `89, 83, 50`, and a shows at `76, 67, 44` in `first_fell_west`, which is 0.85 of its
+    value, at about the same saturation, and yellower, as near. It's also the greenest of the four on
+    screen, and the darker ones only turn browner.
+  - **Checks:** `just check` passes. `just test` passes, 506 tests. `just coverage` passes, with 99.9% of
+    1,457 changed lines on this branch covered. The one line it lists,
+    `crates/world/src/client/dressing.rs:252`, isn't from this change.
+- **Notes:**
+  - **A miss, for a person:** In the zone itself, the twisted stand-ins show at about the same value as
+    the common ones, from 0.97 to 1.07, not 0.85 below them as the crowns do near. They're taller, so they
+    catch more sun, and the straw air adds a lot to every far shape, so the color moves them little:
+    going from a to d darkened them by only 5 to 10 levels, and pulled them toward brown. Matching the
+    near relation on screen would take a darker, browner stand-in, or a change to how stand-ins are lit,
+    which is request 2's. The target wasn't changed to pass.
+  - On screen, the far twisted shapes are H 39 to 42, browner than the near green crowns' H 45 to 56. The
+    common stand-ins already drift the same way, from H 66 to 70 near to 46 to 54 far.
+  - Frame rates in the wood's 24 views averaged 229, against 216 before, with 4 under 200, against 11.
+    The open views ran 15 to 30% slower than on 2026-11-02, in every run including the magenta one, and
+    the four runs differ from each other by up to 50 fps in the same view. The before was captured before
+    the cook existed, so its ground textures weren't compressed, and that also changed every ground pixel
+    a little. A color and a model path can't add cost, and the triangles and leaf coverage are the kit's,
+    so the change isn't from this asset, but the cause isn't named.
+  - `just dev` wasn't run, since `just zone-view` loads the zone's dressing with the real client code,
+    and its log has no warning.
+  - The captures, logs, measuring scripts, side-by-side sheets, and the planting lists are outside the
+    repository, in
+    `C:\Users\scorl\AppData\Local\Temp\claude\D--Dev-ProjectDawnCore\b9d558fe-effd-4812-83c8-8aa07ac779c5\scratchpad\green-crowns\gate5`.
+    The after is `a`.
+  - Nothing is committed.
+
+### Gate 5: art-review, 2026-11-03
+
+- **Result:** Needs decision
+- **Evidence:**
+  - **Captures:** `just cook` reported "Cooked 33 textures and 42 models: 0 blocking, 0 warnings". Then
+    `just lookdev --capture <folder> --zone assets/zones/oakhallow/shape.ron --region "'the back wood'"`
+    ran twice, on the six originals and `CommonTree_1` for the before, and on the six `_Green` copies and
+    `CommonTree_1` for the after, 42 views each. The log shows lookdev got `--region 'the back wood'` as
+    one argument, so `just lookdev` works with both sets of quotes. For the real game, `just zone-view`
+    ran four times, alternating the edited zone and a before: a copy of `shape.ron` with the committed
+    `dressing.ron` beside it, outside the repository. So before and after share today's cook and code,
+    unlike the 2026-11-02 straw captures. Two runs of the same zone matched pixel for pixel, as did the
+    `CommonTree_1` lookdev views at 1 and 5 m, by 3 levels at most, so the captures are sound.
+  - **The change shows:** 41 of 73 zone views are the same before and after, by 1 level at most, and
+    each is one with no back wood in it. The other 32 changed only where twisted crowns, bushes, and
+    far shapes are, and pixels with red well over green and blue fell from 1,068,484 to 136,790. What's
+    left is the twisted bark, which looked the same in `swineherd's_home_west` and
+    `the_last_stump_lure_in_game`. In lookdev, the leaves changed in every view that shows them, from H 2
+    to 12 to H 48 to 67, and the bark and ground didn't.
+  - **Every asset:** All 42 after views were measured against their before. Viewed at full size: all
+    three distances of the bush, sun and shadow, `TwistedTree_3_Green` at 5 and 20 m, and
+    `TwistedTree_2_Green` in shadow at 20 m. Each twisted tree reads as the same gnarled tree in green,
+    with the kit's leaf shapes, and the bush's leaves at 1 m are soft brushwork with no outlines. At 1 m,
+    lookdev frames the twisted trees' bark, and `TwistedTree_2_Green` at 5 m too, so their leaves are
+    only seen from 5 or 20 m.
+  - **Near, against the common crowns:** Leaf pixels in the 20 m frames, without sky and bark, are H 52,
+    S 40%, V 25% for `TwistedTree_3_Green` in sun, against `CommonTree_1` at H 60, S 42%, V 34%. In shadow,
+    H 55, S 36%, V 21%, against H 68, S 40%, V 27%. So the new crowns are 0.74 to 0.78 of the common
+    crowns' value, about as saturated, and yellower. That's darker than gate 5's 0.85, which used gate 3's
+    common figures. Up close they're darker still: the bush's changed pixels are V 12 to 19% at 1 and 5 m.
+  - **Far, against the common stand-ins:** In the crowns above the ground line, twisted stand-ins are
+    H 43, S 39%, V 29% in `first_fell_west`, against H 51, S 42%, V 30% for the common ones, and H 42,
+    S 36%, V 31% in `main_town_west`, against H 50, S 34%, V 38%. That's 0.97 and 0.82 of their value.
+  - **Pixels per meter:** Not measured on screen. The cook warns for any large model whose color texture
+    gets under 100 pixels a meter, before scale, and it warned for none. The copies keep the originals'
+    UVs and a 1024 texture, so leaf density is the kit's, about 83 or more at the largest planted scale.
+  - **Frame rate:** The 24 wood views averaged 216 and 221 after, with 6 and 5 under 200, against 221 and
+    209 before, with 4 and 10 under 200. All 73 views averaged 344 and 357 after, against 364 and 351
+    before. Both are inside the 25 fps noise measured for this zone, so the art adds no cost I can see.
+  - **The real game:** `just dev-zone assets/zones/oakhallow/shape.ron 1` built, cooked, and connected
+    a client, and its log has no warning or error. The log doesn't name the zone it loaded, and I didn't
+    look at the window, so this only shows the game runs clean. It was closed after about 75 seconds.
+- **Misses, for a person:**
+  1. **The far shapes read brown, not green.** At full size in `first_fell_west`, the twisted stand-ins
+     are taupe beside the common ones' green, at H 42 to 43, against the near crowns' H 52 to 55. Their
+     value against the common stand-ins is 0.82 to 0.97, not the 0.74 to 0.78 the crowns have near. This
+     confirms gate 5's miss. The cause is how the stand-ins are lit and fogged, not the texture, since a
+     darker color only made them browner in gate 5's trials. It's request 2's, or a person's call that
+     brown cones are fine past 160 m.
+  2. **The bark stands out more.** The twisted bark, which must not change, is a saturated salmon, and
+     against green crowns it's now the warmest thing in the wood, for example in
+     `swineherd's_home_west`. That's outside this brief, but a person should judge it against "nothing
+     scattered may lure a player".
+  3. **The wood is still under the frame rate target.** 4 to 10 of its 24 views fall under 200 before and
+     after. That's not from this art, which changes no triangles or leaf coverage.
+- **Not verified:**
+  - Motion. Every capture is a still, so shimmer on the new leaves is unjudged. They share the
+    originals' alpha and mipmapped cook, so they should shimmer no more than the red did.
+  - The leaves on the back wood's own floor tint up close, which lookdev doesn't show. The zone views
+    show them from about 10 m.
+- **Notes:**
+  - Nothing in the repository changed except this entry. Nothing is committed.
+  - The captures, logs, measurements, crops, and scripts are outside the repository, in
+    `C:\Users\scorl\AppData\Local\Temp\claude\D--Dev-ProjectDawnCore\b9d558fe-effd-4812-83c8-8aa07ac779c5\scratchpad\green-crowns\review`:
+    `lookdev-before` and `lookdev-after` with `lookdev-diff.txt`, `zone-before-1` and `-2` and
+    `zone-after-1` and `-2`, each with a log and `-fps.txt`, `zone-diff-1.txt`, `crowns-20m.txt`,
+    `crops\first_fell_west_after.png`, `dev-zone.log`, and `beforezone`, the before's zone files.
