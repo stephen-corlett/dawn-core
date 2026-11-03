@@ -37,7 +37,9 @@
     "Leaves_TwistedTree_Green": {
       "kit": "Leaves_TwistedTree_C",
       "brushwork": "foliage",
-      "color": [62, 80, 16]
+      "color": [62, 80, 16],
+      "worn_by": ["TwistedTree_1", "TwistedTree_2", "TwistedTree_3", "TwistedTree_4", "TwistedTree_5", "Bush_Common"],
+      "copy_suffix": "_Green"
     }
   }
 }

@@ -146,6 +146,7 @@ Choices a person made, and why. Only a person adds to this list.
   and 20 m stays in `just lookdev`, under Oakhallow's straw air.
 - **2026-11-03, gate 1:** "Gate 1 passes".
 - **2026-11-03, which candidate:** "g3, the deepest", recipe color `62, 80, 16`.
+- **2026-11-03, gate 3:** "Gate 3 passes".
 
 ## Gate log
 

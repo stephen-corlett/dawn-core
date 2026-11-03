@@ -60,3 +60,24 @@ for name, leaf in recipe.get("recolored_leaves", {}).items():
     "$bake" leaves "$WORK/kit/$kit.png" "$WORK/generated/$brushwork.png" 1 0.9 0.5 \
         "$ASSETS/textures/$name.png" "$red" "$green" "$blue"
 done
+
+# Copies of the kit's models that wear those leaves. Each is the kit's .gltf with the leaf texture's
+# name swapped, so it shares the original's .bin and bark.
+"$python" -I -c '
+import json, sys
+recipe = json.load(open(sys.argv[1], encoding="utf-8"))
+for name, leaf in recipe.get("recolored_leaves", {}).items():
+    if leaf["color"] is not None:
+        for model in leaf.get("worn_by", []):
+            print(model, model + leaf["copy_suffix"], leaf["kit"], name)
+' tools/art-bake/forest.json | tr -d '\r' | while read -r model copy kit name; do
+    kit_file "$model.gltf"
+    "$python" -I -c '
+import sys
+source, target, kit, name = sys.argv[1:]
+text = open(source, "rb").read()
+if text.count(kit.encode()) != 2:
+    sys.exit(f"{source} should name {kit} twice, as the image name and path")
+open(target, "wb").write(text.replace(kit.encode(), name.encode()))
+' "$WORK/kit/$model.gltf" "$ASSETS/$copy.gltf" "$kit" "$name"
+done

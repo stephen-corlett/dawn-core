@@ -239,7 +239,8 @@ and seed, and `forest.sh` generates them through a local ComfyUI and bakes them 
 - Leaves keep the kit's shapes exactly, with generated brushwork inside them.
 - A leaf texture in another color is a `recolored_leaves` entry in the recipe. It keeps the kit's
   shapes, alpha, shading, and brushwork, and only swaps the color. An entry with no color yet is
-  skipped, so its candidates can be recorded before a person picks one.
+  skipped, so its candidates can be recorded before a person picks one. Its `worn_by` models get
+  copies, named with its `copy_suffix`, that wear it and share the originals' `.bin` and bark.
 
 Running the recipe reproduced every texture it was checked against, pixel for pixel. ComfyUI
 sometimes crashes partway through. The recipe skips finished textures, so run it again.
