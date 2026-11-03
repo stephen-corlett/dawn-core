@@ -171,6 +171,16 @@ impl ZoneDressing {
         }
     }
 
+    /// The zone's light deep inside the named region, where its own air has fully arrived, or
+    /// nothing if the zone has no region by that name.
+    pub fn mood_in(&self, region: &str) -> Option<ZoneMood> {
+        let region = self.regions.iter().find(|r| r.name == region)?;
+        Some(ZoneMood {
+            air: region.air.unwrap_or(self.mood.air),
+            ..self.mood
+        })
+    }
+
     fn problems(&self) -> Vec<String> {
         let mut problems = Vec::new();
         let mut names = HashSet::new();
@@ -693,6 +703,28 @@ mod tests {
                     assert!((air.end - (9_000.0_f32 * 90.0).sqrt()).abs() < 1.0);
                 });
             });
+
+            when("the light inside it is asked for by name", || {
+                let authored = dressing.authored();
+                let mood = authored.mood_in("the wood").unwrap();
+
+                test("it's the zone's light, in the wood's air", || {
+                    let wood = authored.regions[0].air.unwrap();
+                    assert_eq!(
+                        mood,
+                        ZoneMood {
+                            air: wood,
+                            ..authored.mood
+                        }
+                    );
+                });
+            });
+
+            when("the light is asked for in a region it doesn't have", || {
+                test("there's none", || {
+                    assert_eq!(dressing.authored().mood_in("the marsh"), None);
+                });
+            });
         });
 
         given("a region that keeps the zone's air", || {
@@ -703,6 +735,11 @@ mod tests {
             when("the air is asked for inside it", || {
                 test("it's the zone's", || {
                     assert_eq!(dressing.air_at(Vec2::ZERO), dressing.authored().mood.air);
+                });
+
+                test("its light is the zone's own", || {
+                    let authored = dressing.authored();
+                    assert_eq!(authored.mood_in("the wood"), Some(authored.mood));
                 });
             });
         });

@@ -3,7 +3,8 @@
 //!
 //! `just lookdev` opens it, and the arrow keys, 1 to 3, and Tab change the view.
 //! `just lookdev --capture <folder>` saves every view, and then exits. Name models after the
-//! options to show those instead of the hero assets.
+//! options to show those instead of the hero assets. `--zone <shape>` lights it with that zone's
+//! mood instead of the default forest's, and `--region <name>` with the air deep inside one region.
 
 use bevy::camera::primitives::Aabb;
 use bevy::ecs::system::SystemParam;
@@ -18,6 +19,7 @@ use client::look::{avatar_plugin, world_plugin};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use world::client::Mood;
 use world::{Forest, WorldConfig};
 
 const HEROES: [&str; 3] = [CHARACTER, "nature/Pine_1.gltf", "nature/Rock_Medium_1.gltf"];
@@ -48,6 +50,12 @@ struct Args {
     /// Save every view to this folder, and then exit.
     #[arg(long)]
     capture: Option<PathBuf>,
+    /// Light the scene with this zone's mood, read from its shape file and the dressing beside it.
+    #[arg(long)]
+    zone: Option<PathBuf>,
+    /// Use the air deep inside this region of the zone, instead of its open air.
+    #[arg(long, requires = "zone")]
+    region: Option<String>,
     /// Models to show, relative to the assets folder. Defaults to the hero assets.
     models: Vec<String>,
 }
@@ -157,7 +165,17 @@ fn main() -> AppExit {
         trail_width: 0.1,
         plantings: vec![],
     }));
-    let world = world_plugin(forest);
+    let mut world = world_plugin(forest);
+    if let Some(shape) = &args.zone {
+        match zone_mood(shape, args.region.as_deref()) {
+            Ok(mood) => world.mood = mood,
+            Err(error) => {
+                // Logging starts with the app, so this goes straight to the terminal.
+                eprintln!("{error}");
+                return AppExit::error();
+            }
+        }
+    }
     let compass = Compass::new(world.mood.sun_position);
 
     let mut app = App::new();
@@ -203,6 +221,22 @@ fn main() -> AppExit {
     );
     app.add_systems(Update, (wait_for_assets, browse_views, capture_views));
     app.run()
+}
+
+/// A zone's mood, deep inside the named region if there is one.
+fn zone_mood(shape: &Path, region: Option<&str>) -> Result<Mood, String> {
+    let zone = world::load_zone(&shape.to_string_lossy())?;
+    let dressing = zone
+        .dressing()
+        .ok_or("the zone isn't dressed, so it has no mood")?;
+    let authored = dressing.authored();
+    let mood = match region {
+        Some(name) => authored
+            .mood_in(name)
+            .ok_or(format!("the zone has no region called {name:?}"))?,
+        None => authored.mood,
+    };
+    Ok(Mood::from(&mood))
 }
 
 /// Casts the shade over one row. The camera always faces away from the sun, so it never sees this.

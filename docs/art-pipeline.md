@@ -253,6 +253,11 @@ view.
 and then exits. Keep the folder outside the repository. Name models after the options to show
 those instead, such as `just lookdev --capture ../shots nature/Fern_1.gltf`.
 
+The scene takes the default forest's mood. To judge art for one zone, add `--zone` with its shape
+file, and `--region` with a region's name for the air deep inside it, such as
+`just lookdev --zone assets/zones/oakhallow/shape.ron --region "the back wood"`. Only the light and
+air change, and the ground stays the forest's.
+
 - **Distances are real.** They're measured from the surface the camera faces.
 - **Captures repeat exactly.** Two runs of the same view match pixel for pixel, so any difference
   between a before and an after comes from the change.

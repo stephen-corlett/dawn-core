@@ -18,7 +18,9 @@ Read [docs/art-pipeline.md](../../../docs/art-pipeline.md), especially "Rules fo
 
 1. **Capture a before and after.** Run `just lookdev --capture <folder> <models>` on each version,
    with folders outside the repository. It saves the same views every time, at 1, 5, and 20
-   meters, in sun and in shadow. Capture the real game too, because the scene is bare and still.
+   meters, in sun and in shadow. If the brief names a zone's light, add `--zone` and `--region` as
+   [the art pipeline](../../../docs/art-pipeline.md) shows. Capture the real game too, because the
+   scene is bare and still.
 2. **Check the capture.** View the images before reading any numbers. Confirm that the views
    differ from each other, the world and character loaded, and the frame rate is believable. If
    not, the capture is broken, so fix that and start again.

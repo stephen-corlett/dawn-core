@@ -61,8 +61,14 @@ The leaf colors, measured from opaque pixels:
   - **In the open:** Air `0.66, 0.57, 0.42`, from 300 m to 9 km. This is the light the far shapes are
     seen in, from the fells and the town, since inside the wood they're past its fog.
   - **Both:** The sun at `(45, 24, 18)`, 26 degrees up, with saturation at 0.78.
-  - **Not `just lookdev`:** Its scene uses the default forest's mood, with cold air `0.42, 0.5, 0.53`
-    from 10 m to 85 m, so its 1, 5, and 20 m captures don't show this light.
+  - **The close review:** A person chose "Teach lookdev zone moods" on 2026-11-03, so the 1, 5, and
+    20 m review runs in
+    `just lookdev --zone assets/zones/oakhallow/shape.ron --region "the back wood"`. That takes the
+    zone's sun, exposure, and saturation, with the wood's own air from 12 m to 120 m at full
+    strength. Without `--zone`, the scene keeps the default forest's cold air `0.42, 0.5, 0.53` from
+    10 m to 85 m, which doesn't show this light. Only light and air change: the ground stays the
+    default forest's, not the back wood's tint of `0.85, 0.8, 0.62`, so judge leaves against the
+    zone views for how they sit on the wood's floor.
   - **The before images:** `just zone-view` captured 73 views under straw air on 2026-11-02, from the
     same `dressing.ron` and `shape.ron` as today's commit, byte for byte. They're in
     `C:\Users\scorl\AppData\Local\Temp\claude\D--Dev-ProjectDawnCore\b9d558fe-effd-4812-83c8-8aa07ac779c5\scratchpad\oakhallow\gate5\plan\straw`,
@@ -136,6 +142,8 @@ Choices a person made, and why. Only a person adds to this list.
   this request, and request 2 can still replace their shape.
 - **2026-11-03, gate 2:** "Gate 2 passes", on the existing captures, because size and silhouette don't
   change and these models have stood in the back wood since a29cf89.
+- **2026-11-03, where the close review is done:** "Teach lookdev zone moods", so the review at 1, 5,
+  and 20 m stays in `just lookdev`, under Oakhallow's straw air.
 
 ## Gate log
 
@@ -190,3 +198,25 @@ For a person to decide:
 1. **Where is the close review done?** The art pipeline's review at 1, 5, and 20 m uses `just lookdev`,
    which can't show straw air. It could be done in the real game alone, with `just dev-zone`, or
    `lookdev` could first learn to take a zone's mood, which is a change to an example, not to `world`.
+
+### Gate 1: art-brief, 2026-11-03, after lookdev learned zone moods
+
+- **Result:** Needs decision
+- **Evidence:** A rerun after the decision "Teach lookdev zone moods". The `--zone` and `--region`
+  options were read in `crates/client/examples/lookdev.rs`, uncommitted, which loads the zone and
+  takes `ZoneDressing::mood_in` from `crates/world/src/dressing.rs`. That keeps the zone's mood and
+  swaps in the named region's air, and its unit tests cover a region with its own air, one without,
+  and an unknown name. `Mood::from` in `crates/world/src/client/mood.rs` carries the air's color,
+  start, and end into the fog. The region name and values were checked against
+  `assets/zones/oakhallow/dressing.ron`. The command is documented under "Look development scene" in
+  `docs/art-pipeline.md`. Nothing was run or rendered for this entry.
+- **Notes:** The Light requirement's "Not `just lookdev`" bullet became "The close review", with the
+  command to use and what it leaves out. Nothing else in the brief changed, and no art, data, or code
+  changed here. The lookdev change isn't committed yet. Gate 2 already passed by a person's decision,
+  so `art-integration` goes on to gate 3, and still stops at gate 4, because the cook step isn't built.
+
+For a person to decide:
+
+1. **Does gate 1 pass?** Every question this brief raised has a decision. The one known gap is that
+   lookdev's ground is the default forest's, so how the new green sits on the back wood's floor is
+   only seen in `just zone-view` and `just dev-zone`.
