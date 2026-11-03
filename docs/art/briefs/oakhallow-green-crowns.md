@@ -39,6 +39,35 @@ The leaf colors, measured from opaque pixels:
   - **Pillars:** "Grounded", so "never bouncy, toy-like, or childish."
   - **Art supply:** The prompt rules there apply, and [docs/assets.md](../../assets.md) covers
     generating textures.
+  - **Oakhallow:** "The forest's look, under straw-colored haze in place of the forest's cold air,
+    with the same sun."
+- **Color:** A person chose "Own darker green" on 2026-11-02: the common trees' green family, but
+  deeper and less saturated, so twisted trees keep their weight in the wood. Measured against the kit,
+  as hue, saturation, and value of each texture's mean:
+
+  | Texture | Hue | Saturation | Value |
+  |---|---|---|---|
+  | `Leaves_NormalTree_C`, the family | 77 | 100% | 49% |
+  | `Leaf_Pine_C`, the kit's darkest leaves | 86 | 100% | 32% |
+  | `Leaves_TwistedTree_C`, today's red | 0 | 87% | 66% |
+
+  So the new texture's mean sits near hue 77, under 100% saturation, which means it carries some blue,
+  and under 49% value. Pines don't grow in the back wood, so the two won't stand side by side there.
+  The exact green is a person's pick from gate 3's candidates, not this brief's.
+- **Light:** A person chose "Straw" on 2026-11-02, so the green is judged under Oakhallow's mood in
+  `assets/zones/oakhallow/dressing.ron`, not the default forest's:
+  - **In the wood:** Air `0.50, 0.44, 0.33`, from 12 m to 120 m, at full strength once 60 m inside
+    the wood's edge.
+  - **In the open:** Air `0.66, 0.57, 0.42`, from 300 m to 9 km. This is the light the far shapes are
+    seen in, from the fells and the town, since inside the wood they're past its fog.
+  - **Both:** The sun at `(45, 24, 18)`, 26 degrees up, with saturation at 0.78.
+  - **Not `just lookdev`:** Its scene uses the default forest's mood, with cold air `0.42, 0.5, 0.53`
+    from 10 m to 85 m, so its 1, 5, and 20 m captures don't show this light.
+  - **The before images:** `just zone-view` captured 73 views under straw air on 2026-11-02, from the
+    same `dressing.ron` and `shape.ron` as today's commit, byte for byte. They're in
+    `C:\Users\scorl\AppData\Local\Temp\claude\D--Dev-ProjectDawnCore\b9d558fe-effd-4812-83c8-8aa07ac779c5\scratchpad\oakhallow\gate5\plan\straw`,
+    with `fps.txt`. A rerun with only the six model paths and the five stand-in colors changed gives
+    the after.
 - **Size in the world:** Unchanged, because these are the same shapes. The zone plants them with these
   scales:
 
@@ -64,6 +93,22 @@ The leaf colors, measured from opaque pixels:
   `assets/zones/oakhallow/dressing.ron`, and `world`'s client code loads them. No code should change.
   Planting comes from the zone's seed and each stand's position in the list, not its model path, so
   changing the six paths in place doesn't move a tree.
+- **Far shapes:** A person chose "Change them now" on 2026-11-03. The five twisted trees' stand-in
+  colors, `(0.3, 0.13, 0.11)` today, change in the same edit, so the wood doesn't turn red past 160 m.
+  Request 2 can still replace their shape. A stand-in is one flat color on a lit cone, read as sRGB, and
+  isn't a texture's mean:
+
+  | Stand | Leaf texture mean | Stand-in color |
+  |---|---|---|
+  | Common trees | `0.35, 0.49, 0.0` | `0.22, 0.3, 0.15` |
+  | Twisted trees | `0.66, 0.09, 0.09` | `0.3, 0.13, 0.11` |
+
+  The common trees' stand-in is about 0.63 of its texture's red and green, with blue added. So the new
+  texture's raw mean would make the far twisted trees brighter than the far common ones, which works
+  against "keep their weight", and the zone's gate 5 plan already finds far trees too bright. Pick the
+  new value so the twisted stand-ins sit against `0.22, 0.3, 0.15` the way the new crowns sit against
+  the common crowns, and check it in open views across the 160 m switch, such as `first_fell_west` and
+  `main_town_west`.
 - **Kit:** Forest biome, for Oakhallow. `docs/assets.md` keeps today's art in `assets/nature/` until a
   second biome arrives, so the files go there, and the recipe stays in `tools/art-bake/forest.json` and
   `forest.sh`.
@@ -87,6 +132,10 @@ Choices a person made, and why. Only a person adds to this list.
   saturated, so twisted trees keep their weight in the wood.
 - **2026-11-02, under which light:** "Straw", so the green is judged in the wood's air of
   `0.50, 0.44, 0.33`, with the sun at 26 degrees.
+- **2026-11-03, the far shapes:** "Change them now", so the twisted trees' stand-ins turn green with
+  this request, and request 2 can still replace their shape.
+- **2026-11-03, gate 2:** "Gate 2 passes", on the existing captures, because size and silhouette don't
+  change and these models have stood in the back wood since a29cf89.
 
 ## Gate log
 
@@ -118,3 +167,26 @@ For a person to decide:
    request 2.
 4. **Does gate 2 need a new blockout?** Size and silhouette don't change, and these shapes have been
    in this dressing since a29cf89. A person could pass gate 2 on the existing captures, or ask for one.
+
+### Gate 1: art-brief, 2026-11-03
+
+- **Result:** Needs decision
+- **Evidence:** A rerun after the four decisions above. Hue, saturation, and value come from the leaf
+  means measured on 2026-11-02. The light is from `assets/zones/oakhallow/dressing.ron` and
+  `crates/world/src/dressing.rs`, which blends the wood's air in over `air_depth`. That `just lookdev`
+  uses the default forest's mood is from `crates/client/examples/lookdev.rs`, which calls
+  `world_plugin`, and `FOREST_MOOD` in `crates/client/src/look.rs`. Stand-in colors are from
+  `dressing.ron`, and `crates/world/src/client/dressing.rs` draws them as sRGB vertex colors. The straw
+  captures' `dressing.ron` and `shape.ron` were compared with the committed files, and match. Nothing
+  was rendered for this entry.
+- **Notes:** The brief gained Color, Light, and Far shapes requirements, and the Oakhallow line from the
+  bible. The Game module bullet said the stand-ins take the new texture's mean color. That's now under
+  Far shapes, which shows why the raw mean would make them too bright. No art, data, or code changed.
+  Gate 2 passed by a person's decision, so `art-integration` goes on to gate 3, and still stops at
+  gate 4, because the cook step isn't built.
+
+For a person to decide:
+
+1. **Where is the close review done?** The art pipeline's review at 1, 5, and 20 m uses `just lookdev`,
+   which can't show straw air. It could be done in the real game alone, with `just dev-zone`, or
+   `lookdev` could first learn to take a zone's mood, which is a change to an example, not to `world`.
