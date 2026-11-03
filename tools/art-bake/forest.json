@@ -37,13 +37,7 @@
     "Leaves_TwistedTree_Green": {
       "kit": "Leaves_TwistedTree_C",
       "brushwork": "foliage",
-      "color": null,
-      "candidates": {
-        "g1": [77, 102, 15],
-        "g2": [74, 92, 28],
-        "g3": [62, 80, 16],
-        "g4": [89, 107, 43]
-      }
+      "color": [62, 80, 16]
     }
   }
 }

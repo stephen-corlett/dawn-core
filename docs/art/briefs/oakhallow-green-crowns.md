@@ -145,6 +145,7 @@ Choices a person made, and why. Only a person adds to this list.
 - **2026-11-03, where the close review is done:** "Teach lookdev zone moods", so the review at 1, 5,
   and 20 m stays in `just lookdev`, under Oakhallow's straw air.
 - **2026-11-03, gate 1:** "Gate 1 passes".
+- **2026-11-03, which candidate:** "g3, the deepest", recipe color `62, 80, 16`.
 
 ## Gate log
 
@@ -274,3 +275,39 @@ For a person to decide:
 
 1. **Which green?** g1, g2, g3, or g4, or a new color between them. The pick goes in `color` in
    `forest.json`, and the other candidates come out.
+
+### Gate 3: art-source, 2026-11-03, after the pick
+
+- **Result:** Passed
+- **Evidence:** A rerun after the decision "g3, the deepest". Nothing was downloaded, because the pick
+  is a recolor of the kit's own leaves. `color` in `tools/art-bake/forest.json` is now `62, 80, 16`,
+  and the other candidates came out of the recipe. `forest.sh` ran end to end into a new, empty work
+  folder, through ComfyUI, with SDXL 1.0 and the `foliage` brushwork's seed 53. Its five generated
+  textures came out byte for byte the same as the gate 3 run's. Every file in `assets/` was hashed
+  before and after: the 17 outputs of the existing recipe, and every other file, are byte for byte the
+  same, and the only new file from the recipe is `assets/nature/textures/Leaves_TwistedTree_Green.png`.
+  That texture is byte for byte the g3 candidate, so its alpha matches `Leaves_TwistedTree_C` in every
+  pixel, as gate 3 measured. It's a 1024 by 1024 RGBA PNG of 287 KB, and its mean over every pixel
+  with alpha is `64, 84, 15`, or H 77, S 82%, V 33%. The six copies were captured at 1, 5, and 20 m in
+  sun and shadow beside `CommonTree_1`, in `cargo run -p client --example lookdev -- --zone
+  assets/zones/oakhallow/shape.ron --region "the back wood"`, straight from `assets/`, and all 42
+  views are byte for byte the g3 candidate's captures. One 20 m view was looked at, and shows green
+  crowns on the twisted bark.
+- **What's in `assets/`:**
+  - `nature/textures/Leaves_TwistedTree_Green.png`, baked by the recipe.
+  - `nature/TwistedTree_1_Green.gltf` to `TwistedTree_5_Green.gltf` and `nature/Bush_Common_Green.gltf`,
+    2 KB or less each. Each is its original `.gltf` with one image's name and path changed to
+    `Leaves_TwistedTree_Green`, and still names the original's `.bin`, `Bark_TwistedTree`, and
+    `Bark_TwistedTree_Normal`. Triangles, sizes, and leaf coverage are the originals'.
+  - Two rows in `assets/SOURCES.md`, for the texture and the copies.
+- **Notes:**
+  - Nothing that the zone uses changed. `dressing.ron`, the original models, `Leaves_TwistedTree_C`,
+    `crates/protocol/src/forest.rs`, and the bible's images are untouched. Swapping the six model paths
+    and the five stand-in colors, and the `just zone-view` after, are gate 5's. The stand-in color to
+    try for g3 is `0.16, 0.2, 0.12`, still unchecked across the 160 m switch.
+  - Like every leaf texture in the kit, the new one carries color only, with no normal map. The bark's
+    normal map is the kit's, as in the originals.
+  - `just check` and `just test` pass, 484 tests. `just coverage` wasn't run, because no code changed.
+  - The run's logs, hashes, and captures are outside the repository, in
+    `C:\Users\scorl\AppData\Local\Temp\claude\D--Dev-ProjectDawnCore\b9d558fe-effd-4812-83c8-8aa07ac779c5\scratchpad\green-crowns\final`.
+  - Nothing is committed.
