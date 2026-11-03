@@ -63,7 +63,7 @@ The leaf colors, measured from opaque pixels:
   - **Both:** The sun at `(45, 24, 18)`, 26 degrees up, with saturation at 0.78.
   - **The close review:** A person chose "Teach lookdev zone moods" on 2026-11-03, so the 1, 5, and
     20 m review runs in
-    `just lookdev --zone assets/zones/oakhallow/shape.ron --region "the back wood"`. That takes the
+    `just lookdev --zone assets/zones/oakhallow/shape.ron --region "'the back wood'"`. That takes the
     zone's sun, exposure, and saturation, with the wood's own air from 12 m to 120 m at full
     strength. Without `--zone`, the scene keeps the default forest's cold air `0.42, 0.5, 0.53` from
     10 m to 85 m, which doesn't show this light. Only light and air change: the ground stays the
@@ -144,6 +144,7 @@ Choices a person made, and why. Only a person adds to this list.
   change and these models have stood in the back wood since a29cf89.
 - **2026-11-03, where the close review is done:** "Teach lookdev zone moods", so the review at 1, 5,
   and 20 m stays in `just lookdev`, under Oakhallow's straw air.
+- **2026-11-03, gate 1:** "Gate 1 passes".
 
 ## Gate log
 
@@ -220,3 +221,56 @@ For a person to decide:
 1. **Does gate 1 pass?** Every question this brief raised has a decision. The one known gap is that
    lookdev's ground is the default forest's, so how the new green sits on the back wood's floor is
    only seen in `just zone-view` and `just dev-zone`.
+
+### Gate 3: art-source, 2026-11-03
+
+- **Result:** Needs decision
+- **Evidence:** No library search, because the brief asks for a recolor of the kit's own leaves.
+  No new image was generated either: each candidate is `Leaves_TwistedTree_C` from the kit's
+  commit `b6d73c1`, with the forest's existing `foliage` brushwork (SDXL 1.0, seed 53, in
+  `forest.json`) baked in by `art-bake leaves`, which now takes an optional color. The old and new
+  `art-bake` were run on the same inputs, and all 17 outputs of today's recipe came out byte for byte
+  the same as each other and as the committed files. `forest.sh` ran end to end and changed no tracked
+  file, and with a color set it baked the same bytes as that candidate. Each candidate's alpha matches
+  `Leaves_TwistedTree_C` in every pixel. Means are of every pixel with alpha. Each candidate was shown on
+  all five twisted trees and the bush, beside `CommonTree_1`, at 1, 5, and 20 m in sun and shadow, in
+  `lookdev --zone assets/zones/oakhallow/shape.ron --region "the back wood"`, 42 views per candidate
+  and for the red before. On-screen colors are from pixels that changed from the before.
+- **Candidates:** All are 1024 by 1024 RGBA PNGs, 287 to 336 KB, the same as the leaf textures beside
+  them. The licence is the kit's CC0 with the SDXL CreativeML Open RAIL++-M brushwork, like
+  `Leaves_TwistedTree_C` in `assets/SOURCES.md`. The color is `recolored_leaves` in `forest.json`.
+
+  | Candidate | Color in recipe | Texture mean | H, S, V | On screen, twisted crown at 20 m, sun | Fit |
+  |---|---|---|---|---|---|
+  | g1 | 77, 102, 15 | 80, 107, 14 | 77, 87%, 42% | H 58 to 60, V 29 to 32% | Closest to the family on screen, and the least yellow. The most saturated. |
+  | g2 | 74, 92, 28 | 77, 96, 28 | 77, 71%, 38% | H 52 to 54, V 28 to 32% | Mid value, muted. Turns olive in straw light. |
+  | g3 | 62, 80, 16 | 64, 84, 15 | 77, 82%, 33% | H 52 to 54, V 25 to 29% | The deepest, with the most weight. Nearly as dark as the pines. |
+  | g4 | 89, 107, 43 | 93, 113, 44 | 77, 61%, 44% | H 52 to 53, V 31 to 35% | The most muted and the lightest. Reads as sage or khaki in straw light. |
+
+  `CommonTree_1`'s crown in the same frames is H 66 to 70, S 41%, V 31 to 37%.
+- **Notes:**
+  - The straw light pulls every candidate toward yellow on screen. The textures sit at hue 77, but render
+    at 50 to 66, against 66 to 70 for the common crowns. All four render darker than the common crowns,
+    so twisted trees keep their weight.
+  - Lookdev frames a twisted tree's trunk at 1 and 5 m, so only the bush shows leaves up close.
+  - `just lookdev --region "the back wood"` fails, because the justfile's `{{args}}` drops the quotes,
+    and lookdev gets a region called "the". These captures ran the same `cargo run -p client --example
+    lookdev` that `just lookdev` runs, with the region as one argument.
+  - Lookdev reads `ClientConfig::dev_default()`, which ignores `DAWN_ASSET_FOLDER`. So the candidate
+    models and textures were copied into `assets/nature/` as untracked files for the captures, and
+    removed after.
+  - `tools/art-bake/src/main.rs` already wasn't rustfmt-clean, and clippy warns on `triplanar`. Neither
+    was changed here, so the byte comparison stays valid.
+  - Not done, because no green is picked: the six model copies, the `assets/SOURCES.md` rows,
+    `dressing.ron`, and a `just zone-view` after. Stand-in colors to try with each pick, scaling the
+    common trees' `0.22, 0.3, 0.15` by the candidate's saturation and value against the family, are
+    g1 `0.2, 0.26, 0.15`, g2 `0.19, 0.23, 0.15`, g3 `0.16, 0.2, 0.12`, and g4 `0.23, 0.27, 0.19`. They're
+    unchecked across the 160 m switch.
+  - Candidates, captures, and side-by-side sheets are outside the repository, in
+    `C:\Users\scorl\AppData\Local\Temp\claude\D--Dev-ProjectDawnCore\b9d558fe-effd-4812-83c8-8aa07ac779c5\scratchpad\green-crowns`,
+    under `candidates`, `lookdev`, and `sheets`.
+
+For a person to decide:
+
+1. **Which green?** g1, g2, g3, or g4, or a new color between them. The pick goes in `color` in
+   `forest.json`, and the other candidates come out.

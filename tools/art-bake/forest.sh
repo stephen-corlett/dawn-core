@@ -3,7 +3,7 @@
 #
 # Run it from the repository root, with ComfyUI running, and SDXL and its tiling add-on installed:
 #   bash tools/art-bake/forest.sh <work folder outside the repository> <ComfyUI folder>
-set -e
+set -eo pipefail
 
 WORK=$1
 COMFY=$2
@@ -42,4 +42,21 @@ for leaf in Leaf_Pine_C Leaves_NormalTree_C Leaves_TwistedTree_C; do
     kit_file "textures/$leaf.png"
     "$bake" leaves "$WORK/kit/$leaf.png" "$WORK/generated/foliage.png" 1 0.9 0.5 \
         "$ASSETS/textures/$leaf.png"
+done
+
+# Copies of the kit's leaves in a color of their own, with the same shapes and brushwork. Each line
+# is: name, kit texture, brushwork texture, red, green, blue. One with no color yet is skipped until a
+# person picks it from its candidates.
+"$python" -I -c '
+import json, sys
+recipe = json.load(open(sys.argv[1], encoding="utf-8"))
+for name, leaf in recipe.get("recolored_leaves", {}).items():
+    if leaf["color"] is None:
+        print(f"{name} has no color yet", file=sys.stderr)
+        continue
+    print(name, leaf["kit"], leaf["brushwork"], *leaf["color"])
+' tools/art-bake/forest.json | tr -d '\r' | while read -r name kit brushwork red green blue; do
+    kit_file "textures/$kit.png"
+    "$bake" leaves "$WORK/kit/$kit.png" "$WORK/generated/$brushwork.png" 1 0.9 0.5 \
+        "$ASSETS/textures/$name.png" "$red" "$green" "$blue"
 done

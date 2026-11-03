@@ -32,5 +32,18 @@
       "cfg": 5.5,
       "prompt": "digital painting of dense leaves filling the frame, soft dabs of brushwork, simple clustered leaf shapes, light and dark tones of a single green, gentle painted highlights, even diffuse light, painterly texture for a 2004 fantasy mmorpg, uniform surface"
     }
+  },
+  "recolored_leaves": {
+    "Leaves_TwistedTree_Green": {
+      "kit": "Leaves_TwistedTree_C",
+      "brushwork": "foliage",
+      "color": null,
+      "candidates": {
+        "g1": [77, 102, 15],
+        "g2": [74, 92, 28],
+        "g3": [62, 80, 16],
+        "g4": [89, 107, 43]
+      }
+    }
   }
 }

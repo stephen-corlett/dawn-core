@@ -237,6 +237,9 @@ and seed, and `forest.sh` generates them through a local ComfyUI and bakes them 
 - Rocks get a texture of their own, with stone projected onto them in 3D, so that nothing joins at
   UV edges.
 - Leaves keep the kit's shapes exactly, with generated brushwork inside them.
+- A leaf texture in another color is a `recolored_leaves` entry in the recipe. It keeps the kit's
+  shapes, alpha, shading, and brushwork, and only swaps the color. An entry with no color yet is
+  skipped, so its candidates can be recorded before a person picks one.
 
 Running the recipe reproduced every texture it was checked against, pixel for pixel. ComfyUI
 sometimes crashes partway through. The recipe skips finished textures, so run it again.
@@ -255,8 +258,9 @@ those instead, such as `just lookdev --capture ../shots nature/Fern_1.gltf`.
 
 The scene takes the default forest's mood. To judge art for one zone, add `--zone` with its shape
 file, and `--region` with a region's name for the air deep inside it, such as
-`just lookdev --zone assets/zones/oakhallow/shape.ron --region "the back wood"`. Only the light and
-air change, and the ground stays the forest's.
+`just lookdev --zone assets/zones/oakhallow/shape.ron --region "'the back wood'"`. A name with spaces
+needs both sets of quotes, because `just` passes its arguments on as one line. Only the light and air
+change, and the ground stays the forest's.
 
 - **Distances are real.** They're measured from the surface the camera faces.
 - **Captures repeat exactly.** Two runs of the same view match pixel for pixel, so any difference
