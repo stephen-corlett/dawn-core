@@ -60,6 +60,7 @@ fn main() {
             title: "Movement".into(),
             ground_size: config.world_half_extent * 2.0,
             asset_folder: "assets".into(),
+            processed: false,
         })
         .add_plugins(MovementServerPlugin {
             config,

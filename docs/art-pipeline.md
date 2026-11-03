@@ -1,6 +1,6 @@
 # Art pipeline
 
-**Status:** In use, but not fully built. See [What's built](#whats-built). The look is set by
+**Status:** In use, and built. See [What's built](#whats-built). The look is set by
 [the art bible](art/bible.md).
 
 Start with the `art-integration` skill, which runs this whole process.
@@ -191,13 +191,29 @@ imported_assets/   What the game reads. Generated, not committed.
 - Blocking rules: missing mipmaps, unknown licence, over budget, and missing files.
 - Warning rules: texel density outside the range for that asset class.
 
+`just cook` runs the cook, and `just cook --fresh` throws away the last cook first, which a change to
+the cook's own code needs. The game, `just lookdev`, `just zone-view`, and the sandboxes all read
+`imported_assets/`, and cook first. The cook is `crates/client/examples/cook.rs`, and its rules are
+`crates/client/src/cook.rs`:
+
+- **Textures** are compressed to BC7 in KTX2 files, with every mipmap level, using Bevy's asset
+  processor. A texture's role comes from the last word of its name: `_Normal` is a normal map, and
+  `_Roughness`, `_ORM`, `_Metallic`, and `_Occlusion` are linear data. Everything else is color. A
+  model that uses a texture against its name is blocked. Alpha stays as painted, because materials
+  here cut leaves out with a mask and never blend.
+- **Everything else** is copied as it is.
+- **Licences** come from `assets/SOURCES.md`. A row covers the files named in backticks before its
+  first colon. A texture that a covered model uses is covered by the model's row.
+- **Texel density** is measured on each model's own meshes, before any scale the world plants it at.
+- **CI** lints the cook but doesn't run it, because it has no assets.
+
 ### Technical spec
 
 | Rule | Starting value |
 |---|---|
 | Texel density | At least 100 pixels per meter on large props. The ground has about 128. |
 | Texture size | As `docs/assets.md`: 1K, or 2K for things seen up close |
-| Mipmaps | Required on all 3D textures, once the cook step exists |
+| Mipmaps | Required on all 3D textures. The cook builds every level and blocks any texture without them. |
 | Texture values | Neutral, so that lighting carries the mood |
 | Frame rate | An average of at least 200 frames per second in the real game, at 720p on the development machine. Report 1% lows as well. |
 | Shadows | Two layers at 2048 pixels, reaching as far as the fog, so that nobody sees them appear. Zones with long views use three, so each layer covers more ground and detail falls with distance. Resolution costs the most, and distance costs almost nothing. |
@@ -222,11 +238,11 @@ the spec is at fault, not the asset.
 | Art bible, `docs/art/bible.md` | Done | Gates 1, 3, and 6 |
 | Look development scene, `just lookdev` | Done | Gates 2 and 5 |
 | Art recipes, `tools/art-bake` | Done for the forest | Gate 3 |
-| Cook step and automated rules | Not built | Gate 4 |
+| Cook step and automated rules, `just cook` | Done | Gate 4 |
 
-`art-integration` stops at gate 4 until the cook step exists, and says so. To build it, test Bevy's
-asset processor with one texture, and prove with a pixel comparison that its mipmaps reach the
-screen. The mipmaps built at load in the local `wip/forest-bakes` branch never did.
+The cook was proven on a one-pixel checker on a ground plane. From source, its far half shimmered in
+a moiré, with a brightness spread of 18.9. Cooked, it averaged to flat grey, with a spread of 0.5.
+The mipmaps built at load in the local `wip/forest-bakes` branch never reached the screen.
 
 ## Art recipes
 
@@ -275,8 +291,7 @@ change, and the ground stays the forest's.
   shader is the likely fix.
 - **Some art doesn't match yet.** Grass, ferns, mushrooms, bushes, and dead trees are still the
   kit's art, and bark still uses the kit's normal maps.
-- **Motion is unjudged.** The ground's bright flecks may look like a pattern while walking, and
-  textures have no mipmaps yet, so distant surfaces may shimmer.
+- **Motion is unjudged.** The ground's bright flecks may look like a pattern while walking.
 - **The sky hasn't been judged.** Bevy's atmosphere is physically based, so it needs testing
   against the mood.
 - **Zones share one mood.** The bible expects each zone to have its own.
@@ -286,8 +301,6 @@ change, and the ground stays the forest's.
   many models.
 - **The world sandbox has its own lighting.** Its mood differs from the game's, so look
   development has to use the game's real settings.
-- **The game reads source files.** There's no asset processing yet, so `assets/` is what runs, and
-  `imported_assets/` still has to be added to `.gitignore`.
 
 [juego]: https://www.juegostudio.com/blog/art-direction-in-games
 [lemonsky]: https://www.lemonskystudios.com/insights/game-art-outsourcing-pipeline

@@ -3,8 +3,8 @@ use bevy::prelude::*;
 use clap::Parser;
 use client::config::ClientConfig;
 use client::look::{avatar_plugin, world_plugin, zone_plugin};
-use client::movement_plugin;
 use client::network::ClientNetworkPlugin;
+use client::{cooked_assets, movement_plugin};
 use core::net::SocketAddr;
 use foundation::net::tick_duration;
 use lightyear::prelude::client::ClientPlugins;
@@ -50,10 +50,7 @@ fn main() -> ExitCode {
                 }),
                 ..default()
             })
-            .set(AssetPlugin {
-                file_path: config.asset_folder.clone(),
-                ..default()
-            })
+            .set(cooked_assets(&config.asset_folder))
             // Nothing uses gamepads yet, and this stops keyboards that claim to be one.
             .disable::<GilrsPlugin>(),
     );

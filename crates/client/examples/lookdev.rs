@@ -15,6 +15,7 @@ use bevy::render::view::screenshot::{Screenshot, save_to_disk};
 use bevy::window::WindowResolution;
 use clap::Parser;
 use client::config::ClientConfig;
+use client::cooked_assets;
 use client::look::{avatar_plugin, world_plugin};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -189,10 +190,7 @@ fn main() -> AppExit {
                 }),
                 ..default()
             })
-            .set(AssetPlugin {
-                file_path: config.asset_folder.clone(),
-                ..default()
-            })
+            .set(cooked_assets(&config.asset_folder))
             .disable::<GilrsPlugin>(),
     );
     app.add_plugins(world);

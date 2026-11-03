@@ -15,10 +15,14 @@ spec", and "Rules for every job", and then the brief.
 
 1. Check that the cook step exists. If it doesn't, report **Blocked** and name the step in "What's
    built" that creates it. Don't patch files by hand or write a one-off tool in its place.
-2. Run the cook on the brief's source art. Source files in `assets/` stay as they were.
-3. Run the rules. Blocking rules have to pass, and warnings go in your log entry.
+2. Run `just cook`, which cooks every asset and runs the rules on what it made. Source files in
+   `assets/` stay as they were. Use `just cook --fresh` if the cook's own code changed since the
+   last cook.
+3. Read its report. Blocking rules have to pass for the brief's assets, and warnings go in your log
+   entry. Report any finding on another asset too, because the next cook stops on it.
 4. Confirm that the output has what the spec requires, such as mipmaps. Read the processed files
-   themselves, because a clean run doesn't prove the output is right.
+   in `imported_assets/Default/` themselves, such as each texture's `.meta` and its KTX2 header,
+   because a clean run doesn't prove the output is right.
 5. If the asset needs a fix, make it a committed recipe in the pipeline, so that it can be
    reproduced from source. A person has to approve anything that changes how the art looks.
 

@@ -8,7 +8,10 @@ publish.workspace = true
 [features]
 # Faster rebuilds and live asset reloads during development. Never ship a build with
 # this enabled.
-dev = ["bevy/dynamic_linking", "bevy/file_watcher"]
+dev = ["bevy/dynamic_linking", "bevy/file_watcher", "bevy/embedded_watcher"]
+# The cook, which turns source art into what the game reads. Only `just cook` enables it.
+# Bevy's processor always watches the source art, so it needs the file watcher.
+cook = ["bevy/asset_processor", "bevy/compressed_image_saver", "bevy/file_watcher"]
 
 [dependencies]
 avatar = { workspace = true, features = ["client"] }
@@ -32,3 +35,7 @@ workspace = true
 [[test]]
 name = "integration"
 path = "tests/integration/main.rs"
+
+[[example]]
+name = "cook"
+required-features = ["cook"]

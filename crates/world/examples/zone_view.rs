@@ -2,6 +2,7 @@
 //! view. This is `zone-view` in docs/zone-pipeline.md. Run it with
 //! `just zone-view <shape file> <folder>`, and keep the folder outside the repository.
 
+use bevy::asset::AssetMode;
 use bevy::gilrs::GilrsPlugin;
 use bevy::prelude::*;
 use bevy::render::view::screenshot::{Screenshot, save_to_disk};
@@ -30,8 +31,8 @@ const GAME_CAMERA_PITCH: f32 = 0.15;
 const GAME_CAMERA_FOCUS: f32 = 1.6;
 /// How far from a site its close view stands, so a small scene can be read.
 const SITE_CLOSE_VIEW: f32 = 12.0;
-/// Where the game's art is, from this crate.
-const ASSET_FOLDER: &str = "../../assets";
+/// Where the game's cooked art is, from this crate. `just cook` fills it.
+const ASSET_FOLDER: &str = "../../imported_assets/Default";
 /// The mood of a zone with no dressing. This matches `crates/client/src/look.rs`.
 const BLOCKOUT_MOOD: Mood = Mood {
     sun_color: Color::srgb(1.0, 0.8, 0.58),
@@ -191,6 +192,9 @@ fn main() -> AppExit {
                 })
                 .set(AssetPlugin {
                     file_path: ASSET_FOLDER.into(),
+                    processed_file_path: ASSET_FOLDER.into(),
+                    mode: AssetMode::Processed,
+                    use_asset_processor_override: Some(false),
                     ..default()
                 })
                 // Nothing here uses gamepads, and this stops keyboards that claim to be one.

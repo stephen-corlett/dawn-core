@@ -2,9 +2,11 @@
 //! connection. Game features belong in game module crates.
 
 pub mod config;
+pub mod cook;
 pub mod look;
 pub mod network;
 
+use bevy::asset::AssetMode;
 use bevy::prelude::*;
 use bevy::state::app::StatesPlugin;
 use config::ClientConfig;
@@ -13,6 +15,17 @@ use lightyear::prelude::client::ClientPlugins;
 use movement::client::{MoveBindings, MovementClientPlugin};
 use network::ClientNetworkPlugin;
 use protocol::{Ground, ProtocolPlugin};
+
+/// Reads the cooked assets in `folder`. It never cooks them itself, because `just cook` does.
+pub fn cooked_assets(folder: &str) -> AssetPlugin {
+    AssetPlugin {
+        file_path: folder.into(),
+        processed_file_path: folder.into(),
+        mode: AssetMode::Processed,
+        use_asset_processor_override: Some(false),
+        ..default()
+    }
+}
 
 /// The movement plugin with this game's tuning and default keys.
 pub fn movement_plugin(ground: &Ground) -> MovementClientPlugin {
@@ -42,4 +55,28 @@ pub fn build_headless_app(config: ClientConfig) -> App {
     let ground = Ground::load(config.zone_file.as_deref()).expect("the zone can be loaded");
     app.add_plugins((ClientNetworkPlugin { config }, movement_plugin(&ground)));
     app
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use bdd::spec;
+
+    #[spec]
+    fn reading_assets() {
+        given("a folder of cooked assets", || {
+            let plugin = cooked_assets("cooked");
+
+            when("the asset plugin is made", || {
+                test("it reads processed assets from that folder", || {
+                    assert_eq!(plugin.processed_file_path, "cooked");
+                    assert!(matches!(plugin.mode, AssetMode::Processed));
+                });
+
+                test("it never cooks them itself", || {
+                    assert_eq!(plugin.use_asset_processor_override, Some(false));
+                });
+            });
+        });
+    }
 }

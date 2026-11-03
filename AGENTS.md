@@ -50,6 +50,7 @@ used:
 |---|---|
 | `just dev` | Run the server and two clients |
 | `just sandbox <name>` | Run one game module's sandbox |
+| `just cook` | Turn the source art in `assets/` into what the game reads, and check it against the art rules |
 | `just lookdev` | Show art under the game's real lighting, or capture it with `--capture <folder>` |
 | `just check` | Run formatting, architecture, lint, and isolated-build checks |
 | `just dev-zone <shape>` | Walk a zone in the real game, instead of the forest |

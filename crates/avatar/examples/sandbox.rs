@@ -37,7 +37,8 @@ fn main() {
         .add_plugins(SandboxPlugin {
             title: "Avatar".into(),
             ground_size: MOVEMENT.world_half_extent * 2.0,
-            asset_folder: "../../assets".into(),
+            asset_folder: "../../imported_assets/Default".into(),
+            processed: true,
         })
         .insert_resource(MOVEMENT)
         .insert_resource(Surface(Arc::new(FlatSurface)))

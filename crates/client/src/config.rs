@@ -14,7 +14,7 @@ pub struct ClientConfig {
     pub server_addr: SocketAddr,
     pub protocol_id: u64,
     pub private_key: [u8; 32],
-    /// Where game assets load from.
+    /// Where the cooked game assets load from.
     pub asset_folder: String,
     /// The zone shape to run instead of the forest. The server needs the same file.
     pub zone_file: Option<String>,
@@ -47,13 +47,14 @@ impl ClientConfig {
                 .desc("Development signing key, as 64 hex characters")
                 .dev_default(DEV_PRIVATE_KEY),
         );
-        // Bevy looks beside a shipped game, but under the crate during `cargo run`.
+        // Bevy looks beside a shipped game, but under the crate during `cargo run`. In
+        // development, `just cook` fills this folder from `assets/`.
         let asset_folder = env.read(
             "DAWN_ASSET_FOLDER",
             parsed::<String>()
-                .desc("Folder to load game assets from")
+                .desc("Folder to load cooked game assets from")
                 .default("assets".into())
-                .dev_default("../../assets".into()),
+                .dev_default("../../imported_assets/Default".into()),
         );
         let zone_file = env.read(
             "DAWN_ZONE",

@@ -66,6 +66,7 @@ jobs:
       - run: cargo xtask check-app-sides
       - run: cargo xtask check-tests
       - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo clippy -p client --example cook --features cook -- -D warnings
 
   # Every test runs once, using the same instrumented build. End-to-end tests run
   # separately so they don't count toward changed line coverage.
