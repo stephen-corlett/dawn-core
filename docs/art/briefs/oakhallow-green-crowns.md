@@ -147,6 +147,8 @@ Choices a person made, and why. Only a person adds to this list.
 - **2026-11-03, gate 1:** "Gate 1 passes".
 - **2026-11-03, which candidate:** "g3, the deepest", recipe color `62, 80, 16`.
 - **2026-11-03, gate 3:** "Gate 3 passes".
+- **2026-11-03, the brown far shapes:** "Leave for request 2", so the twisted trees' stand-ins stay
+  at `0.16, 0.2, 0.12`, and request 2, the far tree, fixes how they read.
 
 ## Gate log
 

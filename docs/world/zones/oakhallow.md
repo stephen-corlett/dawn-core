@@ -374,6 +374,8 @@ Choices a person made, and why. Only a person adds to this list.
   forest and its signed-off images don't change.
 - **2026-11-02, the wood's air:** "Straw", so the open air is `0.66, 0.57, 0.42` and the wood's is
   `0.50, 0.44, 0.33`, with the sun at 26 degrees, as it was.
+- **2026-11-03, the twisted trees' far shapes:** "Leave for request 2". With green crowns, the far shapes
+  past 160 m read brown in the straw air, and request 2, the far tree, fixes how they're lit and fogged.
 
 ## Gate log
 
