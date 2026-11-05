@@ -379,6 +379,8 @@ Choices a person made, and why. Only a person adds to this list.
 - **2026-11-03, the back wood's shrubs:** "The shrub density is a bit too much. We may want fewer shrubs
   and to make some smaller variants as well. This density would get hectic when we introduce more
   enemies."
+- **2026-11-04, the thinned undergrowth:** "Looks right", at bushes 10, ferns 60, and `Plant_1` 15 a
+  hectare, tall grasses 100 and 80, and no purple `Plant_7`. Every wood view then held over 200 fps.
 - **2026-11-03, the path and the forest floor:** "The road should be a brown dirt, man-made path. The
   forest floor should look like a grassy/pebbly/weedy forest." Today both are the one painted ground
   texture, only tinted differently.
