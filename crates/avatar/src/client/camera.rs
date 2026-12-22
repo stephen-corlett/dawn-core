@@ -57,12 +57,15 @@ impl Plugin for CameraPlugin {
         app.insert_resource(self.config);
         app.init_resource::<MoveHeading>();
         app.add_systems(PostStartup, adopt_camera);
+        // Movement ticks read which way the camera faces, so it turns before they run. It
+        // follows the player afterwards, once they've moved.
         app.add_systems(
-            Update,
-            (grab_cursor, turn_camera, follow_local_player)
+            RunFixedMainLoop,
+            (grab_cursor, turn_camera)
                 .chain()
-                .in_set(AvatarSystems::Present),
+                .in_set(RunFixedMainLoopSystems::BeforeFixedMainLoop),
         );
+        app.add_systems(Update, follow_local_player.in_set(AvatarSystems::Present));
     }
 }
 
@@ -194,6 +197,10 @@ mod tests {
     };
     const FRAME: Duration = Duration::from_millis(16);
 
+    /// Which way was forward when a tick ran.
+    #[derive(Resource, Default)]
+    struct HeadingAtTick(f32);
+
     /// Ground far above everything else.
     struct HighGround;
 
@@ -223,6 +230,7 @@ mod tests {
     fn run_frames(app: &mut App, frames: u32) {
         for _ in 0..frames {
             app.world_mut().resource_mut::<Time>().advance_by(FRAME);
+            app.world_mut().run_schedule(RunFixedMainLoop);
             app.world_mut().run_schedule(Update);
         }
     }
@@ -394,6 +402,26 @@ mod tests {
 
                 test("forward now means where the camera faces", || {
                     assert_eq!(app.world().resource::<MoveHeading>().0, -1.0);
+                });
+            });
+
+            when("they drag right in a frame that also runs a tick", || {
+                app.init_resource::<HeadingAtTick>();
+                app.add_systems(
+                    FixedUpdate,
+                    |heading: Res<MoveHeading>, mut seen: ResMut<HeadingAtTick>| {
+                        seen.0 = heading.0;
+                    },
+                );
+                app.add_systems(
+                    RunFixedMainLoop,
+                    (|world: &mut World| world.run_schedule(FixedUpdate))
+                        .in_set(RunFixedMainLoopSystems::FixedMainLoop),
+                );
+                drag_mouse(&mut app, Vec2::new(100.0, 0.0));
+
+                test("the tick already uses the new heading", || {
+                    assert_eq!(app.world().resource::<HeadingAtTick>().0, -1.0);
                 });
             });
 
