@@ -2,7 +2,10 @@
 //! before it has anything else to recognize them by.
 
 use crate::Zone;
+use bevy::camera::CameraUpdateSystems;
+use bevy::camera::visibility::VisibilitySystems;
 use bevy::prelude::*;
+use bevy::ui::UiSystems;
 use movement::WalkSurface;
 use std::sync::Arc;
 
@@ -54,7 +57,15 @@ impl Plugin for PlaceLabelsPlugin {
                 ));
             }
         });
-        app.add_systems(PostUpdate, place_labels);
+        // Labels go where this frame's camera sees them, in time for this frame's layout.
+        app.add_systems(
+            PostUpdate,
+            place_labels
+                .after(TransformSystems::Propagate)
+                .after(CameraUpdateSystems)
+                .before(UiSystems::Layout)
+                .before(VisibilitySystems::VisibilityPropagate),
+        );
     }
 }
 
@@ -139,6 +150,10 @@ mod tests {
         )
     }
 
+    /// Where the label was when this frame's layout ran.
+    #[derive(Resource, Default)]
+    struct LeftAtLayout(Val);
+
     fn label(app: &mut App) -> (String, Vec3, Visibility) {
         let mut labels = app.world_mut().query::<(&PlaceLabel, &Text, &Visibility)>();
         let (label, text, visibility) = labels.single(app.world()).unwrap();
@@ -212,6 +227,34 @@ mod tests {
                     assert_eq!(label(&mut app).2, Visibility::Visible);
                     assert_eq!(node.left, Val::Px(640.0));
                     assert_eq!(node.top, Val::Px(360.0));
+                });
+            });
+
+            when("the camera steps sideways to line up with the name", || {
+                app.add_plugins(TransformPlugin);
+                app.init_resource::<LeftAtLayout>();
+                app.add_systems(
+                    PostUpdate,
+                    (|node: Single<&Node, With<PlaceLabel>>, mut seen: ResMut<LeftAtLayout>| {
+                        seen.0 = node.left;
+                    })
+                    .in_set(UiSystems::Layout),
+                );
+                let camera = app
+                    .world_mut()
+                    .spawn(camera_at(Vec3::new(50.0, 13.0, 0.0)))
+                    .id();
+                app.world_mut()
+                    .entity_mut(camera)
+                    .insert(Transform::from_xyz(45.0, 13.0, 0.0));
+                app.update();
+                app.world_mut()
+                    .entity_mut(camera)
+                    .insert(Transform::from_xyz(50.0, 13.0, 0.0));
+                app.update();
+
+                test("that frame's layout already has it in the middle", || {
+                    assert_eq!(app.world().resource::<LeftAtLayout>().0, Val::Px(640.0));
                 });
             });
 

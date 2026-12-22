@@ -1,4 +1,4 @@
-﻿//! Draws the world: the ground, everything growing on it, and its mood.
+//! Draws the world: the ground, everything growing on it, and its mood.
 
 mod dressing;
 mod ground;
