@@ -200,6 +200,7 @@ Choices a person made, and why. Only a person adds to this list.
   house and the pen gate, roughly 15 m across, with the path leading out of it.
 - **2026-12-21, the path past the wood:** "Carry it on", so the same dirt runs over the fells to the town.
 - **2026-12-21, gate 1:** "Gate 1 passes", with the yard by the house.
+- **2026-12-21, gate 2:** "Gate 2 passes", on the path's width, edge, and yard, in flat colors.
 
 ## Gate log
 

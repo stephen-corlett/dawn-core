@@ -77,7 +77,7 @@ ZoneDressing(
         Dirt(
             name: "the path to town",
             why: "The swineherd drove her pigs to market this way, and it's the only road out of the wood, so a new player can follow it from the first step to the town",
-            line: [(384.0, -690.0), (972.0, -1116.0), (1380.0, -720.0)],
+            line: [(370.0, -680.0), (972.0, -1116.0), (1380.0, -720.0)],
             width: 4.0,
             color: (0.38, 0.335, 0.245),
         ),
