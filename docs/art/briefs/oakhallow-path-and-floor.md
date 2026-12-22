@@ -16,11 +16,13 @@ grassy/pebbly/weedy forest."
 
 The path is how a new player finds the way out of the back wood. It runs 726 m in one straight leg from
 the swineherd's home to the first fell, and the wood hides anything far, so the ground has to show the
-way. The floor is everything else underfoot. Shrubs and tall grass were thinned on 2026-11-04, so the
+way. The same dirt then runs on over the open fells to the town, another 569 m. The floor is everything
+else underfoot in the wood. Shrubs and tall grass were thinned on 2026-11-04, so the
 floor now carries more of the wood's look.
 
-A player sees both all the time. The game camera sits 6.5 m behind the character and about 2.6 m up, and
-the wood's fog ends the view at 120 m.
+A player sees both all the way through the wood. The game camera sits 6.5 m behind the character and about
+2.6 m up, and the wood's fog ends the view at 120 m. On the fells there's no such fog, so the path can be
+seen from much farther.
 
 Today both are `assets/ground/Painted_Ground_Color.jpg`, tinted by the region's `ground` and `path`
 colors in `dressing.ron`:
@@ -65,7 +67,28 @@ mottling. So the path is fainter than the noise in the ground it's painted on.
     shadow, measured like the table above. That's over twice today's mottling.
   - **Use value as well as hue:** The straw light pulls colors toward yellow. The floor's texture has a
     hue of 68 and reaches the screen at 40, beside a path at 36.
-- **Size in the world:** 8 m a tile, as today. The path is 8 m wide today, which is question 1.
+- **Size in the world:**
+  - **Textures:** 8 m a tile, as today.
+  - **Path:** 4 m wide, where it's 8 m today, and the same width all the way.
+  - **Home yard:** About 15 m across, as below.
+- **Where the dirt goes:**
+  - **The path:** From the swineherd's home to the first fell to the main town, 1,295 m in two straight
+    legs. It leaves the wood after 573 m, and the other 722 m crosses undressed fell. It's one texture and
+    one tint throughout, with no change at the wood's edge. It ends at the town's middle until the town is
+    dressed.
+  - **The home yard:** A rough circle of the same dirt, authored for this place alone. Proposed center
+    `(408.6, -714.0)`, in `shape.ron`'s coordinates, and 7.5 m in radius. That's 34 m along the path from
+    the spawn point and 5 m to its left, so the yard stops 2 m short of the house's near wall and the
+    path runs through its right side and out towards the fell. A new player spawns on the path, facing it.
+  - **The pen:** The yard doesn't reach it. The house and the pen are 29 m apart at their closest, so 15 m
+    can't touch both. This is question 2 in the latest gate log entry.
+  - **Every other place:** The 40 m circles go, and only the path marks the ground there.
+  - **Routes past the town:** The legs to the knoll and the oak keep today's look, because no one has
+    chosen dirt for them.
+- **Beside the path on the fells:** The ground stays `Painted_Ground_Color` under the undressed zone's grey
+  tint, `0.55, 0.55, 0.52`. That comes to about 42, 50, 20, much darker than the wood's floor at
+  71, 77, 27, so the same dirt stands out more there. Check that it doesn't glare, and judge it again when
+  the fells are dressed.
 - **Detail size:** An 8 m tile at 1024 pixels gives 128 pixels a meter, so a 3 cm pebble is 4 pixels and
   a 10 cm one is 13. Keep single marks under about 25 cm, the size of today's biggest leaves.
 - **Repeats:** Today's texture has 1 m patches up to 6.3 from its mean color, and its 8 m repeat shows as
@@ -79,12 +102,15 @@ mottling. So the path is fainter than the noise in the ground it's painted on.
     [What the ground code needs](#what-the-ground-code-needs).
   - **Frame rate:** At least 200 on average. The wood's views averaged 276 on 2026-11-04, with a worst of
     221, so the worst view can lose about 0.47 ms a frame. Ground fills much of every view, so
-    measure the wood's views before and after on an idle machine.
+    measure the wood's and the first fell's views before and after on an idle machine.
 - **Tints:** The region's `ground` and `path` colors multiply the texture, so today's tints would darken
-  and yellow the new art. Set them to white, or near it, once each surface has its own texture.
-- **Light:** Judged in the back wood's straw air, `0.50, 0.44, 0.33` from 12 to 120 m, with the sun 26
-  degrees up and saturation at 0.78.
-- **Game module:** `world` owns the ground. `client` supplies the texture paths and widths.
+  and yellow the new art. Set them to white, or near it, once each surface has its own texture. Outside
+  the wood the path takes `route_color` instead, `0.8, 0.78, 0.7`, so the dirt needs one tint that holds in
+  both.
+- **Light:** Judged in the back wood's straw air, `0.50, 0.44, 0.33` from 12 to 120 m, and in the fells' open
+  air, `0.66, 0.57, 0.42` from 300 m to 9 km. Both have the sun 26 degrees up and saturation at 0.78.
+- **Game module:** `world` owns the ground. `client` supplies the texture paths and the path's
+  width. Where the path and yard lie is Oakhallow's own data.
 - **Kit:** Forest biome. Files go in `assets/ground/`, because `docs/assets.md` keeps today's art there
   until a second biome arrives. Names end in `_Color`, such as `Painted_Dirt_Path_Color.jpg` and
   `Painted_Forest_Floor_Color.jpg`, so the cook treats them as color.
@@ -100,7 +126,9 @@ mottling. So the path is fainter than the noise in the ground it's painted on.
   - `Painted_Ground_Color.jpg`, the default forest's ground, and the bible's images. The default forest
     and zones share `ground_material` in `crates/world/src/client/ground.rs`.
   - Every existing output of the recipe, byte for byte.
-  - A blockout zone, which has no texture and stays grey.
+  - A blockout zone, which has no texture and stays grey. It loses only its place circles.
+  - Planting. `route_clearance`, `place_clearance`, and `site_clearance` keep their values, so the same
+    plants stand in the same spots.
 
 ### What the ground code needs
 
@@ -110,16 +138,23 @@ vertex.
 
 What it has to do:
 
-- **Own textures:** Routes and the wood's floor each wear their own texture.
+- **Own textures:** The path and yard share the dirt, and the wood's floor wears its own texture.
+- **Authored dirt:** The path and the yard are named entries in Oakhallow's data, each with a reason, as
+  `keep_clear` lines are. Drawing dirt on every route would also cover the legs past the town, and
+  `place_radius` draws the same circle at every place, so it goes.
 - **A natural edge:** The edge wanders and breaks up over about 0.5 to 1 m, with no straight cut or
   zigzag. Today each vertex is either path or floor, and vertices are 1 m apart near the camera and 2 m
   apart from about 95 m, so the edge follows that grid.
-- **Room for the edge:** Nothing is planted within 5 m of the route's middle, and the path reaches 4 m, so
-  the edge has 1 m to wander before undergrowth stands on dirt. Around the home it's the wrong way
-  round: dirt reaches 20 m, and planting starts at 18 m.
+- **Room for the edge:** Nothing is planted within 5 m of the route's middle, and the path reaches 2 m. An
+  edge that wanders 1 m still leaves about 2 m of clear grass each side. The yard lies wholly inside the
+  holding's own clearing, so nothing grows on it. If clearing changes to go by site part, as the zone
+  brief plans, the yard needs a `keep_clear` line.
 - **The wood's outline:** The floor also needs a soft edge where the back wood ends, because the ground
   past it keeps `Painted_Ground_Color`. That makes three textures in the zone, not two.
-- **Far tiles:** The path stays visible to the fog, and doesn't jump as tiles swap detail.
+- **Far tiles:** The path stays visible to the fog in the wood, keeps its 4 m width at any distance, and
+  doesn't jump as tiles swap detail. Today a far tile draws a route at least a cell to each side. The town
+  is 569 m from the first fell, where cells are about 8 m, so the path would show about 16 m wide. The
+  blend has to find the path's edge for each pixel, not from the tile's vertices.
 - **Both callers:** `crates/client/src/look.rs` and `crates/world/examples/zone_view.rs` each hold a copy
   of the ground settings. Change both, or captures won't show the game.
 
@@ -129,7 +164,10 @@ What it has to do:
 | B. A strip of mesh laid over the ground along each route | Soft, by fading the strip's sides. Its texture could follow the path, so ruts become possible | No custom shader. Extra meshes, and see-through pixels drawn over the ground | Has to match ground that changes detail as the player moves, or it flickers and sinks. Doesn't solve the wood's outline |
 | C. Split each tile's triangles between two or three plain materials | Follows the 1 to 2 m grid | The least code. Up to three draw calls for a tile, where there's one today | Fails the natural edge |
 
-I recommend A, because it's the only one that gives both edges. No option's frame rate has been measured.
+**Technical decision, 2026-12-21: option A.** The integrator (Claude) chose it, not a person. It's a
+blended material that extends `StandardMaterial`, and the project's first shader. It's the only option
+that gives both soft edges. Its frame rate hasn't been measured, so gate 2 measures it before any art is
+made.
 
 ### How it gets reviewed
 
@@ -137,14 +175,16 @@ I recommend A, because it's the only one that gives both edges. No option's fram
 models. `just zone-view` has no close ground views either. So:
 
 - **At 1, 5, and 20 m:** Run `just zone-view` on a copy of Oakhallow, kept outside the repository, with
-  nine small markers as sites: on the path, on its edge, and on the floor, each seen from 1, 5, and 20 m.
-  It uses the real ground code, straw air, and planting, and needs no code change. A script that writes
-  that copy exists but hasn't been run: `make-review-zone.js`, listed in the gate log.
+  small markers as sites: on the path, on its edge, and on the floor in the wood, then on the path and
+  beside it on the fell, each seen from 1, 5, and 20 m. It uses the real ground code, air, and planting,
+  and needs no change to the tool. `make-review-zone.js`, listed in the gate log, writes a copy with the
+  wood's nine. It needs three changes first: its edge markers sit 4 m from the middle and belong at 2 m,
+  it has no fell markers, and it drops the town.
 - **Sun and shadow:** The markers have to include a spot in tree shade, because this has no shade wall
   like `lookdev`'s.
 - **In place:** The normal `just zone-view` before and after, from the same commit. The views that matter
-  most are `as_spawned`, the home's, and each back wood site's.
-- **In motion:** A walk from the home to the first fell in `just dev-zone`, for shimmer, repeats, and
+  most are `as_spawned`, the home's, each back wood site's, and the first fell's and main town's.
+- **In motion:** A walk from the home to the town in `just dev-zone`, for shimmer, repeats, and
   tiles swapping.
 
 A ground option in `lookdev` would add controlled sun and shade, but it's more code and can't show the
@@ -157,6 +197,10 @@ Choices a person made, and why. Only a person adds to this list.
 - **2026-11-03, the path and the forest floor:** "The "road" texture needs to be more different from the
   forest floor. The road should be a brown dirt, man-made path. The forest floor should look like a
   grassy/pebbly/weedy forest."
+- **2026-12-21, the path's width:** "About 4 m".
+- **2026-12-21, the ground at the swineherd's home:** "Small dirt yard", offered as trodden earth by the
+  house and the pen gate, roughly 15 m across, with the path leading out of it.
+- **2026-12-21, the path past the wood:** "Carry it on", so the same dirt runs over the fells to the town.
 
 ## Gate log
 
@@ -199,3 +243,36 @@ For a person to decide:
    but the path would change where the player steps out. I'd carry it on.
 4. **Is a shader in `world` all right?** Option A needs the project's first one. Without it, the choice is
    B, with a harder build and no soft edge at the wood's outline, or C, with a stepped edge.
+
+### Gate 1: art-brief, 2026-12-21, after the answers
+
+- **Result:** Needs decision
+- **Evidence:** Read and edited only. Nothing was built, run, or rendered, because the machine may be in
+  use.
+  - **Positions:** Worked out from the places, site parts, and routes in `shape.ron`, and the wood's outline
+    in `dressing.ron`.
+  - **Cell sizes:** Worked out from the ground settings in `look.rs`.
+  - **The fells' ground color:** Calculated from the texture's mean color and the tint, not measured on
+    screen.
+- **What changed:** Requirements now carry the three answers of 2026-12-21: a 4 m path, a small yard at the
+  home with no circles anywhere else, and dirt all the way to the town. The last entry's fourth question,
+  the shader, is settled as a technical decision under "What the ground code needs".
+- **Corrections to the last entry:**
+  - It says `make-review-zone.js` hadn't been run. Copies it wrote are in `review-zone` and
+    `review-mask-zone`, beside it. No captures of them exist.
+- **Not measured:**
+  - The yard's position on screen, and whether 4 m reads as a path at 20 m and beyond.
+  - The dirt on the open fells, and the shader's frame rate.
+- **Notes:** Gate 2 can show the path, the yard, and the edge in flat colors, so the yard is cheap to move
+  there. No code, art, or other document changed.
+
+For a person to decide:
+
+1. **Does gate 1 pass?** The brief is ready for gate 2 otherwise.
+2. **Which side does the yard favor?** It was offered as earth by the house and the pen gate, about 15 m
+   across, but they stand 29 m apart at their closest. The pen also has no gate, only its burst corner.
+   - **By the house, as proposed:** It keeps the 15 m and says someone lives here. The pen stands on grass.
+   - **Reaching both:** It would be about 30 m across, twice the size offered.
+   - **In the middle:** 15 m on the path, stopping about 7 m short of the house and the pen.
+
+   I'd put it by the house, and judge it at gate 2.
