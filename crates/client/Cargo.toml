@@ -15,7 +15,7 @@ cook = ["bevy/asset_processor", "bevy/compressed_image_saver", "bevy/file_watche
 
 [dependencies]
 avatar = { workspace = true, features = ["client"] }
-bevy = { workspace = true, features = ["default"] }
+bevy = { workspace = true, features = ["3d", "ui"] }
 clap.workspace = true
 dotenvy.workspace = true
 env_config.workspace = true

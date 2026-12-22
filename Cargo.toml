@@ -22,7 +22,7 @@ test_support = { path = "crates/test_support" }
 world = { path = "crates/world" }
 
 # No default features here, so the server never pulls in rendering.
-# client turns the full engine back on for itself.
+# client turns on the parts of the engine it needs.
 bevy = { version = "0.20", default-features = false, features = [
   "std",
   "bevy_curve",
