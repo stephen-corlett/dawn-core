@@ -310,3 +310,19 @@ For a person to decide:
 
 1. **Does gate 2 pass?** It covers the path's width, its edge, and where the yard sits. The colors are
    stand-ins.
+
+### Gate 2: frame rate, 2026-12-21
+
+- **Result:** Passed
+- **Evidence:** Two builds, from 37ec45d and f0c89ff, run in turn on an idle machine over the same 25 views of
+  the wood and the first fell. The new ground has no textures yet, so gate 5 has to measure it again.
+
+  | Run | Average | Worst | Views under 200 |
+  |---|---|---|---|
+  | Before, 1 | 291 | 215 | 0 |
+  | After, 1 | 286 | 204 | 0 |
+  | Before, 2 | 292 | 204 | 0 |
+  | After, 2 | 313 | 222 | 0 |
+
+- **Notes:** The path now begins 17 m behind the spawn point, among the trees, so a player who turns around
+  doesn't see it stop.
