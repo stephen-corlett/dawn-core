@@ -48,6 +48,13 @@ serde = { version = "1", features = ["derive"] }
 [workspace.lints.rust]
 unsafe_code = "forbid"
 
+# bevy_lint only warns by default. CI has to fail instead, as it does for Clippy.
+[workspace.metadata.bevy_lint]
+suspicious = "deny"
+complexity = "deny"
+performance = "deny"
+style = "deny"
+
 [workspace.lints.clippy]
 # Bevy systems routinely take many arguments and large query types.
 too_many_arguments = "allow"

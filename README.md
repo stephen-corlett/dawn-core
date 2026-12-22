@@ -6,7 +6,8 @@ send requests, and the server decides what happens.
 ## Getting started
 
 You need Rust, the Visual Studio C++ build tools, `just`, `cargo-nextest`, and
-`cargo-llvm-cov`.
+`cargo-llvm-cov`. `just check` also needs `bevy_lint`, which
+[CONTRIBUTING.md](CONTRIBUTING.md) explains how to install.
 
 ```bash
 just dev

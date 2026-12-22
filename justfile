@@ -70,6 +70,7 @@ check:
     cargo xtask check-tests
     cargo clippy --workspace --all-targets -- -D warnings
     cargo clippy -p client --example cook --features cook -- -D warnings
+    bevy_lint --workspace --all-targets
     cargo xtask check-isolated
 
 # Format all code
