@@ -4,8 +4,8 @@ use core::time::Duration;
 use foundation::player::PlayerId;
 use movement::PlayerPosition;
 use protocol::Ground;
-use server::build_app;
 use server::config::ServerConfig;
+use server::{add_server, build_app};
 use test_support::fake_client::{FakeClientSettings, fake_client_app};
 use test_support::{count, local_addr, prepare, run_for, run_until};
 
@@ -32,6 +32,21 @@ fn player_position(app: &mut App) -> Vec3 {
 
 #[spec]
 fn zones() {
+    given("a server told to run a zone that doesn't exist", || {
+        let config = ServerConfig {
+            zone_file: Some("no/such/zone.ron".into()),
+            ..ServerConfig::dev_default()
+        };
+
+        when("it's put together", || {
+            let error = add_server(&mut App::new(), config).unwrap_err();
+
+            test("it names the missing file instead of panicking", || {
+                assert!(error.contains("no/such/zone.ron"), "{error}");
+            });
+        });
+    });
+
     given("a server running a zone and a client", || {
         let mut server = zone_server(5291);
         let mut client = prepare(fake_client_app(FakeClientSettings::new(5291, 1)));
