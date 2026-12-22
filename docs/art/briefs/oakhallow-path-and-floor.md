@@ -103,14 +103,12 @@ mottling. So the path is fainter than the noise in the ground it's painted on.
   - **Frame rate:** At least 200 on average. The wood's views averaged 276 on 2026-11-04, with a worst of
     221, so the worst view can lose about 0.47 ms a frame. Ground fills much of every view, so
     measure the wood's and the first fell's views before and after on an idle machine.
-- **Tints:** The region's `ground` and `path` colors multiply the texture, so today's tints would darken
-  and yellow the new art. Set them to white, or near it, once each surface has its own texture. Outside
-  the wood the path takes `route_color` instead, `0.8, 0.78, 0.7`, so the dirt needs one tint that holds in
-  both.
+- **Tints:** The region's `ground` color and each dirt entry's `color` multiply their textures. At gate 2
+  they hold flat colors, so set them to white, or near it, once each surface has its own texture.
 - **Light:** Judged in the back wood's straw air, `0.50, 0.44, 0.33` from 12 to 120 m, and in the fells' open
   air, `0.66, 0.57, 0.42` from 300 m to 9 km. Both have the sun 26 degrees up and saturation at 0.78.
-- **Game module:** `world` owns the ground. `client` supplies the texture paths and the path's
-  width. Where the path and yard lie is Oakhallow's own data.
+- **Game module:** `world` owns the ground. `client` supplies the texture paths and how far edges
+  stray. Where the path and yard lie, and how wide they are, is Oakhallow's own data.
 - **Kit:** Forest biome. Files go in `assets/ground/`, because `docs/assets.md` keeps today's art there
   until a second biome arrives. Names end in `_Color`, such as `Painted_Dirt_Path_Color.jpg` and
   `Painted_Forest_Floor_Color.jpg`, so the cook treats them as color.
@@ -201,6 +199,7 @@ Choices a person made, and why. Only a person adds to this list.
 - **2026-12-21, the ground at the swineherd's home:** "Small dirt yard", offered as trodden earth by the
   house and the pen gate, roughly 15 m across, with the path leading out of it.
 - **2026-12-21, the path past the wood:** "Carry it on", so the same dirt runs over the fells to the town.
+- **2026-12-21, gate 1:** "Gate 1 passes", with the yard by the house.
 
 ## Gate log
 
@@ -276,3 +275,37 @@ For a person to decide:
    - **In the middle:** 15 m on the path, stopping about 7 m short of the house and the pen.
 
    I'd put it by the house, and judge it at gate 2.
+
+### Gate 2: blockout, 2026-12-21
+
+- **Result:** Needs decision
+- **What was built:** The blended ground material, option A, in `crates/world/src/client/ground_blend.rs` and
+  `ground_blend.wesl`. The path and yard are `dirt` entries in Oakhallow's `dressing.ron`. Both surfaces
+  show flat colors, because neither has a texture yet. The 40 m circles are gone from every place.
+- **Evidence:** `just zone-view` on small copies of the zone with markers. The final code and colors are in
+  `C:\Users\scorl\AppData\Local\Temp\claude\525b04d42617ca4d\b9d558fe-effd-4812-83c8-8aa07ac779c5\scratchpad\ground\quick`,
+  and an earlier color and edge, seen from more places, are in `close` beside it.
+- **On screen:** The path was 1.5 to 1.7 from the floor before. In flat colors:
+
+  | Where | Difference |
+  |---|---|
+  | Spawn, about 5 m | 9.2 |
+  | Spawn, about 25 m | 6.9 |
+  | In the wood at 5 m, in sun | 7.9 |
+  | In the wood, in shade | 6.2 |
+  | On the fell, in sun | 10.1 |
+
+  Only the fell meets the target of 10. The gate 3 textures have to make up the rest, mostly with value.
+- **Changed after the first look:** The first brown turned terracotta in the straw light, so the dirt is
+  less red than it would look on paper. The edge first strayed over short distances, which read as saw teeth
+  from the game camera, so it now strays over 5 m and 1 m.
+- **Not measured:**
+  - **Frame rate:** A game was running, so any number would be wrong. It needs a before and after on an
+    idle machine, and has to be done before gate 3.
+  - **Motion:** Every capture is a still.
+- **To watch:** The path begins at the spawn point, in a round end. A player who turns around sees it stop.
+
+For a person to decide:
+
+1. **Does gate 2 pass?** It covers the path's width, its edge, and where the yard sits. The colors are
+   stand-ins.

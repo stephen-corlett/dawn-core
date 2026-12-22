@@ -2,8 +2,9 @@
 //! near the camera, and each tile is built away from the main thread, so a walk never stalls.
 
 use super::ground::{GroundTexture, ground_material};
+use super::ground_blend::{BlendedGround, GroundBlend, GroundBlendPlugin};
+use crate::Zone;
 use crate::shape::nearest_on;
-use crate::{Place, Zone};
 use bevy::asset::RenderAssetUsages;
 use bevy::camera::PerspectiveProjection;
 use bevy::mesh::{Indices, PrimitiveTopology};
@@ -44,16 +45,22 @@ pub struct ZoneGroundConfig {
     pub open_color: Color,
     /// The color of land players can't enter.
     pub blocked_color: Color,
-    /// The color of the zone's routes, drawn on the ground as straight legs.
+    /// The color of the zone's routes, drawn on the ground as straight legs where no dirt is.
     pub route_color: Color,
     /// How wide a route is. Far tiles are coarser, and draw it at least a cell wide.
     pub route_width: f32,
-    /// How far around each place the route's color spreads, to mark the spot. Nothing stands
-    /// there, because a player stands there, and anything solid would block their view.
-    pub place_radius: f32,
     /// What the ground is made of, tinted by the colors above. A blockout has none, so that it
     /// reads as grey.
     pub texture: Option<GroundTexture>,
+    /// The color texture of a dressed region's floor, tinted by the region. It shares the size of
+    /// `texture`. With none, the floor is the region's flat color.
+    pub floor_texture: Option<String>,
+    /// The color texture of bare dirt, in the same way.
+    pub dirt_texture: Option<String>,
+    /// How far a region's edge strays from its outline, so that it looks natural.
+    pub region_wander: f32,
+    /// How far the edge of bare dirt strays.
+    pub dirt_wander: f32,
 }
 
 /// One square of ground. Level 0 is the whole square, and each level halves it.
@@ -159,26 +166,20 @@ fn tile_mesh(zone: &Zone, config: &ZoneGroundConfig, tile: Tile) -> Mesh {
     let open: LinearRgba = config.open_color.into();
     let blocked: LinearRgba = config.blocked_color.into();
     let route: LinearRgba = config.route_color.into();
-    let legs = zone.shape().route_legs();
-    let places = &zone.shape().places;
+    let legs: Vec<(Vec2, Vec2)> = zone
+        .shape()
+        .route_legs()
+        .into_iter()
+        .filter(|&(from, to)| !zone.dressing().is_some_and(|d| d.dirt_along(from, to)))
+        .collect();
     let route_reach = (config.route_width * 0.5).max(cell);
-    let place_reach = config.place_radius.max(cell);
     let marked = |at: Vec2| {
-        let on_leg =
-            |&(from, to): &(Vec2, Vec2)| at.distance(nearest_on(from, to, at)) <= route_reach;
-        let at_place = |place: &Place| at.distance(place.at.into()) <= place_reach;
-        legs.iter().any(on_leg) || places.iter().any(at_place)
+        legs.iter()
+            .any(|&(from, to)| at.distance(nearest_on(from, to, at)) <= route_reach)
     };
-    let linear = |(red, green, blue)| LinearRgba::from(Color::srgb(red, green, blue));
+    // The material lays regions and dirt over this.
     let color = |at: Vec2| {
-        let region = zone.dressing().and_then(|dressing| dressing.region_at(at));
-        if let Some(region) = region {
-            linear(if marked(at) {
-                region.path
-            } else {
-                region.ground
-            })
-        } else if zone.shape().is_blocked(at) {
+        if zone.shape().is_blocked(at) {
             blocked
         } else if marked(at) {
             route
@@ -265,21 +266,24 @@ impl Plugin for ZoneGroundPlugin {
     fn build(&self, app: &mut App) {
         let zone = self.zone.clone();
         let config = self.config.clone();
+        app.add_plugins(GroundBlendPlugin);
         app.add_systems(
             Startup,
             move |mut commands: Commands,
                   assets: Res<AssetServer>,
-                  mut materials: ResMut<Assets<StandardMaterial>>| {
+                  mut materials: ResMut<Assets<BlendedGround>>| {
                 let textured = config.texture.as_ref().map(|texture| StandardMaterial {
                     // The tiles have no tangents, and the ground has no fine relief to show.
                     normal_map_texture: None,
                     ..ground_material(&assets, texture)
                 });
-                let material = materials.add(textured.unwrap_or(StandardMaterial {
+                let base = textured.unwrap_or(StandardMaterial {
                     perceptual_roughness: GROUND_ROUGHNESS,
                     reflectance: GROUND_REFLECTANCE,
                     ..default()
-                }));
+                });
+                let extension = GroundBlend::new(&assets, &zone, &config);
+                let material = materials.add(BlendedGround { base, extension });
                 commands.insert_resource(GroundTiles {
                     zone: zone.clone(),
                     config: config.clone(),
@@ -308,7 +312,7 @@ impl Plugin for ZoneGroundPlugin {
 struct GroundTiles {
     zone: Arc<Zone>,
     config: ZoneGroundConfig,
-    material: Handle<StandardMaterial>,
+    material: Handle<BlendedGround>,
     /// Where the camera was when the tiles were last chosen.
     chosen_from: Option<Vec2>,
     wanted: Vec<Tile>,
@@ -436,8 +440,11 @@ mod tests {
             blocked_color: Color::BLACK,
             route_color: Color::srgb(1.0, 0.0, 0.0),
             route_width: 4.0,
-            place_radius: 20.0,
             texture: None,
+            floor_texture: None,
+            dirt_texture: None,
+            region_wander: 1.0,
+            dirt_wander: 0.5,
         }
     }
 
@@ -684,12 +691,9 @@ mod tests {
                 let corner = colors(&mesh)[0];
                 let route: [f32; 4] = LinearRgba::from(config.route_color).to_f32_array();
 
-                test("the spot is marked on the ground", || {
-                    assert_eq!(middle, route);
-                });
-
-                test("the marking stops short of the land around it", || {
-                    assert_ne!(corner, route);
+                test("nothing marks the spot", || {
+                    assert_ne!(middle, route);
+                    assert_eq!(middle, corner);
                 });
             });
         });
@@ -707,11 +711,18 @@ mod tests {
         });
     }
 
-    /// A wood over the west of the zone, with a place in it.
+    /// A wood over the west of the zone, with a road through it that's dirt as far as the ford.
     fn wooded_zone() -> Zone {
         let shape = SHAPE.replace(
             "blocked: [",
-            r#"places: [Place(name: "the mill", why: "A stop", at: (-200.0, 0.0))], blocked: ["#,
+            r#"places: [
+                Place(name: "the mill", why: "A stop", at: (-300.0, 0.0)),
+                Place(name: "the ford", why: "A stop", at: (-100.0, 0.0)),
+                Place(name: "the gate", why: "A stop", at: (-100.0, 300.0)),
+            ],
+            routes: [Route(name: "the road", why: "It joins them",
+                stops: ["the mill", "the ford", "the gate"])],
+            blocked: ["#,
         );
         let dressing = r#"
             ZoneDressing(
@@ -728,7 +739,7 @@ mod tests {
                     DressedRegion(
                         name: "the wood", why: "It was never felled",
                         outline: [(-500.0, -500.0), (0.0, -500.0), (0.0, 500.0), (-500.0, 500.0)],
-                        ground: (0.2, 0.15, 0.1), path: (0.4, 0.3, 0.2),
+                        ground: (0.2, 0.15, 0.1),
                         air_depth: 40.0, canopy: 15.0,
                         stands: [
                             Stand(model: "oak.gltf", per_hectare: 1.0, scale: (1.0, 1.0),
@@ -736,6 +747,8 @@ mod tests {
                         ],
                     ),
                 ],
+                dirt: [Dirt(name: "the path", why: "Feet wore it",
+                    line: [(-300.0, 0.0), (-100.0, 0.0)], width: 4.0, color: (0.4, 0.3, 0.2))],
             )
         "#;
         Zone::dressed(
@@ -757,18 +770,17 @@ mod tests {
     }
 
     /// The one material an app's ground is drawn with.
-    fn ground_material_of(config: ZoneGroundConfig) -> StandardMaterial {
+    fn ground_material_of(config: ZoneGroundConfig) -> BlendedGround {
         let mut app = App::new();
         app.add_plugins((TaskPoolPlugin::default(), AssetPlugin::default()));
         app.init_asset::<Mesh>();
         app.init_asset::<Image>();
-        app.init_asset::<StandardMaterial>();
         app.add_plugins(ZoneGroundPlugin {
             zone: Arc::new(zone()),
             config,
         });
         app.update();
-        let materials = app.world().resource::<Assets<StandardMaterial>>();
+        let materials = app.world().resource::<Assets<BlendedGround>>();
         let (_, material) = materials.iter().next().expect("the ground has a material");
         material.clone()
     }
@@ -777,14 +789,15 @@ mod tests {
     fn dressed_ground() {
         given("a mesh of a zone with a wood on it", || {
             let zone = wooded_zone();
-            let mesh = tile_mesh(&zone, &config(), Tile::WHOLE);
+            let fine = ZoneGroundConfig {
+                tile_cells: 32,
+                ..config()
+            };
+            let mesh = tile_mesh(&zone, &fine, Tile::WHOLE);
 
             when("its colors are inspected", || {
                 let colors = colors(&mesh);
                 let positions = positions(&mesh);
-                let linear = |(red, green, blue)| {
-                    LinearRgba::from(Color::srgb(red, green, blue)).to_f32_array()
-                };
                 let color_at = |x: f32, z: f32| {
                     let distance = |at: &[f32; 3]| Vec2::new(at[0] - x, at[2] - z).length();
                     let nearest = positions
@@ -793,17 +806,21 @@ mod tests {
                         .min_by(|(a, _), (b, _)| distance(a).total_cmp(&distance(b)));
                     *nearest.expect("the mesh has vertices").1
                 };
+                let route = LinearRgba::from(config().route_color).to_f32_array();
 
-                test("the wood's ground has its own color", || {
-                    assert_eq!(color_at(-400.0, -400.0), linear((0.2, 0.15, 0.1)));
+                test("the wood is left for the material to lay over", || {
+                    assert_eq!(color_at(-400.0, -400.0), color_at(400.0, -400.0));
                 });
 
-                test("the wood's paths have their own color", || {
-                    assert_eq!(color_at(-200.0, 0.0), linear((0.4, 0.3, 0.2)));
-                });
+                test(
+                    "a stretch of road that's dirt isn't painted under it",
+                    || {
+                        assert_ne!(color_at(-200.0, 0.0), route);
+                    },
+                );
 
-                test("land outside the wood keeps the open color", || {
-                    assert_eq!(color_at(400.0, -400.0), [1.0, 1.0, 1.0, 1.0]);
+                test("a stretch with no dirt is still painted", || {
+                    assert_eq!(color_at(-100.0, 200.0), route);
                 });
             });
         });
@@ -831,15 +848,29 @@ mod tests {
                 let material = ground_material_of(textured());
 
                 test("it uses the texture's color", || {
-                    assert!(material.base_color_texture.is_some());
+                    assert!(material.base.base_color_texture.is_some());
                 });
 
                 test(
                     "it leaves out the normals, which it has no tangents for",
                     || {
-                        assert!(material.normal_map_texture.is_none());
+                        assert!(material.base.normal_map_texture.is_none());
                     },
                 );
+            });
+        });
+
+        given("ground with a floor's texture and none for dirt", || {
+            when("it's drawn", || {
+                let material = ground_material_of(ZoneGroundConfig {
+                    floor_texture: Some("floor.jpg".into()),
+                    ..textured()
+                });
+
+                test("only the floor has a texture", || {
+                    assert!(material.extension.floor.is_some());
+                    assert!(material.extension.dirt.is_none());
+                });
             });
         });
 
@@ -848,7 +879,7 @@ mod tests {
                 let material = ground_material_of(config());
 
                 test("it has no texture, so it reads as grey", || {
-                    assert!(material.base_color_texture.is_none());
+                    assert!(material.base.base_color_texture.is_none());
                 });
             });
         });

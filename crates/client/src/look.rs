@@ -72,8 +72,11 @@ pub fn zone_plugin(zone: Arc<Zone>) -> ZoneClientPlugin {
             blocked_color: Color::srgb(0.22, 0.2, 0.2),
             route_color: Color::srgb(0.8, 0.78, 0.7),
             route_width: 8.0,
-            place_radius: 20.0,
             texture,
+            floor_texture: None,
+            dirt_texture: None,
+            region_wander: 1.5,
+            dirt_wander: 0.4,
         },
         dressing: DressingConfig {
             cell_size: 40.0,

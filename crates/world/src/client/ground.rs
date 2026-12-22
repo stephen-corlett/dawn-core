@@ -69,24 +69,25 @@ impl Plugin for GroundPlugin {
 }
 
 pub(super) fn ground_material(assets: &AssetServer, texture: &GroundTexture) -> StandardMaterial {
-    let load = |path: &str, is_srgb: bool| {
-        assets
-            .load_builder()
-            .with_settings(move |settings: &mut ImageLoaderSettings| {
-                repeat_texture(settings, is_srgb);
-            })
-            .load(path.to_owned())
-    };
     StandardMaterial {
-        base_color_texture: Some(load(&texture.color, true)),
-        normal_map_texture: Some(load(&texture.normal, false)),
-        metallic_roughness_texture: Some(load(&texture.roughness, false)),
+        base_color_texture: Some(tiling_texture(assets, &texture.color, true)),
+        normal_map_texture: Some(tiling_texture(assets, &texture.normal, false)),
+        metallic_roughness_texture: Some(tiling_texture(assets, &texture.roughness, false)),
         // The roughness map supplies the real value, and this scales it.
         perceptual_roughness: 1.0,
         metallic: 0.0,
         reflectance: GROUND_REFLECTANCE,
         ..default()
     }
+}
+
+pub(super) fn tiling_texture(assets: &AssetServer, path: &str, is_srgb: bool) -> Handle<Image> {
+    assets
+        .load_builder()
+        .with_settings(move |settings: &mut ImageLoaderSettings| {
+            repeat_texture(settings, is_srgb);
+        })
+        .load(path.to_owned())
 }
 
 /// Lets a texture tile across the ground. Normal and roughness maps hold data, not colors,

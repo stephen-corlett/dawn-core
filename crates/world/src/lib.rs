@@ -20,7 +20,7 @@ pub use check::{
     CheckRules, PlaceReport, RouteReport, Sighting, SiteReport, ZoneReport, check_zone,
 };
 pub use dressing::{
-    Air, DressedRegion, Dressing, KeepClear, Rgb, Stand, StandIn, ZoneDressing, ZoneMood,
+    Air, Dirt, DressedRegion, Dressing, KeepClear, Rgb, Stand, StandIn, ZoneDressing, ZoneMood,
 };
 pub use forest::{Forest, PlacedProp};
 pub use shape::{

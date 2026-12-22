@@ -118,7 +118,7 @@ mod tests {
                 DressedRegion(
                     name: "the wood", why: "It was never felled",
                     outline: [(-200.0, -200.0), (0.0, -200.0), (0.0, 200.0), (-200.0, 200.0)],
-                    ground: (0.2, 0.15, 0.1), path: (0.4, 0.3, 0.2),
+                    ground: (0.2, 0.15, 0.1),
                     air_depth: 40.0, canopy: 15.0,
                     stands: [
                         Stand(model: "oak.gltf", per_hectare: 100.0, scale: (1.0, 1.0),

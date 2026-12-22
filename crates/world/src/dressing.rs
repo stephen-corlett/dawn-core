@@ -12,6 +12,10 @@ use std::collections::{HashMap, HashSet};
 const SQUARE_METERS_PER_HECTARE: f32 = 10_000.0;
 /// Keeps the random number streams of different stands apart.
 const STREAM_STRIDE: u32 = 1 << 20;
+/// How much a zone's ground can be drawn with. These match `client/ground_blend.wesl`.
+pub(crate) const MAX_REGIONS: usize = 8;
+pub(crate) const MAX_REGION_EDGES: usize = 64;
+pub(crate) const MAX_DIRT_LEGS: usize = 16;
 
 /// A color, as red, green, and blue from 0 to 1.
 pub type Rgb = (f32, f32, f32);
@@ -34,6 +38,9 @@ pub struct ZoneDressing {
     /// Lines left open, such as sight lines and side tracks.
     #[serde(default)]
     pub keep_clear: Vec<KeepClear>,
+    /// Bare earth, laid over every region in this order.
+    #[serde(default)]
+    pub dirt: Vec<Dirt>,
 }
 
 /// A zone's light and open air. Regions can have air of their own.
@@ -100,9 +107,8 @@ pub struct DressedRegion {
     pub why: String,
     /// The edge of the region. The last point joins back to the first.
     pub outline: Vec<Point>,
+    /// The color of its floor, which tints the floor's texture if it has one.
     pub ground: Rgb,
-    /// The color of a route through it.
-    pub path: Rgb,
     /// The air deep inside the region, or nothing to keep the zone's own.
     #[serde(default)]
     pub air: Option<Air>,
@@ -158,6 +164,42 @@ pub struct KeepClear {
     pub width: f32,
 }
 
+/// Bare earth along a line, such as a path, or around a single point, such as a yard. It only
+/// changes how the ground looks, so plants need clearing from it separately.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Dirt {
+    pub name: String,
+    /// What wore it bare.
+    pub why: String,
+    pub line: Vec<Point>,
+    pub width: f32,
+    /// The color of the earth, which tints the dirt's texture if it has one.
+    pub color: Rgb,
+}
+
+impl Dirt {
+    /// Each straight stretch of it.
+    pub(crate) fn legs(&self) -> impl Iterator<Item = (Vec2, Vec2)> {
+        line_legs(&self.line)
+    }
+
+    fn covers(&self, at: Vec2) -> bool {
+        self.legs()
+            .any(|(from, to)| at.distance(nearest_on(from, to, at)) <= self.width * 0.5)
+    }
+}
+
+/// Each straight stretch of a line. A single point gives one stretch with no length.
+fn line_legs(line: &[Point]) -> impl Iterator<Item = (Vec2, Vec2)> {
+    let last = line.len().saturating_sub(1).max(1);
+    let next = move |index: usize| line.get(index + 1).unwrap_or(&line[index]);
+    line.iter()
+        .take(last)
+        .enumerate()
+        .map(move |(index, &from)| (point(from), point(*next(index))))
+}
+
 impl ZoneDressing {
     /// Reads dressing from text, and reports every problem with it at once.
     pub fn parse(text: &str) -> Result<Self, String> {
@@ -186,7 +228,8 @@ impl ZoneDressing {
         let mut names = HashSet::new();
         let regions = self.regions.iter().map(|r| (&r.name, &r.why));
         let lines = self.keep_clear.iter().map(|k| (&k.name, &k.why));
-        for (name, why) in regions.chain(lines) {
+        let dirt = self.dirt.iter().map(|d| (&d.name, &d.why));
+        for (name, why) in regions.chain(lines).chain(dirt) {
             if name.trim().is_empty() {
                 problems.push("something has no name".to_string());
             } else if !names.insert(name.as_str()) {
@@ -216,6 +259,22 @@ impl ZoneDressing {
         for line in &self.keep_clear {
             if line.line.is_empty() || line.width <= 0.0 {
                 problems.push(format!("{}: it needs a line and a width", line.name));
+            }
+        }
+        for dirt in &self.dirt {
+            if dirt.line.is_empty() || dirt.width <= 0.0 {
+                problems.push(format!("{}: it needs a line and a width", dirt.name));
+            }
+        }
+        let edges = self.regions.iter().map(|region| region.outline.len()).sum();
+        let legs = self.dirt.iter().map(|dirt| dirt.legs().count()).sum();
+        for (what, count, most) in [
+            ("regions", self.regions.len(), MAX_REGIONS),
+            ("outline points", edges, MAX_REGION_EDGES),
+            ("legs of dirt", legs, MAX_DIRT_LEGS),
+        ] {
+            if count > most {
+                problems.push(format!("{count} {what}, and the ground can draw {most}"));
             }
         }
         problems
@@ -348,6 +407,13 @@ impl Dressing {
         regions.find(|region| region.contains(at))
     }
 
+    /// Whether bare dirt runs the whole way along a straight stretch.
+    pub fn dirt_along(&self, from: Vec2, to: Vec2) -> bool {
+        let spots = [from, from.midpoint(to), to];
+        let mut dirt = self.authored.dirt.iter();
+        dirt.any(|dirt| spots.iter().all(|&at| dirt.covers(at)))
+    }
+
     /// The air around a viewer here, which thickens from a region's edge towards its heart.
     pub fn air_at(&self, at: Vec2) -> Air {
         let open = self.authored.mood.air;
@@ -389,9 +455,7 @@ fn cleared_ground(authored: &ZoneDressing, shape: &ZoneShape) -> Vec<Cleared> {
         reach: authored.place_clearance,
     });
     let lines = authored.keep_clear.iter().flat_map(|clear| {
-        let ends = clear.line.iter().map(|&at| point(at));
-        let next = ends.clone().skip(1).chain(ends.clone().next_back());
-        ends.zip(next).map(|(from, to)| Cleared {
+        line_legs(&clear.line).map(|(from, to)| Cleared {
             from,
             to,
             reach: clear.width * 0.5,
@@ -478,7 +542,6 @@ mod tests {
                     why: "It was never felled",
                     outline: [(-200.0, -200.0), (200.0, -200.0), (200.0, 200.0), (-200.0, 200.0)],
                     ground: (0.2, 0.15, 0.1),
-                    path: (0.4, 0.3, 0.2),
                     air: Some(Air(color: (0.3, 0.3, 0.3), start: 10.0, end: 90.0)),
                     air_depth: 40.0,
                     canopy: 15.0,
@@ -672,6 +735,75 @@ mod tests {
                     let tree = trees.iter().find(|tree| tree.position.x < 100.0).unwrap();
                     let solid = solids.iter().find(|s| s.center == tree.position.xz());
                     assert_eq!(solid.unwrap().radius, 0.5 * tree.scale);
+                });
+            });
+        });
+    }
+
+    /// The test dressing with this dirt on it.
+    fn with_dirt(dirt: &str) -> String {
+        let end = DRESSING.rfind(')').unwrap();
+        format!("{} dirt: [{dirt}], )", &DRESSING[..end])
+    }
+
+    #[spec]
+    fn wearing_ground_bare() {
+        given("dirt that bends at the hut", || {
+            let text = with_dirt(
+                r#"Dirt(name: "the path", why: "Feet wore it", width: 4.0, color: (0.4, 0.3, 0.2),
+                    line: [(-150.0, 100.0), (-150.0, 0.0), (0.0, 0.0)])"#,
+            );
+            let dressing = Dressing::plant(ZoneDressing::parse(&text).unwrap(), &shape());
+            let hut = Vec2::new(-150.0, 0.0);
+
+            when("a stretch it follows is checked", || {
+                test("it's dirt all the way", || {
+                    assert!(dressing.dirt_along(hut, Vec2::ZERO));
+                });
+            });
+
+            when("a stretch it stops partway along is checked", || {
+                test("it isn't dirt all the way", || {
+                    assert!(!dressing.dirt_along(hut, Vec2::new(150.0, 0.0)));
+                });
+            });
+
+            when("it's planted", || {
+                test("the dirt moves nothing", || {
+                    assert_eq!(dressing.props(), planted().props());
+                });
+            });
+        });
+
+        given("dirt with no width, no line, and no reason", || {
+            let problems = |dirt: &str| ZoneDressing::parse(&with_dirt(dirt)).unwrap_err();
+
+            when("it's read", || {
+                test("each problem is reported", || {
+                    let flat = r#"Dirt(name: "a", why: "w", width: 0.0, color: (0.0, 0.0, 0.0), line: [(0.0, 0.0)])"#;
+                    let empty =
+                        r#"Dirt(name: "b", why: "", width: 4.0, color: (0.0, 0.0, 0.0), line: [])"#;
+                    assert!(problems(flat).contains("a: it needs a line and a width"));
+                    assert!(problems(empty).contains("b: it needs a line and a width"));
+                    assert!(problems(empty).contains("b: no reason given"));
+                });
+            });
+        });
+
+        given("a path with more bends than the ground can draw", || {
+            let points = vec!["(0.0, 0.0)"; MAX_DIRT_LEGS + 2].join(", ");
+            let text = with_dirt(&format!(
+                r#"Dirt(name: "the path", why: "w", width: 4.0, color: (0.0, 0.0, 0.0), line: [{points}])"#
+            ));
+
+            when("it's read", || {
+                let error = ZoneDressing::parse(&text).unwrap_err();
+
+                test("it says how many legs the ground can draw", || {
+                    assert!(
+                        error.contains("17 legs of dirt, and the ground can draw 16"),
+                        "{error}"
+                    );
                 });
             });
         });

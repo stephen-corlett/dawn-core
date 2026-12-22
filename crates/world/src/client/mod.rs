@@ -2,6 +2,7 @@
 
 mod dressing;
 mod ground;
+mod ground_blend;
 mod landmarks;
 mod mood;
 mod place_labels;
@@ -190,8 +191,11 @@ mod tests {
                     blocked_color: Color::BLACK,
                     route_color: Color::WHITE,
                     route_width: 4.0,
-                    place_radius: 20.0,
                     texture: None,
+                    floor_texture: None,
+                    dirt_texture: None,
+                    region_wander: 1.0,
+                    dirt_wander: 0.5,
                 },
                 dressing: DressingConfig {
                     cell_size: 40.0,
