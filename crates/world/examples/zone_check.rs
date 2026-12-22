@@ -57,11 +57,13 @@ fn print_report(report: &ZoneReport) {
     println!("Routes");
     for route in &report.routes {
         println!(
-            "  {}: {:.1} km, {:.1} min, longest gap {:.0} s{}, between sites {:.0} s{}",
+            "  {}: {:.1} km, {:.1} min, longest gap {:.0} s from {:.0}, {:.0}{}, between sites {:.0} s{}",
             route.name,
             route.meters / 1_000.0,
             route.minutes,
             route.longest_gap_secs,
+            route.longest_gap_from.x,
+            route.longest_gap_from.y,
             miss(route.longest_gap_secs > LONGEST_NOTICE_GAP_SECS),
             route.longest_site_gap_secs,
             miss(route.longest_site_gap_secs > LONGEST_SITE_GAP_SECS),

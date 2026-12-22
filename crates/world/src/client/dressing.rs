@@ -11,15 +11,13 @@ use bevy::prelude::*;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-/// How many sides each lump of a stand-in has. Five reads as round from any distance it's drawn at.
-const STAND_IN_SIDES: u32 = 5;
-/// How many lumps make up its crown.
-const STAND_IN_LUMPS: u32 = 5;
+/// How many cards of leaves make up a far tree's crown.
+const STAND_IN_CARDS: u32 = 16;
 const STAND_IN_TRUNK: Color = Color::srgb(0.22, 0.16, 0.12);
 const STAND_IN_ROUGHNESS: f32 = 1.0;
 
 /// How dressing is streamed. These are tuning, so the game supplies them.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct DressingConfig {
     /// How wide one cell of props is.
     pub cell_size: f32,
@@ -29,6 +27,9 @@ pub struct DressingConfig {
     pub cells_spawned_per_frame: usize,
     /// How far past its reach a cell stays, so that walking along an edge doesn't churn it.
     pub linger: f32,
+    /// The texture far trees wear: a round, grey cluster of leaves, cut out, with a solid first
+    /// corner. `tools/art-bake/kit/far_leaves.py` bakes it.
+    pub far_leaves: String,
 }
 
 pub(super) struct DressingPlugin {
@@ -39,7 +40,7 @@ pub(super) struct DressingPlugin {
 impl Plugin for DressingPlugin {
     fn build(&self, app: &mut App) {
         let zone = self.zone.clone();
-        let config = self.config;
+        let config = self.config.clone();
         app.add_systems(
             Startup,
             move |mut commands: Commands,
@@ -57,7 +58,12 @@ impl Plugin for DressingPlugin {
                     })
                     .collect();
                 let material = materials.add(StandardMaterial {
+                    base_color_texture: Some(assets.load(config.far_leaves.clone())),
                     perceptual_roughness: STAND_IN_ROUGHNESS,
+                    reflectance: 0.1,
+                    alpha_mode: AlphaMode::Mask(0.4),
+                    double_sided: true,
+                    cull_mode: None,
                     ..default()
                 });
                 let stand_ins = stand_in_cells(dressing, &stands, config.cell_size)
@@ -81,7 +87,7 @@ impl Plugin for DressingPlugin {
                     .collect();
                 commands.insert_resource(Streamed {
                     zone: zone.clone(),
-                    config,
+                    config: config.clone(),
                     cells: prop_cells(dressing.props(), config.cell_size),
                     stands,
                     scenes,
@@ -158,8 +164,8 @@ fn stand_in_cells(dressing: &Dressing, stands: &[Stand], size: f32) -> HashMap<I
         .collect()
 }
 
-/// A trunk, and a crown of a few overlapping lumps. Each tree's lumps come from where it stands, so a
-/// far wood has an uneven top with light and shade in it.
+/// A trunk, and a crown of leafy cards around a dark heart. The cards wear the same painted leaves as
+/// the real trees, so a far wood looks like a near one. Each tree's shape comes from where it stands.
 fn stand_in_mesh(trees: &[(Vec3, f32, StandIn)]) -> Mesh {
     let mut shape = StandInShape::default();
     for &(at, scale, stand_in) in trees {
@@ -169,33 +175,52 @@ fn stand_in_mesh(trees: &[(Vec3, f32, StandIn)]) -> Mesh {
         let color = Color::srgb(stand_in.color.0, stand_in.color.1, stand_in.color.2);
         let color = LinearRgba::from(color) * (0.8 + 0.4 * random(1));
         let trunk = LinearRgba::from(STAND_IN_TRUNK);
-        shape.trunk(at, height * 0.5, (reach * 0.09).max(0.15), trunk);
-        for lump in 0..STAND_IN_LUMPS {
-            let turn = (lump as f32 + random(10 + lump)) * 2.4;
-            let rise = 0.42 + 0.42 * lump as f32 / (STAND_IN_LUMPS - 1) as f32;
-            // The crown is widest low down, and gathers in towards its top.
-            let out = reach * (0.95 - rise) * (0.5 + 0.5 * random(20 + lump));
-            let radius = reach * (0.42 + 0.22 * random(30 + lump));
-            let middle = Vec3::new(ops::cos(turn) * out, height * rise, ops::sin(turn) * out);
-            shape.lump(at + middle, radius, height * 0.17, color, 0.55 + 0.5 * rise);
+        shape.trunk(at, height * 0.5, (reach * 0.1).max(0.2), trunk);
+        let middle = at + Vec3::Y * height * 0.64;
+        let size = Vec3::new(reach, height * 0.36, reach);
+        shape.heart(middle, size * 0.62, color * 0.4);
+        for card in 0..STAND_IN_CARDS {
+            // Spread evenly around the crown, then nudged.
+            let up = 1.0 - 1.7 * (card as f32 + 0.5) / STAND_IN_CARDS as f32;
+            let turn = card as f32 * 2.4 + random(10 + card) * 1.2;
+            let around = (1.0 - up * up).max(0.0).sqrt();
+            let out = Vec3::new(ops::cos(turn) * around, up, ops::sin(turn) * around);
+            let far = 0.55 + 0.3 * random(40 + card);
+            let light = 0.72 + 0.4 * (up * 0.5 + 0.5) + 0.25 * random(70 + card);
+            let wide = reach * (0.52 + 0.22 * random(100 + card));
+            shape.card(
+                middle + out * size * far,
+                out,
+                wide,
+                random(130 + card),
+                color * light,
+            );
         }
     }
     shape.mesh()
 }
+
+/// Somewhere on the leaf texture that's solid leaf, for the parts of a tree that aren't cut out.
+const SOLID_LEAF: [f32; 2] = [0.045, 0.045];
+/// How bright the leaf texture is on average, which far trees' colors make up for.
+const LEAF_LIGHT: f32 = 0.5;
 
 #[derive(Default)]
 struct StandInShape {
     positions: Vec<[f32; 3]>,
     normals: Vec<[f32; 3]>,
     colors: Vec<[f32; 4]>,
+    uvs: Vec<[f32; 2]>,
     indices: Vec<u32>,
 }
 
 impl StandInShape {
-    fn push(&mut self, at: Vec3, normal: Vec3, color: LinearRgba) {
+    fn push(&mut self, at: Vec3, normal: Vec3, color: LinearRgba, uv: [f32; 2]) {
         self.positions.push(at.to_array());
         self.normals.push(normal.to_array());
+        let color = color * (1.0 / LEAF_LIGHT);
         self.colors.push([color.red, color.green, color.blue, 1.0]);
+        self.uvs.push(uv);
     }
 
     fn trunk(&mut self, at: Vec3, height: f32, radius: f32, color: LinearRgba) {
@@ -204,11 +229,8 @@ impl StandInShape {
             for side in 0..3 {
                 let out = Vec2::from_angle(side as f32 / 3.0 * core::f32::consts::TAU);
                 let out = Vec3::new(out.x, 0.0, out.y);
-                self.push(
-                    at + out * radius * share + Vec3::Y * height * rise,
-                    out,
-                    color,
-                );
+                let at = at + out * radius * share + Vec3::Y * height * rise;
+                self.push(at, out, color, SOLID_LEAF);
             }
         }
         for side in 0..3 {
@@ -218,36 +240,41 @@ impl StandInShape {
         }
     }
 
-    /// A squashed ball, darker underneath where the light doesn't reach.
-    fn lump(&mut self, at: Vec3, radius: f32, tall: f32, color: LinearRgba, light: f32) {
+    /// The dark inside of a crown, so that no sky shows through the middle of it.
+    fn heart(&mut self, at: Vec3, size: Vec3, color: LinearRgba) {
         let first = self.positions.len() as u32;
-        let size = Vec3::new(radius, tall, radius);
-        self.push(
-            at - Vec3::Y * tall * 0.8,
+        let outs = [
+            Vec3::Y,
+            Vec3::X,
+            Vec3::Z,
+            Vec3::NEG_X,
+            Vec3::NEG_Z,
             Vec3::NEG_Y,
-            color * (light * 0.45),
-        );
-        for (height, share, shade) in [(-0.3_f32, 0.95, 0.62), (0.45, 0.85, 1.0)] {
-            for side in 0..STAND_IN_SIDES {
-                let turn = (side as f32 + height) / STAND_IN_SIDES as f32;
-                let out = Vec2::from_angle(turn * core::f32::consts::TAU) * share;
-                let out = Vec3::new(out.x, height, out.y);
-                self.push(at + out * size, out.normalize(), color * (light * shade));
-            }
+        ];
+        for out in outs {
+            self.push(at + out * size, out, color, SOLID_LEAF);
         }
-        self.push(at + Vec3::Y * tall, Vec3::Y, color * (light * 1.1));
-        let sides = STAND_IN_SIDES;
-        for side in 0..sides {
-            let next = (side + 1) % sides;
-            let (low, low_next) = (1 + side, 1 + next);
-            let (high, high_next) = (low + sides, low_next + sides);
-            let top = 1 + sides * 2;
-            let corners = [
-                0, low, low_next, low, high, low_next, low_next, high, high_next, high, top,
-                high_next,
-            ];
-            self.indices.extend(corners.map(|corner| first + corner));
+        for side in 0..4 {
+            let (a, b) = (1 + side, 1 + (side + 1) % 4);
+            self.indices
+                .extend([0, a, b, 5, b, a].map(|corner| first + corner));
         }
+    }
+
+    /// One square of leaves facing out from the crown, tipped a little towards the sky.
+    fn card(&mut self, at: Vec3, out: Vec3, half: f32, spin: f32, color: LinearRgba) {
+        let first = self.positions.len() as u32;
+        let facing = (out + Vec3::Y * 0.25).normalize();
+        let (side, up) = facing.any_orthonormal_pair();
+        let (sin, cos) = ops::sin_cos(spin * core::f32::consts::TAU);
+        let (side, up) = (side * cos + up * sin, up * cos - side * sin);
+        let normal = (out + Vec3::Y * 0.5).normalize();
+        for (x, y) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
+            let uv = [0.5 + x * 0.38, 0.5 + y * 0.38];
+            self.push(at + (side * x + up * y) * half, normal, color, uv);
+        }
+        self.indices
+            .extend([0, 1, 2, 0, 2, 3].map(|corner| first + corner));
     }
 
     fn mesh(self) -> Mesh {
@@ -258,6 +285,7 @@ impl StandInShape {
         .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, self.positions)
         .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, self.normals)
         .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, self.colors)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, self.uvs)
         .with_inserted_indices(Indices::U32(self.indices))
     }
 }
@@ -422,6 +450,7 @@ mod tests {
         refresh_distance: 8.0,
         cells_spawned_per_frame: 1_000,
         linger: 20.0,
+        far_leaves: String::new(),
     };
 
     fn dressed_app(zone: Arc<Zone>) -> App {
@@ -604,8 +633,8 @@ mod tests {
                 };
                 let indices = mesh.indices().unwrap();
 
-                test("each has a trunk and its lumps", || {
-                    let each = 6 + STAND_IN_LUMPS * (STAND_IN_SIDES * 2 + 2);
+                test("each has a trunk, a heart, and its cards", || {
+                    let each = 6 + 6 + STAND_IN_CARDS * 4;
                     assert_eq!(positions.len() as u32, each * 2);
                 });
 
@@ -618,7 +647,7 @@ mod tests {
                 test("no two trees have the same crown", || {
                     let half = positions.len() / 2;
                     let crown = |from: usize, at: Vec3, scale: f32| {
-                        (Vec3::from(positions[from + 6]) - at) / scale
+                        (Vec3::from(positions[from + 12]) - at) / scale
                     };
                     assert_ne!(crown(0, trees[0].0, 1.0), crown(half, trees[1].0, 2.0));
                 });
@@ -628,8 +657,8 @@ mod tests {
                         vertices.iter().map(|v| v[1]).fold(f32::MIN, f32::max)
                     };
                     let half = positions.len() / 2;
-                    assert!((top(&positions[..half]) - 10.0).abs() < 0.5);
-                    assert!((top(&positions[half..]) - 25.0).abs() < 1.0);
+                    assert!((top(&positions[..half]) - 10.0).abs() < 2.5);
+                    assert!((top(&positions[half..]) - 25.0).abs() < 5.0);
                 });
             });
         });

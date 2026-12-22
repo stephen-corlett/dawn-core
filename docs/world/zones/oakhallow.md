@@ -1785,3 +1785,94 @@ Warm air doesn't finish the job:
   could add a sound library to `docs/assets.md`.
 - Which group of art requests goes first. I'd start with the wood's greens, then the signature group,
   because the three vignettes that don't read in grey are what gate 4 left owing.
+
+### Gate 6: zone-walk, whole zone, 2026-12-21
+
+- **Result:** Needs decision. What I could see led me to the town, the oak, the felling camp, the
+  knoll, and the landing. The last 1 km, from the narrows to the gate, was never walked, and 12 of the
+  28 sites were passed without being noticed.
+- **Evidence:** 142 captures at fb43221, the last 5 taken after reading the plan, outside the repository, in
+  `C:\Users\scorl\AppData\Local\Temp\claude\525b04d42617ca4d\b9d558fe-effd-4812-83c8-8aa07ac779c5\scratchpad\walk`.
+  Files are named `x_z_tox_toz.png`, by where I stood and what I faced. `route.png` is the route on a map.
+- **Coordinates:** x east, z as the game has it, so north is -z. The Skeleton's y is -z.
+- **How blind it was:** I hadn't opened this brief, the data, or a map before step 5. Commit titles in my
+  context had named "the swineherd's home" and "the gate". I judged positions from the images, so I
+  twice lost a road at a bend that a player would have followed. Each stop shows only the directions I
+  asked for, so a site noted as passed may have been just out of frame. I saw stills, not motion.
+- **Length:** About 9.0 km in straight lines, 23 minutes at 6.4 m/s, in 28 steps. It counts a
+  1 km jump from the farm to a path I had seen from the oak.
+
+| # | Stood at | What drew me | Rewarded? |
+|---|---|---|---|
+| 1 | 384, -690 | A lit house with smoke, a path, a fence | Yes. The strongest opening the zone could have |
+| 2 | 402, -703 | The house | Yes, somebody lives there |
+| 3 | 425, -712 to 452, -703 | The fence, then rails down on its far side | Yes. The pen broke outwards. Beyond it, only trees |
+| 4 | 440, -731 and 530, -797 | Only the path, dead straight into haze | No. Nothing beside the path asked to be looked at |
+| 5 | 650, -883 to 617, -922 | A shape between trees, 40 m off | Yes. A hut with its door off and a dropped sack |
+| 6 | 770, -970 | Light over a crest | Yes |
+| 7 | 850, -1028 | The wood ends. A vast lone tree, and smoke to the right | Yes. The best moment of the walk |
+| 8 | 972, -1116 | Tree and smoke compete. The path chose the smoke | Yes, a real choice |
+| 9 | 1130, -964 and 1230, -867 | Smoke, then roofs at the path's end | Yes |
+| 10 | 1330, -770 to 1425, -745 | The square, stalls, a well | Partly. The notice board is blank |
+| 11 | 1480, -870 and 1600, -960 | The oak, always in view | Yes |
+| 12 | 1640, -1040 | A fence and a scarecrow | Yes, a cabbage patch among stumps |
+| 13 | 1780, -1160 to 2250, -1460 | The oak, growing | Yes, though only the oak carries this 700 m |
+| 14 | 2400, -1480 and 2560, -1620 | The path up the hill | Yes, with the valley opening behind |
+| 15 | 2590, -1655 to 2652, -1712 | The wedge and the scaffolds | Yes. The story reads without words |
+| 16 | 2670, -1690 | Smoke in a clearing southeast, a path east, faint towers north | Yes, three things to want |
+| 17 | 3010, -1480 to 3400, -1213 | The smoke, straight down the hill | No. Bare ground, and blocked land |
+| 18 | 3600, -1078 to 3750, -975 | Smoke over a palisade | Yes. Tents, log piles, a hoist, a fire |
+| 19 | 3560, -960 | A bald hill with a path over it | Yes, as a next thing |
+| 20 | 3250, -900 to 2550, -740 | Only that hill, for over 1 km | No. Trees and grass |
+| 21 | 2110, -650 | The top, with smoke on it | Yes. The best view of the whole valley |
+| 22 | 2110, -632 to 2060, -570 | The smoke | Yes, a small lookout |
+| 23 | 2400, -850 to 2650, -960 | A lone house seen from the hill | Yes, a farm |
+| 24 | 3100, -1910 and 3170, -1955 | The path seen from the oak, into fog | Yes, the wood is at its best here |
+| 25 | 3300, -2035 and 3345, -2030 | A signpost among log stacks | Partly. Its boards are blank |
+| 26 | 3270, -1760 | The road south | No. I lost it, and saw only trees |
+| 27 | 3328, -2120 to 3335, -2375 | A wide road north, and a cart | Yes, crates and barrels left behind |
+| 28 | 3285, -2510 to 3180, -2790 | Only the road, which bends west | No. I lost it in fog, and nothing else drew me, so I stopped |
+
+#### Worst problems, worst first
+
+1. **Far trees are a different art style:** Past roughly 110 to 200 m, painted trees become dark, faceted
+   blobs, often side by side with the painted ones. They're in nearly every open view.
+   `2330_-1430_2400_-1440`, `2020_-1310_2200_-1300`, `3700_-1000_3800_-900`.
+2. **The camp's smoke pulls a player into unmarked blocked land:** The straight line from the oak crosses "the
+   wood below the oak" for about 210 m and "the east wall" for 150 m. Both look like open, walkable wood
+   with no deadfall. I saw this in captures and the outlines, and never tested the collision. `2760_-1650_2950_-1530`, `3010_-1480_3200_-1350`.
+3. **Ground cover stops on a ruler line:** At 3400, -1213 turf, ferns, and rocks end along x 3400, and
+   past it is bare ground. It's also bare at 3010, -1480. The edge is the log road's outline in the
+   dressing. `3400_-1213_3400_-1050`, `3400_-1213_3600_-1076`.
+4. **The valley floor is empty and flat brown:** From 3250, -900 to 2550, -740 there's nothing to want but
+   the knoll. Turf stops about 60 m out, so everything past it is one flat color.
+   `2900_-820_2900_-600`, `2550_-740_2500_-600`, `972_-1116_1100_-1070`.
+5. **Small sites read as scatter:** I stood about 19 m from the torn collar at 530, -797 and noticed
+   nothing. `530_-797_560_-740`.
+
+Also: stumps are bright orange, where the premise says grey. Fog switches within 35 m, from clear at 3200,
+-1350 to thick at 3228, -1331. Single grass tufts are as big as bushes and grow out of stumps and rocks
+(`3750_-975_3900_-873`, `3250_-900_3000_-840`). The camp's palisade is two loose panels guarding nothing.
+
+#### Against the plan
+
+- **Found, 12 of 28 sites:** The swineherd's holding, the smokehouse, Oakhallow town, the seed fields, the
+  seed patch, the knoll's lookout, the bend farm, the felling camp, the wound, the landing stacks, the old
+  boundary, and the lost wagon.
+- **Passed without noticing, 12:** The torn collar, the rooted ground, the last stump, the gang's leavings,
+  the crest camp, the bogged wagon, the log yard, the last look back, the acorn children's cart, the
+  charcoal burner's, the split pine, and where it sleeps. I went back to three of their lures after
+  reading the plan. The crest camp, the log yard, and the charcoal burner's do show from there, so
+  those three lures work for a player who keeps to the road.
+- **Never reached, 4:** The crown's milestones, the snapped team, the tally post, and the tally fence.
+- **Places missed:** The upper fell crest, the bend, the foot of the climb, the brow, and the shut gate. I
+  passed the narrows without knowing it was a place.
+- **Against the intended lure:** I left the painted path for the oak past the town, and again for the camp's
+  smoke. From the oak the smoke beat the city, which is faint, so I went away from the natural route.
+- **Never wanted:** The bend. The road there wasn't in any view I took, and the knoll drew me past it.
+- **`zone-check`, run after the walk:** Longest gap 147 seconds on the natural route, 131 round the bend, and
+  104 up the knoll, all misses. Blocked share 28.6%, a miss. "Round the bend" crosses blocked land. It
+  lists the main town and the narrows as dead ends, but the oak shows from the square
+  (`1385_-717_1440_-770`). I agree about the narrows.
+- **For a person:** Whether the smoke should pull off the natural route, and a walk from the landing to the
+  gate, which this one can't vouch for.

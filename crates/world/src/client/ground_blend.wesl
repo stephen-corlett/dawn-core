@@ -3,6 +3,7 @@
 
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
+    mesh_view_bindings::view,
     pbr_fragment::pbr_input_from_standard_material,
     pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing},
 };
@@ -22,6 +23,8 @@ struct Region {
     // The color, then how dry it is.
     tint: vec4<f32>,
     bounds: vec4<f32>,
+    // The color of its turf from far off, then 1 if it has any.
+    turf: vec4<f32>,
     first_edge: u32,
     edge_count: u32,
 }
@@ -42,6 +45,8 @@ struct Ground {
     tile_size: f32,
     region_wander: f32,
     dirt_wander: f32,
+    turf_from: f32,
+    turf_to: f32,
 }
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> ground: Ground;
@@ -113,6 +118,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let dirt_color = textureSample(dirt_texture, dirt_sampler, at / ground.tile_size).rgb;
     var color = pbr_input.material.base_color.rgb;
 
+    // Past the last blade, the ground takes on the turf's color, so a field doesn't end in bare earth.
+    let past_turf = smoothstep(ground.turf_from, ground.turf_to, distance(in.world_position.xyz, view.world_position)) * 0.8;
     let region_wander = wander(at, ground.region_wander, pixel);
     let region_soft = max(ground.region_wander * SOFTNESS, pixel);
     for (var i = 0u; i < ground.region_count; i++) {
@@ -124,7 +131,11 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         let depth = depth_in(region, at) + region_wander;
         let cover = clamp(depth / region_soft + 0.5, 0.0, 1.0);
         let floor_here = mix(floor_color, dry_floor_color, region.tint.w);
-        color = mix(color, floor_here * region.tint.rgb, cover);
+        let bare = floor_here * region.tint.rgb;
+        // The floor's own light and dark carry on under the turf's color.
+        let light = clamp(dot(floor_here, vec3(0.33)) / 0.075, 0.5, 1.6);
+        let grown = mix(bare, region.turf.rgb * light, past_turf * region.turf.w);
+        color = mix(color, grown, cover);
     }
 
     let dirt_wander = wander(at, ground.dirt_wander, pixel);

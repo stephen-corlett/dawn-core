@@ -276,12 +276,15 @@ fn main() -> AppExit {
                 dirt_texture: Some("ground/Painted_Dirt_Path_Color.jpg".into()),
                 region_wander: 1.5,
                 dirt_wander: 0.4,
+                turf_from: 16.0,
+                turf_to: 46.0,
             },
             dressing: DressingConfig {
                 cell_size: 40.0,
                 refresh_distance: 8.0,
                 cells_spawned_per_frame: 64,
                 linger: 30.0,
+                far_leaves: "kits/common/Far_Leaves.png".into(),
             },
             turf: TurfConfig {
                 cell_size: 8.0,

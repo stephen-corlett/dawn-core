@@ -49,6 +49,8 @@ pub struct RouteReport {
     pub minutes: f32,
     /// The longest walk with nothing new coming into view, in seconds.
     pub longest_gap_secs: f32,
+    /// Where that walk starts.
+    pub longest_gap_from: Vec2,
     /// The longest walk with no new site coming into view, in seconds. Vignettes don't count.
     pub longest_site_gap_secs: f32,
     /// Blocked land it runs across, by the two stops on either side.
@@ -140,13 +142,19 @@ fn all_sights(zone: &Zone) -> impl Iterator<Item = Sight<'_>> {
 #[derive(Default)]
 struct Gap {
     last: f32,
+    last_at: Vec2,
     longest: f32,
+    longest_from: Vec2,
 }
 
 impl Gap {
-    fn beat(&mut self, walked: f32) {
-        self.longest = self.longest.max(walked - self.last);
+    fn beat(&mut self, walked: f32, at: Vec2) {
+        if walked - self.last > self.longest {
+            self.longest = walked - self.last;
+            self.longest_from = self.last_at;
+        }
         self.last = walked;
+        self.last_at = at;
     }
 }
 
@@ -200,7 +208,12 @@ fn route_report(zone: &Zone, rules: &CheckRules, name: &str, stops: &[String]) -
     let mut meters = 0.0;
     let mut crosses_blocked = Vec::new();
     let mut seen = Vec::new();
-    let mut notices = Gap::default();
+    let start = stops.first().map(at).unwrap_or_default();
+    let end = stops.last().map(at).unwrap_or_default();
+    let mut notices = Gap {
+        last_at: start,
+        ..Gap::default()
+    };
     let mut sites = Gap::default();
     for pair in stops.windows(2) {
         let (from, to) = (at(&pair[0]), at(&pair[1]));
@@ -214,9 +227,9 @@ fn route_report(zone: &Zone, rules: &CheckRules, name: &str, stops: &[String]) -
             for sighting in sightings(zone, rules, here, None) {
                 if !seen.contains(&sighting.sight) {
                     seen.push(sighting.sight);
-                    notices.beat(walked);
+                    notices.beat(walked, here);
                     if sighting.kind == Some(SiteKind::Site) {
-                        sites.beat(walked);
+                        sites.beat(walked, here);
                     }
                 }
             }
@@ -226,14 +239,15 @@ fn route_report(zone: &Zone, rules: &CheckRules, name: &str, stops: &[String]) -
         }
         meters += length;
     }
-    notices.beat(meters);
-    sites.beat(meters);
+    notices.beat(meters, end);
+    sites.beat(meters, end);
 
     RouteReport {
         name: name.to_string(),
         meters,
         minutes: meters / rules.speed / 60.0,
         longest_gap_secs: notices.longest / rules.speed,
+        longest_gap_from: notices.longest_from,
         longest_site_gap_secs: sites.longest / rules.speed,
         crosses_blocked,
     }
@@ -915,6 +929,7 @@ mod tests {
                 test("the longest gap counts the walk with nothing new", || {
                     let walk = &report.routes[0];
                     assert!((walk.longest_gap_secs - 1400.0 / 5.0).abs() < 1.0);
+                    assert_ne!(walk.longest_gap_from, Vec2::ZERO);
                 });
             });
         });

@@ -29,6 +29,9 @@ MATERIALS = {
     "canvas": {"texture": SHARED + "Sackcloth.jpg", "color": (1.35, 1.28, 1.1), "both_sides": True},
     "soil": {"texture": SHARED + "Tilled_Soil.jpg"},
     "bark": {"texture": "../../nature/textures/Bark_TwistedTree.jpg", "color": (0.62, 0.6, 0.58)},
+    # Three years of weather turn cut oak grey.
+    "old_bark": {"texture": "../../nature/textures/Bark_TwistedTree.jpg", "color": (0.42, 0.78, 1.3)},
+    "old_cut": {"texture": SHARED + "Cut_Oak.jpg", "color": (0.62, 0.86, 1.35)},
     "leaves": {"texture": "../../nature/textures/Leaves_TwistedTree_Green.png", "cut": True},
     "bramble": {"texture": "../../nature/textures/Leaves_TwistedTree_Green.png", "color": (0.75, 0.85, 0.7), "cut": True},
     "iron": {"color": (0.075, 0.07, 0.068), "rough": 0.6},

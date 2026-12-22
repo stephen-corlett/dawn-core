@@ -50,7 +50,7 @@ impl Plugin for ZoneClientPlugin {
             },
             dressing::DressingPlugin {
                 zone: self.zone.clone(),
-                config: self.dressing,
+                config: self.dressing.clone(),
             },
             landmarks::LandmarksPlugin {
                 zone: self.zone.clone(),
@@ -229,12 +229,15 @@ mod tests {
                     dirt_texture: None,
                     region_wander: 1.0,
                     dirt_wander: 0.5,
+                    turf_from: 10.0,
+                    turf_to: 40.0,
                 },
                 dressing: DressingConfig {
                     cell_size: 40.0,
                     refresh_distance: 8.0,
                     cells_spawned_per_frame: 8,
                     linger: 20.0,
+                    far_leaves: "leaves.png".into(),
                 },
                 turf: TurfConfig {
                     cell_size: 8.0,

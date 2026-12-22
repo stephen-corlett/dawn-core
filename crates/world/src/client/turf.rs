@@ -22,6 +22,9 @@ type TurfMaterial = ExtendedMaterial<StandardMaterial, SwayingTurf>;
 const DIRT_MARGIN: f32 = 0.15;
 /// How big the patches are where turf grows thick and thin.
 const PATCH_SIZE: f32 = 5.0;
+/// How far a region's edge strays, and how big its bends are.
+const EDGE_STRAY: f32 = 5.0;
+const EDGE_SIZE: f32 = 7.0;
 /// Turf stands mostly upright to the light, as a field does, whichever way a blade faces.
 const UPRIGHT: f32 = 0.75;
 /// The share of blades a sparse cell leaves out, and how much wider it draws the rest.
@@ -258,8 +261,13 @@ fn cell_stream(cell: IVec2) -> u32 {
         .wrapping_add((cell.y as u32).wrapping_mul(0x85EB_CA77))
 }
 
+/// The turf at a point. A region's edge strays by a few meters, so that it never runs straight.
 fn turf_at(zone: &Zone, at: Vec2) -> Option<Turf> {
-    zone.dressing()?.region_at(at)?.turf
+    let dressing = zone.dressing()?;
+    let seed = dressing.authored().seed;
+    let stray = |stream| terrain::noise(seed + stream, at / EDGE_SIZE) * 2.0 - 1.0;
+    let strayed = at + Vec2::new(stray(1), stray(2)) * EDGE_STRAY;
+    dressing.region_at(strayed)?.turf
 }
 
 #[derive(Default)]

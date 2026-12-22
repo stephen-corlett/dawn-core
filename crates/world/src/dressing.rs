@@ -11,6 +11,8 @@ use serde::Deserialize;
 use std::collections::{HashMap, HashSet};
 
 const SQUARE_METERS_PER_HECTARE: f32 = 10_000.0;
+/// The most room a trunk or rock keeps clear of small plants.
+const WIDEST_TRUNK: f32 = 3.0;
 /// Keeps the random number streams of different stands apart.
 const STREAM_STRIDE: u32 = 1 << 20;
 /// How much a zone's ground can be drawn with. These match `client/ground_blend.wesl`.
@@ -366,22 +368,28 @@ impl ZoneDressing {
 }
 
 impl ZoneDressing {
+    /// Whether a point is this close to any region listed before the given one.
+    fn within(&self, region: &DressedRegion, at: Vec2, band: f32) -> bool {
+        let before = self.regions.iter();
+        let mut before = before.take_while(|other| !core::ptr::eq(*other, region));
+        before.any(|other| other.depth(at) < band)
+    }
+
     /// Whether a region's plants stand at a point, which is where it's the first region listed.
     fn grows_in(&self, region: &DressedRegion, at: Vec2) -> bool {
         if !region.contains(at) {
             return false;
         }
-        let mut near = region.band.is_none();
         for other in &self.regions {
             if core::ptr::eq(other, region) {
-                return near;
+                break;
             }
-            if other.contains(at) {
+            // A region that stops short of here leaves the ground to the ones after it.
+            if other.contains(at) && other.band.is_none_or(|band| self.within(other, at, band)) {
                 return false;
             }
-            near = near || region.band.is_some_and(|band| other.depth(at) < band);
         }
-        near
+        region.band.is_none_or(|band| self.within(region, at, band))
     }
 }
 
@@ -489,6 +497,10 @@ impl Dressing {
                 .fold(1.0, f32::max),
             buckets: HashMap::new(),
         };
+        let mut trunks = Spacing {
+            bucket_size: WIDEST_TRUNK,
+            buckets: HashMap::new(),
+        };
         let mut props = Vec::new();
         for (index, (region, stand)) in all_stands(&authored).enumerate() {
             let seed = authored.seed;
@@ -501,15 +513,23 @@ impl Dressing {
                 if !open || (spaced && !spacing.has_room(at, stand.spacing)) {
                     continue;
                 }
+                let size = terrain::random(seed, spot, 3);
+                let scale = stand.scale.0 + (stand.scale.1 - stand.scale.0) * size;
+                // Nothing small grows out of a trunk or a rock.
+                if !tall && !trunks.has_room(at, 0.0) {
+                    continue;
+                }
                 if spaced {
                     spacing.add(at, stand.spacing);
                 }
-                let size = terrain::random(seed, spot, 3);
+                if tall {
+                    trunks.add(at, (stand.solid_radius * scale + 0.25).min(WIDEST_TRUNK));
+                }
                 props.push(PlacedProp {
                     planting: index,
                     position: at.extend(shape.height(at)).xzy(),
                     yaw: terrain::random_angle(seed, spot, 2),
-                    scale: stand.scale.0 + (stand.scale.1 - stand.scale.0) * size,
+                    scale,
                 });
             }
         }

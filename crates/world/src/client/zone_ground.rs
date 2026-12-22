@@ -63,6 +63,10 @@ pub struct ZoneGroundConfig {
     pub region_wander: f32,
     /// How far the edge of bare dirt strays.
     pub dirt_wander: f32,
+    /// How far off turf thins out, and how far off the last of it is. The ground takes on its
+    /// color from there.
+    pub turf_from: f32,
+    pub turf_to: f32,
 }
 
 /// One square of ground. Level 0 is the whole square, and each level halves it.
@@ -447,6 +451,8 @@ mod tests {
             dirt_texture: None,
             region_wander: 1.0,
             dirt_wander: 0.5,
+            turf_from: 10.0,
+            turf_to: 40.0,
         }
     }
 

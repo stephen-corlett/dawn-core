@@ -24,7 +24,7 @@ def _stump(seed, r, tall, sides=16, roots=7, tilt=0.06, tint=0.95):
             if h == 1.0:
                 y += math.cos(a) * r * tilt
             grid[i, j] = (math.cos(a) * wide, y, math.sin(a) * wide)
-    s.sheet("bark", grid, tint)
+    s.sheet("old_bark", grid, tint)
     top = grid[:-1, -1]
     middle = np.array([0, tall + 0.0, 0])
     flat = np.stack([np.cos(angles[:-1]), np.sin(angles[:-1])], 1)
@@ -35,7 +35,7 @@ def _stump(seed, r, tall, sides=16, roots=7, tilt=0.06, tint=0.95):
     for k in range(sides):
         n = (k + 1) % sides
         triangles += [(0, 1 + k, 1 + n), (1 + k, 1 + sides + k, 1 + sides + n), (1 + k, 1 + sides + n, 1 + n)]
-    s.add("endgrain", points, np.tile((0, 1, 0), (len(points), 1)), uvs, triangles, 1.05)
+    s.add("old_cut", points, np.tile((0, 1, 0), (len(points), 1)), uvs, triangles, 1.05)
     return s
 
 
@@ -44,7 +44,7 @@ def oak_stump():
     # The hinge the trunk tore away from, and the wedge they drove.
     for k in range(9):
         x = -0.55 + k * 0.13
-        s.beam((x, 0.9, -0.42 + 0.05 * math.sin(k)), (x + s.between(-0.03, 0.03), 0.98 + s.between(0.05, 0.3), -0.46), 0.07, 0.03, material="endgrain", tint=1.15)
+        s.beam((x, 0.9, -0.42 + 0.05 * math.sin(k)), (x + s.between(-0.03, 0.03), 0.98 + s.between(0.05, 0.3), -0.46), 0.07, 0.03, material="old_cut", tint=1.15, ends="old_cut")
     s.beam((0.3, 0.98, 0.35), (0.38, 1.08, 0.55), 0.09, 0.05, material="iron", ends="iron")
     return s
 
@@ -56,23 +56,23 @@ def stump_small():
 def stump_split():
     s = _stump(203, 0.5, 0.42, sides=14, roots=6, tilt=0.2, tint=0.8)
     for k in range(5):
-        s.beam((0.1 + k * 0.05, 0.38, -0.2 + k * 0.08), (0.16 + k * 0.05, s.between(0.6, 0.95), -0.2 + k * 0.08), 0.06, 0.03, material="endgrain")
+        s.beam((0.1 + k * 0.05, 0.38, -0.2 + k * 0.08), (0.16 + k * 0.05, s.between(0.6, 0.95), -0.2 + k * 0.08), 0.06, 0.03, material="old_cut", ends="old_cut")
     return s
 
 
-def _log(s, a, b, r, tint=None, cap="endgrain", sides=11):
+def _log(s, a, b, r, tint=None, cap="old_cut", sides=11):
     a, b = np.asarray(a, float), np.asarray(b, float)
     path = [a + (b - a) * t for t in np.linspace(0, 1, 5)]
-    s.round("bark", path, np.linspace(r * 1.06, r * 0.92, 5), sides=sides, cap=cap, rough=0.05, tint=tint)
+    s.round("old_bark", path, np.linspace(r * 1.06, r * 0.92, 5), sides=sides, cap=cap, rough=0.05, tint=tint)
 
 
 def cut_trunk():
     s = Shape(204)
     path = [(x, 0.46 + 0.05 * math.sin(x), 0.12 * math.sin(x * 0.6)) for x in np.linspace(-5, 5, 9)]
-    s.round("bark", path, np.linspace(0.54, 0.4, 9), sides=14, cap="endgrain", rough=0.06)
+    s.round("old_bark", path, np.linspace(0.54, 0.4, 9), sides=14, cap="old_cut", rough=0.06)
     for x, a, long, r in ((-1.5, 0.9, 0.7, 0.14), (1.0, 2.0, 0.9, 0.16), (2.6, 0.5, 0.6, 0.12), (4.0, 1.4, 0.75, 0.13)):
         out = np.array([0.35, math.sin(a), math.cos(a)])
-        s.round("bark", [np.array([x, 0.5, 0]) + out * 0.35, np.array([x, 0.5, 0]) + out * (0.4 + long)], [r * 1.2, r], sides=8, cap="endgrain")
+        s.round("old_bark", [np.array([x, 0.5, 0]) + out * 0.35, np.array([x, 0.5, 0]) + out * (0.4 + long)], [r * 1.2, r], sides=8, cap="old_cut")
     return s
 
 

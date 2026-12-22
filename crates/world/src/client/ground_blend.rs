@@ -14,6 +14,9 @@ use bevy::shader::ShaderRef;
 
 pub(super) type BlendedGround = ExtendedMaterial<StandardMaterial, GroundBlend>;
 
+/// How much of what shows of far turf is the tips of its blades.
+const TURF_TIP_SHARE: f32 = 0.5;
+
 pub(super) struct GroundBlendPlugin;
 
 impl Plugin for GroundBlendPlugin {
@@ -66,6 +69,8 @@ struct RegionLayer {
     tint: Vec4,
     /// The corners of a box around it, so that most pixels can skip it.
     bounds: Vec4,
+    /// The color of its turf from far off, then 1 if it has any.
+    turf: Vec4,
     first_edge: u32,
     edge_count: u32,
 }
@@ -86,6 +91,9 @@ struct Layers {
     tile_size: f32,
     region_wander: f32,
     dirt_wander: f32,
+    /// How far off blades of turf thin out, and how far off the last ones are.
+    turf_from: f32,
+    turf_to: f32,
 }
 
 impl Layers {
@@ -100,6 +108,8 @@ impl Layers {
             tile_size: config.texture.as_ref().map_or(1.0, |t| t.tile_size),
             region_wander: config.region_wander,
             dirt_wander: config.dirt_wander,
+            turf_from: config.turf_from,
+            turf_to: config.turf_to,
         };
         let Some(dressing) = dressing else {
             return layers;
@@ -118,6 +128,10 @@ impl Layers {
             *layer = RegionLayer {
                 tint: linear(region.ground).extend(region.dry),
                 bounds: ends(low, high),
+                turf: region.turf.map_or(Vec4::ZERO, |turf| {
+                    let (root, tip) = (linear(turf.root), linear(turf.tip));
+                    root.lerp(tip, TURF_TIP_SHARE).extend(1.0)
+                }),
                 first_edge: first_edge as u32,
                 edge_count: (next_edge - first_edge) as u32,
             };
@@ -206,6 +220,8 @@ mod tests {
             dirt_texture: None,
             region_wander: 1.5,
             dirt_wander: 0.4,
+            turf_from: 10.0,
+            turf_to: 40.0,
         }
     }
 

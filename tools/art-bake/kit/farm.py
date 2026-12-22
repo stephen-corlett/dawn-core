@@ -228,6 +228,10 @@ def notice_board():
     for x, y, w, h, tilt in ((-0.45, 1.5, 0.34, 0.42, 0.05), (0.08, 1.35, 0.3, 0.38, -0.08), (0.5, 1.55, 0.3, 0.28, 0.1), (0.42, 1.12, 0.36, 0.26, -0.03), (-0.3, 1.04, 0.28, 0.24, 0.12)):
         s.box("daub", (w, h, 0.008), (x, y, 0.035), turned(roll=tilt), bevel=0, tint=s.between(1.0, 1.25))
         s.blob("iron", (x, y + h * 0.4, 0.045), (0.014, 0.014, 0.01), rough=0, detail=(5, 4))
+    _carve(s, [[(x * 1.4, y * 1.4) for x, y in line] for line in PIG], (-0.45, 1.5, 0.044), 0.014)
+    _carve(s, ACORN, (0.08, 1.33, 0.044), 0.012), _carve(s, TOWER, (0.5, 1.53, 0.044), 0.012)
+    for x, y in ((0.42, 1.12), (-0.3, 1.04)):
+        _carve(s, [[(k * 0.03 - 0.07, -0.05), (k * 0.03 - 0.07, 0.05)] for k in range(5)], (x, y, 0.044), 0.01)
     return s
 
 
@@ -341,13 +345,29 @@ def trough():
     return s
 
 
+def _carve(s, lines, at, thick=0.022):
+    """Cuts strokes into a board's face: each line is points across and up from `at`."""
+    for line in lines:
+        for (ax, ay), (bx, by) in zip(line, line[1:]):
+            s.beam((at[0] + ax, at[1] + ay, at[2]), (at[0] + bx, at[1] + by, at[2]), thick, 0.012, material="dark", ends="dark")
+
+
+# Pictures instead of words, because hardly anyone in the hamlets reads.
+ACORN = [[(-0.05, 0.02), (-0.035, -0.04), (0, -0.075), (0.035, -0.04), (0.05, 0.02)], [(-0.065, 0.02), (0.065, 0.02)], [(-0.05, 0.05), (0.05, 0.05)], [(0, 0.05), (0.01, 0.085)]]
+TOWER = [[(-0.05, -0.08), (-0.05, 0.05), (0, 0.09), (0.05, 0.05), (0.05, -0.08)], [(-0.08, -0.08), (0.08, -0.08)], [(-0.01, -0.03), (-0.01, 0.02)]]
+ROOF = [[(-0.09, 0.0), (0, 0.08), (0.09, 0.0)], [(-0.065, 0.0), (-0.065, -0.08), (0.065, -0.08), (0.065, 0.0)]]
+PIG = [[(-0.1, 0.0), (-0.06, 0.055), (0.05, 0.05), (0.1, 0.01), (0.1, -0.02), (0.04, -0.04), (-0.07, -0.035), (-0.1, 0.0)], [(-0.055, -0.035), (-0.055, -0.08)], [(0.04, -0.04), (0.04, -0.08)], [(0.05, 0.05), (0.075, 0.08)]]
+
+
 def signpost():
     s = Shape(121)
     s.round("beam", [(0, -0.4, 0), (0.02, 1.2, 0), (0.05, 2.5, 0.02)], [0.11, 0.095, 0.08], sides=7, cap="endgrain", rough=0.06)
-    for y, yaw, long in ((2.15, 0.25, 1.15), (1.78, 2.6, 0.95)):
+    for y, yaw, long, picture in ((2.15, 0.25, 1.15, TOWER), (1.78, 2.6, 0.95, ROOF)):
         board = Shape(int(s.random.integers(1e6)))
         board.box("planks", (long, 0.24, 0.05), (long / 2, 0, 0.09), tint=1.0)
         board.box("planks", (0.17, 0.17, 0.05), (long, 0, 0.09), turned(roll=math.pi / 4), tint=1.0)
+        for side in (-1, 1):
+            _carve(board, [[(x * 1.15, y * 1.15) for x, y in line] for line in picture], (long * 0.55, 0, 0.09 + side * 0.028))
         s.place(board, (0.03, y, 0), turned(yaw))
     s.blob("rubble", (0.2, 0.05, 0.16), (0.24, 0.17, 0.2)), s.blob("rubble", (-0.2, 0.03, 0.1), (0.2, 0.14, 0.18))
     return s
