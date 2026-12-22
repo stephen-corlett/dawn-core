@@ -326,3 +326,68 @@ For a person to decide:
 
 - **Notes:** The path now begins 17 m behind the spawn point, among the trees, so a player who turns around
   doesn't see it stop.
+
+### Gate 3: art-source, 2026-12-21
+
+- **Result:** Needs decision
+- **Evidence:** 158 images made with local SDXL, cut to three of each. Shown in the real zone's air and light
+  in `C:\Users\scorl\AppData\Local\Temp\claude\525b04d42617ca4d\b9d558fe-effd-4812-83c8-8aa07ac779c5\scratchpad\ground\cand`.
+  - **Sheets:** `pair_A.png` to `pair_D.png`, with every view in the folders `A2` to `D2`.
+  - **Textures:** `picks.png` shows each one repeated, then up close. The full images are in `r5`.
+  - **Recipe:** Prompts, seeds, and settings are under `dirt_path` and `forest_floor` in
+    `tools/art-bake/forest.json`. The model's licence is CreativeML Open RAIL++-M, as for `Painted_Ground_Color`.
+- **Candidates:** All are 1024 by 1024, for 8 m. The patch column is the biggest difference between a 1 m patch
+  and the texture's mean, where today's ground is 6.3. All six join as smoothly at their edges as inside.
+
+  | Name | Seed | Mean color | Patch | Fit |
+  |---|---|---|---|---|
+  | `d1` dirt | 306 | 130, 106, 78 | 3.9 | Flattest, with many small stones |
+  | `d2` dirt | 314 | 122, 100, 73 | 4.8 | Darkest, and too close to the floor |
+  | `d3` dirt | 315 | 146, 120, 88 | 5.3 | Palest, so it stands out most. Has soft, broad mottling |
+  | `f1` floor | 203 | 86, 87, 55 | 5.3 | The only one with clear grass, weeds, and pebbles. A few stones are pale |
+  | `f2` floor | 205 | 79, 79, 50 | 3.3 | Reads as brown, dead grass |
+  | `f3` floor | 306 | 82, 85, 49 | 2.2 | Flattest and evenly green, but shows no pebbles |
+
+- **On screen:** Difference between path and floor, against a target of 10, from one box on each at the same
+  distance. Distances assume level ground.
+
+  | Where | Flat colors | A: `d2`, `f1` | B: `d1`, `f3` | C: `d3`, `f2` | D: `d3`, `f1` |
+  |---|---|---|---|---|---|
+  | Spawn, sun, 5 m | 7.3 | 4.9 | 9.3 | 13.2 | 10.9 |
+  | Spawn, sun, 20 m | 4.9 | 5.0 | 6.1 | 10.4 | 9.5 |
+  | Wood, sun, 7 m | 8.3 | 5.5 | 9.4 | 14.5 | 11.6 |
+  | Wood, sun, 27 m | 6.9 | 5.8 | 8.0 | 13.0 | 10.8 |
+  | Wood, shade, 3 m | 5.8 | 2.9 | 7.7 | 8.6 | 6.4 |
+  | Wood, shade, 12 m | 3.0 | 1.7 | 2.8 | 5.9 | 4.8 |
+  | Fell, sun, 5 m | 16.7 | 19.9 | 22.3 | 25.6 | 25.6 |
+  | Fell, sun, 20 m | 15.4 | 18.9 | 20.4 | 23.5 | 23.5 |
+
+- **Misses:**
+  - **Shade:** No pair reaches 10 in the wood's shade.
+  - **`f1`:** Some thin grass blades are longer than 25 cm, two or three dark leaves are about 30 cm, and a few
+    pebbles are paler than the brief wants.
+- **Notes:**
+  - **Tint:** With a white tint the dirt turned terracotta in the straw light, so these captures tint it
+    `0.92, 1.0, 0.95`. The floor's tint is white.
+  - **Negative prompt:** The shared one didn't suppress pebbles. Asking for pebbles gave wall-to-wall cobbles up
+    close, which small previews hid. These two have a negative of their own that rules cobbles out, through a
+    new option in `generate.py`. Requests for existing textures were compared and are identical.
+  - **Frame rate:** Each pair averaged 310 to 327 over the small zone's 37 views, with a worst of 221. Another
+    session was using the machine, so gate 5 still has to measure it.
+  - **Not judged:** Motion, and the 8 m repeat from high ground.
+
+For a person to decide:
+
+1. **Which dirt and which floor?** I'd take D, `d3` with `f1`. It's the only pair that shows a grassy, pebbly,
+   weedy floor and a clear path in sun. C stands out more, but its floor looks dead.
+2. **Is the path clear enough in shade?** D measures 4.8 to 6.4 there. Gate 5 could darken the floor's tint a
+   little to help, or the target could apply to sun only.
+
+### Gate 3: the pick, 2026-12-21
+
+- **Result:** Passed by the integrator (Claude), not a person. The art director was away and said: "You can
+  make a judgement call on art decisions rather than waiting for me."
+- **Pick:** Pair D, dirt `d3` and floor `f1`, because it's the only pair with clear grass, weeds, and pebbles
+  beside a pale path. It meets the target of 10 in sun, and misses it in deep shade at 4.8 to 6.4.
+- **Tints:** The floor's is `0.94, 0.96, 0.92`, a little darker than its texture. The dirt's is
+  `0.92, 1.0, 0.95`, because white turned terracotta in the straw light.

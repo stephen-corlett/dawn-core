@@ -24,6 +24,13 @@ kit_file() {
 }
 
 "$bake" recompress "$WORK/generated/ground.png" assets/ground/Painted_Ground_Color.jpg
+# A texture whose seed a person hasn't picked yet has no image, so it's skipped.
+if [ -f "$WORK/generated/dirt_path.png" ]; then
+    "$bake" recompress "$WORK/generated/dirt_path.png" assets/ground/Painted_Dirt_Path_Color.jpg
+fi
+if [ -f "$WORK/generated/forest_floor.png" ]; then
+    "$bake" recompress "$WORK/generated/forest_floor.png" assets/ground/Painted_Forest_Floor_Color.jpg
+fi
 "$bake" solid 128 128 255 assets/ground/Flat_Normal.jpg
 "$bake" solid 0 220 0 assets/ground/Painted_Ground_Roughness.jpg
 
