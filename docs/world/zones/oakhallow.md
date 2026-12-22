@@ -273,6 +273,7 @@ models, so each group's first three are its batch.
 | 15 | Bell | The collar's lure | Sound | One swinging bell | 52 m by ear |
 | 16 | Town smoke | The first fell's second sight. Waits on the valley floor | Effect | 40 m column | 570 m, 61 pixels |
 | 17 | Hero oak | The tentpole. Waits on the oak spur | Signature | 120 m tall, 100 m crown, wedge 11 m wide | 1.8 km, and the wedge from 270 m |
+| 18 | Dirt path and forest floor | The path reads as man-made, and the floor as grassy, pebbly, and weedy | Forest biome | Two tiling ground textures, about 8 m a tile | Underfoot to the fog |
 
 Requests 15 and 16 can't start yet. No approved library offers sound, and `docs/assets.md` covers only
 textures for generated art. Smoke needs an effect that isn't built.
