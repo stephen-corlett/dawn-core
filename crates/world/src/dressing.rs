@@ -5,6 +5,7 @@
 
 use crate::shape::{Point, inside_outline, nearest_on, outline_edges, point};
 use crate::{PlacedProp, Solid, ZoneShape, terrain};
+use bevy::math::ops;
 use bevy::prelude::*;
 use serde::Deserialize;
 use std::collections::{HashMap, HashSet};
@@ -85,7 +86,7 @@ impl Air {
     /// 100 m to 9 km should feel the same all along it.
     pub fn towards(self, other: Self, share: f32) -> Self {
         let mix = |a: f32, b: f32| a + (b - a) * share;
-        let ratio = |a: f32, b: f32| a.powf(1.0 - share) * b.powf(share);
+        let ratio = |a: f32, b: f32| ops::powf(a, 1.0 - share) * ops::powf(b, share);
         Self {
             color: (
                 mix(self.color.0, other.color.0),

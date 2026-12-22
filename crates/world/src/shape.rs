@@ -3,6 +3,7 @@
 //! that a person can read and change. See docs/zone-pipeline.md.
 
 use crate::{Solid, terrain};
+use bevy::math::ops;
 use bevy::prelude::*;
 use serde::Deserialize;
 use std::collections::HashSet;
@@ -382,7 +383,7 @@ impl Site {
 impl SitePart {
     /// The circles that cover its ground: one, or a row along its longer side.
     pub fn footprint(&self) -> Vec<Solid> {
-        let (sin, cos) = self.turn.sin_cos();
+        let (sin, cos) = ops::sin_cos(self.turn);
         let (long, short, along) = if self.width >= self.depth {
             (self.width, self.depth, Vec2::new(cos, -sin))
         } else {
@@ -488,7 +489,7 @@ pub(crate) fn inside_outline(outline: &[Point], at: Vec2) -> bool {
 /// The yaw that faces from one point towards another. A yaw of zero faces north, which is -Z.
 pub fn yaw_towards(from: Vec2, to: Vec2) -> f32 {
     let along = to - from;
-    (-along.x).atan2(-along.y)
+    ops::atan2(-along.x, -along.y)
 }
 
 /// The point on a line segment nearest to another point.
