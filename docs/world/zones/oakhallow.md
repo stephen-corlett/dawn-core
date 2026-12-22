@@ -73,8 +73,8 @@ Gate 1, passed. This is premise D, the half-cut oak, changed as the Decisions sa
 ## Skeleton
 
 Gate 2, laid out again on 2026-12-22 from the enemies outward. The integrator (Claude) did it, because a
-person asked for it to be solved independently. The gate log entry of that date says why, and older
-entries use older positions.
+person asked for it to be solved independently, and a person has since passed the layout. The gate log
+entries of that date say why, and older entries use older positions.
 
 It's still layout 2, the bent valley. What changed is that nothing useful was more than a walk past
 empty ground, so the empty ground came out, and the troubles went in. Positions are in meters, with x
@@ -1933,5 +1933,13 @@ Also: stumps are bright orange, where the premise says grey. Fog switches within
   and three scenes sat on steep ground or in a path. All were fixed and captured again.
 - **Known misses:** The two walks and the blocked share in Targets. `zone-check` can't see trees, so what it
   counts as in view may be behind one.
-- **Not done:** Nobody has walked it, blind or otherwise. No creature stands in it, so how crowded it feels
-  with enemies is unproven.
+- **Not done:** Nobody had walked it when this was written. No creature stands in it, so how crowded it
+  feels with enemies is unproven.
+
+### Gate 2: zone-design, the layout round its enemies, 2026-12-22
+
+- **Result:** Passed, by the design director
+- **Evidence:** Asked whether the layout felt right when they walked it, they answered "Feels right".
+- **What that covers:** The layout. They didn't comment on the judgement calls above, so those stand unless
+  overruled. The misses in Targets still stand.
+- **Not covered:** Gate 7, a new blind walk, and how the zone feels with creatures in it.
