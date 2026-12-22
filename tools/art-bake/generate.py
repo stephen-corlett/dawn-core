@@ -1,5 +1,8 @@
 """Generates each tiling texture in a recipe through a local ComfyUI, skipping finished ones.
 
+A texture with no seed yet is skipped until a person picks one of its candidates. A texture can have a
+negative prompt of its own, in place of the recipe's.
+
 Usage: generate.py <recipe.json> <output folder> <ComfyUI output folder>
 """
 import json
@@ -38,7 +41,7 @@ def workflow(recipe, texture, prefix):
         },
         "4": {
             "class_type": "CLIPTextEncode",
-            "inputs": {"text": recipe["negative"], "clip": ["1", 1]},
+            "inputs": {"text": texture.get("negative", recipe["negative"]), "clip": ["1", 1]},
         },
         "5": {
             "class_type": "EmptyLatentImage",
@@ -89,6 +92,9 @@ def main():
     comfy_output = Path(sys.argv[3])
     out.mkdir(parents=True, exist_ok=True)
     for name, texture in recipe["textures"].items():
+        if texture["seed"] is None:
+            print(f"{name} has no seed yet", file=sys.stderr)
+            continue
         target = out / f"{name}.png"
         if target.exists():
             continue

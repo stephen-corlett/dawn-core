@@ -6,6 +6,20 @@ You need Rust, `just`, `cargo-nextest`, and `cargo-llvm-cov`. On Windows, you al
 need the Visual Studio C++ build tools. `rust-toolchain.toml` selects the Rust version
 and its components.
 
+`just check` also needs `bevy_lint`, which finds Bevy-specific mistakes. Its support for Bevy
+0.20 isn't in a release yet, so install the commit that CI uses, with the nightly toolchain it's
+built on:
+
+```bash
+rustup toolchain install nightly-2026-05-28 --profile minimal --component rustc-dev --component llvm-tools
+```
+
+```bash
+rustup run nightly-2026-05-28 cargo install --git https://github.com/TheBevyFlock/bevy_cli.git --rev faedd026f29c7a6e73a769b2fec3e32401c8e887 --locked bevy_lint
+```
+
+Then start the game:
+
 ```bash
 just dev
 ```

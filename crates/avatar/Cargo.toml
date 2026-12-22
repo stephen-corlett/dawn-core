@@ -21,5 +21,6 @@ sandbox_kit.workspace = true
 workspace = true
 
 [[example]]
-name = "sandbox"
+name = "avatar_sandbox"
+path = "examples/sandbox.rs"
 required-features = ["client"]

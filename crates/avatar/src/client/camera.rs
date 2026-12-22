@@ -18,6 +18,8 @@ pub struct CameraConfig {
     pub radians_per_pixel: f32,
     /// How far one notch of the scroll wheel zooms.
     pub zoom_per_notch: f32,
+    /// Which way the camera faces first. Zero faces north, and turning right makes this negative.
+    pub start_yaw: f32,
     pub start_distance: f32,
     pub min_distance: f32,
     pub max_distance: f32,
@@ -55,12 +57,15 @@ impl Plugin for CameraPlugin {
         app.insert_resource(self.config);
         app.init_resource::<MoveHeading>();
         app.add_systems(PostStartup, adopt_camera);
+        // Movement ticks read which way the camera faces, so it turns before they run. It
+        // follows the player afterwards, once they've moved.
         app.add_systems(
-            Update,
-            (grab_cursor, turn_camera, follow_local_player)
+            RunFixedMainLoop,
+            (grab_cursor, turn_camera)
                 .chain()
-                .in_set(AvatarSystems::Present),
+                .in_set(RunFixedMainLoopSystems::BeforeFixedMainLoop),
         );
+        app.add_systems(Update, follow_local_player.in_set(AvatarSystems::Present));
     }
 }
 
@@ -71,7 +76,7 @@ fn adopt_camera(
     cameras: Query<Entity, With<Camera3d>>,
 ) {
     let camera = ThirdPersonCamera {
-        yaw: 0.0,
+        yaw: config.start_yaw,
         pitch: config.start_pitch,
         distance: config.start_distance,
         current_distance: config.start_distance,
@@ -178,6 +183,7 @@ mod tests {
         orbit_button: MouseButton::Right,
         radians_per_pixel: 0.01,
         zoom_per_notch: 1.0,
+        start_yaw: 0.0,
         start_distance: 6.0,
         min_distance: 2.0,
         max_distance: 10.0,
@@ -190,6 +196,10 @@ mod tests {
         ground_clearance: 0.5,
     };
     const FRAME: Duration = Duration::from_millis(16);
+
+    /// Which way was forward when a tick ran.
+    #[derive(Resource, Default)]
+    struct HeadingAtTick(f32);
 
     /// Ground far above everything else.
     struct HighGround;
@@ -220,6 +230,7 @@ mod tests {
     fn run_frames(app: &mut App, frames: u32) {
         for _ in 0..frames {
             app.world_mut().resource_mut::<Time>().advance_by(FRAME);
+            app.world_mut().run_schedule(RunFixedMainLoop);
             app.world_mut().run_schedule(Update);
         }
     }
@@ -320,6 +331,26 @@ mod tests {
             });
         });
 
+        given("a game that starts the camera facing east", || {
+            let mut app = App::new();
+            app.add_plugins(CameraPlugin {
+                config: CameraConfig {
+                    start_yaw: -FRAC_PI_2,
+                    ..CONFIG
+                },
+            });
+
+            when("it starts", || {
+                app.world_mut().run_schedule(PostStartup);
+                app.world_mut().flush();
+                let camera = state(&mut app);
+
+                test("the camera faces that way", || {
+                    assert_eq!(camera.yaw, -FRAC_PI_2);
+                });
+            });
+        });
+
         given("a sandbox that already made a camera", || {
             let mut app = App::new();
             app.add_plugins(CameraPlugin { config: CONFIG });
@@ -371,6 +402,26 @@ mod tests {
 
                 test("forward now means where the camera faces", || {
                     assert_eq!(app.world().resource::<MoveHeading>().0, -1.0);
+                });
+            });
+
+            when("they drag right in a frame that also runs a tick", || {
+                app.init_resource::<HeadingAtTick>();
+                app.add_systems(
+                    FixedUpdate,
+                    |heading: Res<MoveHeading>, mut seen: ResMut<HeadingAtTick>| {
+                        seen.0 = heading.0;
+                    },
+                );
+                app.add_systems(
+                    RunFixedMainLoop,
+                    (|world: &mut World| world.run_schedule(FixedUpdate))
+                        .in_set(RunFixedMainLoopSystems::FixedMainLoop),
+                );
+                drag_mouse(&mut app, Vec2::new(100.0, 0.0));
+
+                test("the tick already uses the new heading", || {
+                    assert_eq!(app.world().resource::<HeadingAtTick>().0, -1.0);
                 });
             });
 

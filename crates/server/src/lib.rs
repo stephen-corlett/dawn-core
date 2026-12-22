@@ -2,6 +2,7 @@
 //! plugins and owns player connections. Game rules belong in game module crates.
 
 pub mod config;
+pub mod failures;
 pub mod network;
 
 use bevy::app::ScheduleRunnerPlugin;
@@ -12,9 +13,8 @@ use config::ServerConfig;
 use core::time::Duration;
 use foundation::net::tick_duration;
 use lightyear::prelude::server::ServerPlugins;
-use movement::Surface;
 use movement::server::MovementServerPlugin;
-use protocol::{ProtocolPlugin, forest, movement_config};
+use protocol::{Ground, ProtocolPlugin};
 
 /// How long the main loop sleeps between updates, so an idle server doesn't
 /// spin a CPU core.
@@ -23,6 +23,13 @@ const LOOP_WAIT: Duration = Duration::from_millis(5);
 /// Builds the server without starting it, so tests can step it by hand.
 pub fn build_app(config: ServerConfig) -> App {
     let mut app = App::new();
+    add_server(&mut app, config).expect("the zone can be loaded");
+    app
+}
+
+/// Adds the whole server to an app, or explains why its zone can't be loaded.
+pub fn add_server(app: &mut App, config: ServerConfig) -> Result<(), String> {
+    let ground = Ground::load(config.zone_file.as_deref())?;
     app.add_plugins((
         MinimalPlugins.set(ScheduleRunnerPlugin::run_loop(LOOP_WAIT)),
         TransformPlugin,
@@ -33,13 +40,15 @@ pub fn build_app(config: ServerConfig) -> App {
         tick_duration: tick_duration(),
     });
     app.add_plugins(ProtocolPlugin);
-    let movement = movement_config();
     app.add_plugins((
         MovementServerPlugin {
-            config: movement,
-            surface: Surface(forest(&movement)),
+            config: ground.movement_config(),
+            surface: ground.surface(),
         },
-        network::ServerNetworkPlugin { config },
+        network::ServerNetworkPlugin {
+            config,
+            start: ground.start(),
+        },
     ));
-    app
+    Ok(())
 }

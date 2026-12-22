@@ -57,17 +57,20 @@ pub struct MovementConfig {
 
 /// An entity's position in the world. The server owns the true value.
 #[derive(Component, Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Reflect, Default)]
+#[reflect(Component, Default)]
 #[require(VerticalSpeed, Dodge, Sneaking)]
 pub struct PlayerPosition(pub Vec3);
 
 /// How fast an entity is rising or falling. It's zero while standing on the ground.
 #[derive(Component, Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Reflect, Default)]
+#[reflect(Component, Default)]
 pub struct VerticalSpeed(pub f32);
 
 /// An entity's dodge roll: a fast lunge, a slow roll-out, and then a slowed recovery. The
 /// player can't steer until recovery, so committing to a roll carries a risk. Anything
 /// that rewards a well-timed roll can end recovery early by clearing `recovery_secs`.
 #[derive(Component, Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Reflect, Default)]
+#[reflect(Component, Default)]
 pub struct Dodge {
     /// Where the roll is heading on the XZ plane.
     pub direction: Vec2,
@@ -100,6 +103,7 @@ impl Dodge {
 /// Whether an entity is moving in a crouch. Nothing about its position shows this, so
 /// other players need it sent to them.
 #[derive(Component, Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Reflect, Default)]
+#[reflect(Component, Default)]
 pub struct Sneaking(pub bool);
 
 /// The direction "forward" points for local input, as radians around the up axis.

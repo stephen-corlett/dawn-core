@@ -3,6 +3,7 @@
 //! art-bake recompress <image> <out jpg>
 //! art-bake solid <red> <green> <blue> <out jpg>
 //! art-bake leaves <leaf png> <tiling image> <tiles> <detail strength> <rim strength> <out png>
+//!     [<red> <green> <blue>]
 //! art-bake triplanar <in gltf> <in bin> <out gltf> <out bin> <tiling image> <meters per tile>
 //!     <size> <color uri> <out image>
 
@@ -235,9 +236,19 @@ fn write_jpg(image: &RgbImage, path: &str) {
         .unwrap();
 }
 
+/// Paints generated brushwork into the kit's leaves, keeping their shapes and alpha exactly. With a
+/// color, each leaf takes that color in place of the kit's, at the kit's brightness relative to its
+/// mean, so the kit's painted shading stays and the mean comes out near the color.
 fn leaves(args: &[&str]) {
+    let (args, color) = match args {
+        [rest @ .., red, green, blue] if rest.len() == 6 => {
+            let color = [red, green, blue].map(|c| c.parse::<f32>().unwrap());
+            (rest, Some(color))
+        }
+        _ => (args, None),
+    };
     let [painted, scan_color, tiles, detail_strength, rim_strength, out] = args else {
-        panic!("leaves needs 6 arguments");
+        panic!("leaves needs 6 arguments, and optionally a red, green, and blue after them");
     };
     let tiles: u32 = tiles.parse().unwrap();
     let detail_strength: f32 = detail_strength.parse().unwrap();
@@ -252,6 +263,13 @@ fn leaves(args: &[&str]) {
     let coverage = GrayImage::from_fn(size, size, |x, y| Luma([image.get_pixel(x, y).0[3]]));
     let coverage = blur(&coverage, 22.0);
 
+    let opaque: Vec<f32> = image
+        .pixels()
+        .filter(|p| p.0[3] > 0)
+        .map(|p| luma([p.0[0], p.0[1], p.0[2]]))
+        .collect();
+    let mean = opaque.iter().sum::<f32>() / opaque.len().max(1) as f32;
+
     for (x, y, pixel) in image.enumerate_pixels_mut() {
         let [r, g, b, a] = pixel.0;
         if a == 0 {
@@ -260,8 +278,12 @@ fn leaves(args: &[&str]) {
         let i = (y * size + x) as usize;
         let inner = ((coverage.get_pixel(x, y).0[0] as f32 / 255.0 - 0.5) * 2.0).clamp(0.0, 1.0);
         let scale = (1.0 + detail_strength * (bright[i] - 1.0)) * (1.0 + rim_strength * (0.5 - inner));
-        let shade = |c: u8| ((c as f32 * scale).clamp(0.0, 255.0) as u8) & 0xFC;
-        pixel.0 = [shade(r), shade(g), shade(b), a];
+        let base = match color {
+            Some(color) => color.map(|c| c * luma([r, g, b]) / mean),
+            None => [r, g, b].map(f32::from),
+        };
+        let shade = |c: f32| ((c * scale).clamp(0.0, 255.0) as u8) & 0xFC;
+        pixel.0 = [shade(base[0]), shade(base[1]), shade(base[2]), a];
     }
     let file = fs::File::create(out).unwrap();
     PngEncoder::new_with_quality(file, CompressionType::Best, PngFilter::Adaptive)

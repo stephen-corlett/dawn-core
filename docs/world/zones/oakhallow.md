@@ -70,98 +70,102 @@ Gate 1, passed. This is premise D, the half-cut oak, changed as the Decisions sa
 
 Gate 2. Each entry has a position, and a reason it's there.
 
-This is layout 2, the bent valley, after the fixes in the gate log. Positions are in meters, with x
-east and y north, and heights are ground height. Everything here is a paper plan until gate 3.
+This is layout 2, the bent valley, after the fixes in the gate log, at 60% of its first size. Positions
+are in meters, with x east and y north, and heights are ground height. Gate log entries from before the
+scaling use the old numbers. Everything past the gate 3 slice is a paper plan.
 
 ![Map of Oakhallow's bent valley, with places, routes, and blocked land](oakhallow-skeleton.png)
 
 - **Way in and way out:**
-  - **Way in:** Swineherd's home, 640, 1150, ground 54. It's the valley's dead top end, where the
-    wood was never worth hauling from, and about 160 m short of the walkable ground farthest from
+  - **Way in:** Swineherd's home, 384, 690, ground 53. It's the valley's dead top end, where the
+    wood was never worth hauling from, and about 100 m short of the walkable ground farthest from
     the city.
-  - **Way out:** Shut gate, 5650, 6340, ground 88, where the log road meets the palisade. The road
+  - **Way out:** Shut gate, 3390, 3804, ground 75, where the log road meets the palisade. The road
     runs on to the city past it. The gate stays shut until there's a city to open it onto, so a
     player turns back or recalls here. It's barred, not planked, so the city still shows through it.
-  - **The brow:** 5650, 6258, ground 95. The top of the rise, at its lowest point, which is why the
-    road crosses here. The road climbs 57 m from the foot of the climb, 5620, 5780, ground 38, where
-    it leaves the wood. The rise hides the city from the road until about 40 m short of the top.
-  - **Crown palisade:** 5 m tall, running 1.9 km from 4800, 6468 through the gate to 6700, 6423, as
-    the zone's north edge. It stands about 80 m past the crest, on the far slope, because a fence on
-    the crest would hide the city from the brow. A player can reach about 920 m of it, and the rest
+  - **The brow:** 3390, 3755, ground 77. The top of the rise, at its lowest point, which is why the
+    road crosses here. The road climbs 35 m from the foot of the climb, 3372, 3468, ground 42, where
+    it leaves the wood. The rise hides the city from the road until about 25 m short of the top.
+  - **Crown palisade:** 5 m tall, running 1.1 km from 2880, 3881 through the gate to 4020, 3854, as
+    the zone's north edge. It stands about 50 m past the crest, on the far slope, because a fence on
+    the crest would hide the city from the brow. A player can reach about 550 m of it, and the rest
     backs blocked land. The gate log has the proposed reason for who built it.
-  - **The city:** 5900, 7700, ground 70, outside the zone, the way the road runs.
-- **Tentpole:** Great oak, 4380, 2820, ground 172, 120 m tall. It stands on the end of the spur in
-  the valley's elbow, about 120 m above the floor. It was the hardest to reach, so it was cut last.
+  - **The city:** 3640, 5197, outside the zone, the way the road runs. It keeps its size, and its
+    1.5 km from the brow, because it's a place of its own.
+- **Tentpole:** Great oak, 2628, 1692, ground 123, 120 m tall. It stands on the end of the spur in
+  the valley's elbow, about 75 m above the floor. It was the hardest to reach, so it was cut last.
   The hilltop is cleared, apart from a belt of wood on its low east flank that keeps the city hidden
   until a player is on high ground.
 - **Major landmarks:**
-  - **Felling camp:** 6200, 1650, ground 97. In a side valley at the bend, by the road, and read by
+  - **Felling camp:** 3720, 990, ground 79. In a side valley at the bend, by the road, and read by
     an 80 m column of smoke.
-  - **Stump knoll:** 3500, 1030, ground 142. A hill about 92 m above the valley floor, stripped to
+  - **Stump knoll:** 2100, 618, ground 105. A hill about 55 m above the valley floor, stripped to
     its foot. It breaks the long view down the first leg, and is the town's second lure.
-  - **Cross-spur:** 5620, 4500, ground 121, with 15 m trees. It hides the city from the valley floor
+  - **Cross-spur:** 3372, 2700, ground 92, with 15 m trees. It hides the city from the valley floor
     and the camp, and bends the north leg. The road runs straight at its nose first, so it ends the
     view along the road.
-- **Settlements:** Main town, 2300, 1200, ground 38. It's in a fold off the first leg, on a brook,
-  below the first fell, and read by a 40 m column of smoke. Its fields run east to the knoll.
+- **Settlements:** Main town, 1380, 720, ground 43. It's in a fold off the first leg, on a brook,
+  below the first fell, and read by a 40 m column of smoke. Its fields run east to the knoll. Its
+  level ground kept its full size in the scaling, so the town has as much room as it did.
 - **Other places:**
-  - **First fell:** 1620, 1860, ground 68. Where the path out of the wood first opens.
-  - **Upper fell crest:** 3200, 2240, ground 65. The top of the walk along the spur's south flank.
-  - **The bend:** 5100, 1800, ground 50. A log yard, where hauling from the first leg turned north.
-  - **The landing:** 5560, 3400, ground 43. A clearing with rotting log stacks, where the track from
+  - **First fell:** 972, 1116, ground 60. Where the path out of the wood first opens.
+  - **Upper fell crest:** 1920, 1344, ground 59. The top of the walk along the spur's south flank.
+  - **The bend:** 3060, 1080, ground 50. A log yard, where hauling from the first leg turned north.
+  - **The landing:** 3336, 2040, ground 46. A clearing with rotting log stacks, where the track from
     the oak meets the log road.
 - **Regions:** All kits are the ones named in [the atlas](../atlas.md).
   - **Back wood:** Dim and close. Forest biome, on leaf litter and worn path.
   - **Upper fells:** Bright, with grey stumps and bramble on the spur's south flank, and again on the
     bare rise up to the brow. Fell biome.
   - **Valley floor:** Town, fields, knoll, and camp. Rural human culture, with fell ground around
-    the knoll and camp. It ends at the narrows, about 400 m north of the bend.
+    the knoll and camp. It ends at the narrows, about 240 m north of the bend.
   - **Oak spur:** Cleared and bright, with the belt of wood on its east side. Oakhallow signature.
   - **Log road:** One long wood, with deep ruts down its cut, ending where the wood stops at the foot
     of the bare rise. Forest biome.
 - **Routes:** Both pass the town and meet at the landing.
   - **Natural route:** Home, first fell, town, upper fell, oak, the landing, the brow, shut gate.
-    10.0 km, 25.9 minutes. The longest stretch in one region is 3.5 km, on the log road.
+    6.0 km, 15.5 minutes. The longest stretch in one region is 2.1 km, on the log road.
   - **Round the bend:** Home, first fell, town, the bend, the landing, the brow, shut gate, without
-    climbing to the oak. 10.3 km, 26.7 minutes. The longest stretches in one region are 3.7 km of
-    valley floor and 4.3 km of log road, which misses the bible's 3.8 km. The gate log says what
-    fixes it. A player on this route first sees the city from the brow.
-  - **Side trip:** The bend to the camp and back is 2.2 km, in the valley floor.
+    climbing to the oak. 6.2 km, 16.0 minutes. The longest stretches in one region are 1.3 km of
+    valley floor and 2.6 km of log road. A player on this route first sees the city from the brow.
+  - **Side trip:** The bend to the camp and back is 1.3 km, in the valley floor.
 
 | Natural route leg | Length | Time |
 |---|---|---|
-| Home to first fell | 1.4 km | 3:38 |
-| First fell to main town | 1.0 km | 2:43 |
-| Town to upper fell | 1.5 km | 3:56 |
-| Up the spur to the oak | 1.7 km | 4:19 |
-| Down to the road | 1.3 km | 3:20 |
-| Log road to the gate | 3.1 km | 7:58 |
+| Home to first fell | 0.8 km | 2:11 |
+| First fell to main town | 0.6 km | 1:38 |
+| Town to upper fell | 0.9 km | 2:22 |
+| Up the spur to the oak | 1.0 km | 2:36 |
+| Down to the road | 0.8 km | 2:00 |
+| Log road to the gate | 1.8 km | 4:47 |
 
-- **Blocked land:** 57.0% of a 32.5 km² footprint, about 6.9 by 6.3 km. The old wood fills the spur,
+- **Blocked land:** 56.8% of an 11.7 km² footprint, about 4.1 by 3.8 km. The old wood fills the spur,
   dark and thick with deadfall. Scarps run along the south and east, so the valley sides rise on both
   hands. The palisade closes the north edge, and it's the only barrier here that's plainly a wall.
-  The old wood and scarps aren't walls yet, as the gate log explains, so gate 3 has to make them so.
 - **Sight graph:** Sizes are at 720p. Anything under 35 pixels is a glimpse, and nothing relies on it.
-  - **Home:** Nothing far. Bells, path, light.
-  - **First fell:** The oak, 35 pixels at 2.9 km, and town smoke, 37 pixels at 950 m. A glimpse of the
-    knoll, 32 pixels at 2.1 km.
-  - **Main town:** The knoll, 55 pixels at 1.2 km, and the oak, 39 pixels.
-  - **Upper fell crest:** The oak, 77 pixels, and the knoll, 35.5 pixels at 1.2 km.
-  - **Oak hill, south side:** The knoll, 41 pixels at 1.9 km, and camp smoke, 35 pixels at 2 km.
-  - **Oak crest:** The city, 175 by 11 pixels at 5 km, and the cross-spur, 36 pixels at 1.9 km. The
-    city only shows from the oak's hill, on ground at 95 m or higher, and from the top of the rise.
-  - **The bend:** The oak, 80 pixels, camp smoke, 63 pixels at 1.1 km, and the road running north.
-  - **Felling camp:** The oak, 48 pixels. It's the end of a side valley.
-  - **The landing:** The cross-spur, 48 pixels at 1.1 km, and the oak, 77 pixels, with the road
+  These come from the calibration slice and the paper model. Run `just zone-check` for today's.
+  - **Home:** Nothing far, once the wood stands. On bare ground the oak shows at 42 pixels, so gate 5's
+    trees have to hide it. Bells, path, light.
+  - **First fell:** The oak, 59 pixels at 1.8 km, town smoke, 61 pixels at 570 m, and the knoll, 39
+    pixels at 1.2 km.
+  - **Main town:** The oak, 66 pixels, and the knoll, 57 pixels at 730 m.
+  - **Upper fell crest:** The oak, 130 pixels, and the knoll, 64 pixels at 750 m.
+  - **Oak hill, south side:** The knoll, 42 pixels at 1.1 km, and camp smoke, 58 pixels at 1.2 km.
+  - **Oak crest:** The city, 244 by 15 pixels at 3.6 km, and the cross-spur, 39 pixels at 1.2 km. The
+    city only shows from the oak's hill and from the top of the rise, apart from a 1-pixel sliver on
+    the road's north leg.
+  - **The bend:** The oak, 136 pixels, camp smoke, 104 pixels at 670 m, and the road running north.
+  - **Felling camp:** The oak, 80 pixels. It's the end of a side valley.
+  - **The landing:** The cross-spur, 45 pixels at 660 m, and the oak, 129 pixels, with the road
     running south. A player coming down from the oak has the cross-spur and that open road.
-  - **Log road, first 590 m:** The cross-spur straight ahead, 39 to 63 pixels.
-  - **Log road, round the nose:** Enclosed for about 480 m. The next thing is the road itself.
-  - **Log road, 1.3 km to the foot of the climb:** Glimpses of the rise, then the rise at 45 pixels
-    or more for the last 530 m.
-  - **The climb:** The rise, 101 pixels from the foot and up to 120, and nothing past it.
-  - **The brow:** The city, 594 by 36 pixels at 1.5 km, all of it, and the top of the palisade, 37
-    pixels at 72 m, across the view. Both come into view in the last 40 m of the climb.
-  - **Shut gate:** The city through the bars, 624 by 37 pixels at 1.4 km. It can't be walked to, so
+  - **Log road, first 350 m:** The cross-spur straight ahead.
+  - **Log road, round the nose:** Enclosed for about 290 m. The next thing is the road itself.
+  - **Log road, 780 m to the foot of the climb:** Glimpses of the rise, then the rise at 45 pixels or
+    more for the last 320 m.
+  - **The climb:** The rise, 97 pixels from the foot, and nothing past it.
+  - **The brow:** The city, 594 by 36 pixels at 1.5 km, all of it, and the palisade, about 100 pixels
+    at 43 m, across the view.
+  - **Shut gate:** The city through the bars, 612 by 37 pixels at 1.4 km. It can't be walked to, so
     this is the end of the zone.
 
 ## Sites
@@ -170,18 +174,124 @@ Gate 4. One row per site or vignette.
 
 | Name | Region | Kind | Lures from | Reward | Story it shows | Quest it starts |
 |---|---|---|---|---|---|---|
+| The swineherd's holding | Back wood | Site | The spawn point, with the house 28 degrees left of the path and the pen on the right | Knowing what she lost, and that the way on is the way it went | A house with someone in it, and a pen burst from inside at the corner facing the path | The lost sow |
+| The torn collar | Back wood | Vignette | The path 52 m short of it, by the sound of a bell swinging, since the wood hides anything far | Proof the path is the right way | Something heavy ran up the path, caught on a snag, and tore free | None. It's a step on the lost sow |
+| The smokehouse | Back wood | Site | The path 78 m short of it, by a chimney in a gap of light, 55 m to the left | A first look at how little is left, and a second thread | Its door forced and its bar snapped, with dropped sacks trailing back to the path | Who forced the smokehouse |
+| The rooted ground | Back wood | Vignette | The path 59 m short of it, where the ground starts to climb | The first sense of how big the pigs have grown | Long furrows, past a trunk rubbed bare at shoulder height | None. It's a step on the lost sow |
+| The last stump | Back wood | Vignette | The path 59 m short of it, by the light at the wood's edge | The reason for the bright, empty hillside ahead | A last stump and a trunk cut and left, beside an oak marked for felling and never cut | None |
+
+The Reward column says only what a player gets from going and looking. No item, spawn, or quest reward
+is named here, because the repository is public.
+
+The bible's "from 200 m" doesn't apply here, because "Forest is enclosed" does. Every lure in the back
+wood works from under 85 m, inside today's forest fog, and uses light, sound, or the path.
+
+The integrator placed the rest on 2026-12-21, after a person asked for a finished zone and delegated
+the art decisions. Nobody has signed them off. The distance is how far off a player first sees each.
+
+| Name | Region | Kind | First seen | Story it shows |
+|---|---|---|---|---|
+| Oakhallow town | Valley floor | Site | 117 m | The hub: a square with a well under a meeting hall, fifteen roofs, and smoke from every hearth that still has something to cook. Two stalls stand nearly bare, so a player sees the hunger before anyone says it |
+| The seed fields | Valley floor | Site | 107 m | The last seed in the valley, fenced with everything they had. One corner is rooted up from outside, by something that went under the rails |
+| The gang's leavings | Upper fells | Vignette | 43 m | The first thing on the first fell: good oak cut, stacked, and left to rot for three years. Someone wanted this very badly, and then didn't |
+| The seed patch | Upper fells | Vignette | 53 m | A family's patch among the stumps, fenced to the knee and rooted to the middle. The pigs reach even this far up |
+| The crest camp | Upper fells | Vignette | 47 m | A cold fire and a lean-to at the top of the walk, where children gathering acorns wait for each other. One basket's worth is spilled and nobody has come back for it |
+| The knoll's lookout | Stump knoll | Vignette | 44 m | From the top the whole valley shows, and someone has been using it: a lean-to turned to watch the town road |
+| The byre nobody rebuilt | Valley floor | Vignette | 134 m | A byre with its fence pushed flat, all of it one way. The pigs came down off the knoll side and went through, and the family took what was left to town |
+| The shuttered farm | Valley floor | Site | 201 m | A farm with its shutters closed and its wall kept up. They meant to come back, so the hay's stacked and the cart is under cover |
+| The sledge | Upper fells | Vignette | 81 m | A sledge of squared oak that slid back down the hill and stopped here. The ropes were cut, not snapped |
+| The bogged wagon | Valley floor | Vignette | 44 m | A timber wagon with a wheel off, still loaded, because the oxen went to the war with the men |
+| The bend farm | Valley floor | Site | 90 m | The last farm on the valley floor. Its barn is empty and its door is barred, but there's smoke, so someone is watching from inside |
+| The log yard | Valley floor | Site | 87 m | Where the hauling turned north: stacks, a crane, and a saw pit, all stopped in the middle of a day |
+| The felling camp | Felling camp | Site | 120 m | Rows of slack tents round one live fire. Deserters from the gang live here on what they take from the hamlets, and the sacks by the biggest tent have the town's knots in them |
+| The wound | Oak spur | Site | 98 m | The wedge they cut before they marched, big enough to stand a house in, with the scaffold still against it. People leave sacks under it, because the tree still drops acorns |
+| The landing stacks | Log road | Site | 52 m | Six years of an oak wood's growth, stacked by the road and gone soft. Moss has taken the ends |
+| The old boundary | Upper fells | Vignette | 48 m | A field wall older than the road, broken through where the road was driven. The hamlets' land used to run this far |
+| The last look back | Oak spur | Vignette | 49 m | A bench somebody carried up, turned to the valley they came from. It's the end of the fells, and the first step under the oak |
+| The acorn children's cart | Oak spur | Vignette | 52 m | A child's cart by the track, half full of acorns, and small sacks set in a row. Nobody's here. A drag mark crosses the track below it |
+| The charcoal burner's | Log road | Site | 71 m | A lean-to beside a clamp of smoking earth. Whoever tends it keeps out of sight, but the fire's been fed today |
+| The bell tree | Log road | Vignette | 169 m | Where the road goes in under the trees, people have hung what's left of their herds: collars and bells, one for each pig that walked in and didn't walk out |
+| The wrong-way scarecrow | Stump knoll | Vignette | 64 m | A scarecrow on a bare hill with nothing to guard. It faces the town, and from the top of the knoll it looks like a sentry |
+| The spilled load | Log road | Vignette | 71 m | A load that got away from its team on the last of the hill. The trunks lie where they rolled, and one of them went through the wall at the bottom |
+| The split pine | Log road | Vignette | 43 m | A pine split top to root, and the brush round it flattened one way. It's the first sign on the road that something big comes through here |
+| The lost wagon | Log road | Vignette | 30 m | A trader's cart on its shafts across the ditch, with the goods pulled out and the traces chewed through. Something took the ox and left everything else |
+| Where it sleeps | Log road | Site | 45 m | Trees flattened outward from a hollow as wide as a barn, under the spur's nose. The drag marks end here |
+| The crown's milestones | Log road | Vignette | 85 m | Two marked trunks set up as gateposts where the road leaves the narrows, with the crown's mark cut deep. They're the only thing on the road that's been looked after |
+| The snapped team | Log road | Vignette | 62 m | A wagon that got this far with its load and no farther. Its shafts are bitten through |
+| The tally post | Last rise | Vignette | 67 m | The first of the crown's posts along the road, with marks for every load that passed. The last week has only three |
+| The tally fence | Last rise | Site | 45 m | The crown's fence, built to count its oak out, and barred from the city's side. People have waited here. The city shows through the bars, and it's no use to anybody |
 
 ## Quests
 
 Gate 4. Only the hook: where it starts, and which existing places it uses. Rewards, spawns, and
 anything else clients must never see stay out of this file, because the repository is public.
 
+| Hook | Source | Starts at | Uses | Thread |
+|---|---|---|---|---|
+| The lost sow | NPC at her home | The swineherd's holding | The torn collar, the rooted ground, and the first fell, where the trail leaves the wood | Hunger |
+| Who forced the smokehouse | Situation, found by exploring | The smokehouse | The dropped sacks, then the first fell and the main town, where the question can be asked | Theft |
+| Seed for spring | NPC in the square | Oakhallow town | The seed fields and the seed patch, both rooted up from outside | Hunger |
+| Whose sacks are these | Situation, found by exploring | The knoll's lookout | The felling camp, where the sacks have the town's knots in them | Theft |
+| The empty yards | NPC at the bend farm | The bend farm | The byre nobody rebuilt and the shuttered farm | Hunger |
+| Late with the acorns | NPC under the oak | The wound | The crest camp and the acorn children's cart | Creatures |
+| What took the ox | Situation, found by exploring | The lost wagon | The bell tree, the split pine, the snapped team, and where it sleeps | Creatures |
+
+The integrator proposed the last five. They wait for a person, and for the NPC and quest modules.
+
+- **Directions a person would give:** "She went up the path towards the light." The pen, the collar, and
+  the furrows all lie along that way, so nothing needs a marker.
+- **A stuck player:** Each hook stands alone. A player stuck on the sow has the smokehouse's question,
+  which leads to the town rather than the fells, and the hub's threads are there after that. The wood
+  has one way out, so both threads pass the first fell, and it's where they first go separate ways.
+- **Not used:** The notice board in the square has pictures on it, and no quest yet.
+
 ## Dressing
 
-Gate 5.
+Gate 5. Every region is dressed, in `dressing.ron`, which gives each one's reason. A person chose the
+straw haze, the thinned shrubs, the dirt path, and the grassy floor. The integrator chose the rest.
 
-- **Kits:** Which ones, and which are new. Each new kit or asset gets an art brief.
-- **Art briefs:** Links to each one in `docs/art/briefs/`.
+- **Kits:** `common` (building materials), `rural_human` (buildings and farm things), `fell` (what the
+  gangs left), and `oakhallow` (the oak, the fence, the city, and the beast's marks). Models are built by
+  `tools/art-bake/kit`.
+- **Regions:** The back wood, felling camp, stump knoll, upper fells, valley floor, oak spur, log road, and
+  last rise are walked. The thicket, old wood, and country around are only seen.
+- **The thicket:** Bramble and fallen trunks, 26 m deep, where the old wood starts. It tells a player from a
+  distance that there's no way through, so blocked land never looks open.
+- **Lures:** Nothing tall grows within 7.5 m of the line between a site and where it's first seen. Small
+  sites off the path have a worn trail to them.
+- **Scatter:** Shrubs and tall grass are sparse and small, so fights have room.
+- **Mood:** Open air `(0.79, 0.72, 0.58)` from 150 m to 8 km, and wood air `(0.68, 0.62, 0.46)` from 14 to
+  190 m. It's the straw a person chose, brightened by the integrator, because shadows were crushing to
+  black. The log road's air is greyer and closer.
+
+### Art requests
+
+Each is a starting point for `art-integration`. A new kit starts with a calibration batch of three
+models, so each group's first three are its batch.
+
+| # | Request | Purpose | Kit | Size | Seen from |
+|---|---|---|---|---|---|
+| 1 | Green twisted-tree crowns and bushes. Done, see [its brief](../../art/briefs/oakhallow-green-crowns.md) | Replaces the red that fights the brief's muted greens | Forest biome | A texture, or new model files that use it | 5 m to the fog |
+| 2 | Far tree | Reads as a wood, not as separate shapes | Forest biome | 11 to 17 m tall | 110 m to 3 km |
+| 3 | Swineherd's house | Someone lives here | Rural human culture | 9 by 7 by 5 m | 40 m at spawn, then 5 m |
+| 4 | Pen rails, whole and burst | It burst from inside, at the corner facing the path | Rural human culture | 16 m and 7 m runs, 1.1 m tall | 40 m, then 5 m |
+| 5 | Smokehouse | The first look at how little is left | Rural human culture | 5 by 5 by 4 m, with a 7.5 m chimney | 78 m through fog, then 5 m |
+| 6 | Forced door and snapped bar | Someone forced it | Rural human culture | 2.2 m door, 1.6 m bar | 12 m |
+| 7 | Sacks, whole and split | A trail back to the path | Common | 1 by 0.7 m | 30 m, then 5 m |
+| 8 | Torn bell collar | Tells the story once a player is there | Signature | 0.7 m | 12 m, then 2 m |
+| 9 | Rubbed trunk | The marks are too high for any pig | Signature | A standing tree, bare from about 1.5 to 2.6 m | 59 m |
+| 10 | Tree with the crown's mark | It was marked and never cut | Signature | A standing tree | 59 m |
+| 11 | Furrows and scrape | Something heavy passed, and pigs have been here | Signature | 6 to 9 m long, under 0.5 m tall | 59 m, and 12 m for the scrape |
+| 12 | Oak stump | The felling stopped here, and it's the fells' main shape | Fell biome | 1.8 m wide, 1 m tall | 59 m, and hundreds on the fells |
+| 13 | Cut trunk | Left in the middle of the job | Fell biome | 10 m long, 1 m tall | 59 m |
+| 14 | Bramble | The fell starts at the wood's edge | Fell biome | About 1 m tall | 50 m |
+| 15 | Bell | The collar's lure | Sound | One swinging bell | 52 m by ear |
+| 16 | Town smoke | The first fell's second sight. Waits on the valley floor | Effect | 40 m column | 570 m, 61 pixels |
+| 17 | Hero oak | The tentpole. Waits on the oak spur | Signature | 120 m tall, 100 m crown, wedge 11 m wide | 1.8 km, and the wedge from 270 m |
+| 18 | Dirt path and forest floor | The path reads as man-made, and the floor as grassy, pebbly, and weedy | Forest biome | Two tiling ground textures, about 8 m a tile | Underfoot to the fog |
+
+Everything here is done except request 15, the bell. No approved library offers sound, and the
+workspace turns Bevy's audio off. Until it exists, a trail leads to the torn collar instead.
 
 ## Targets
 
@@ -189,12 +299,13 @@ Copied from [the world bible](../bible.md), plus any change a person has agreed 
 
 | Target | Value | Measured |
 |---|---|---|
-| Natural route | 15 to 30 minutes | 25.9 minutes, 10.0 km, on paper |
-| Blocked share of the footprint | 40% to 60% | 57.0%, on paper |
-| Longest gap with nothing new to notice | 60 to 90 seconds, 385 to 575 m | Misses for now: 3:56, 1.5 km, town to upper fell crest. Only named places count, and vignettes wait for gate 4 |
-| Longest gap between sites | 3 to 5 minutes, 1.2 to 1.9 km | Not measured, because no sites exist until gate 4 |
-| Longest gap between changes of region | 8 to 10 minutes, 3.1 to 3.8 km | Natural route: 9:04, 3.5 km. Round the bend: 9:23, 3.6 km, with the rise in the upper fells, which gate 5 has to make visible |
-| Places with no next thing in view | None | 0, on paper. The last thing in view at the gate is the city, which a player can't reach |
+| Natural route | 15 to 30 minutes | 14.7 minutes, 5.6 km between stops in straight lines, so just under. The blind walk took about 23 minutes with detours |
+| Blocked share of the footprint | 40% to 60% | 28.6%, a miss. `zone-check` measures a square round everything authored, including the country past the fence. Not measured on the walkable zone's own footprint |
+| Longest gap with nothing new to notice | 60 to 90 seconds, 385 to 575 m | 89 seconds on the natural route, 82 round the bend, 89 to the camp, 77 up the knoll. `zone-check` can't see trees |
+| Longest gap between sites | 3 to 5 minutes, 1.2 to 1.9 km | 4:51 on the natural route |
+| Longest gap between changes of region | 8 to 10 minutes, 3.1 to 3.8 km | Under the range, because the zone is smaller |
+| Places with no next thing in view | None | `zone-check` lists the main town, because it counts the roofs round the square. The oak shows from the square in a capture |
+| Frame rate | 200 on average at 720p | 220 to 410 in the last captures, one view at a time. Not measured with other players or creatures |
 
 ## Decisions
 
@@ -229,6 +340,34 @@ Choices a person made, and why. Only a person adds to this list.
 - **2026-11-01, the zone's end and gate 2:** "Yes, for now". The view of the city counts as the next
   thing, and gate 2 passes. Players turn back or recall until the city exists.
 - **2026-11-01, the long stretch:** "Yes, regroup it". The bare rise joins the upper fells.
+- **2026-11-02, the calibration slice:** "Grow to hold the oak".
+- **2026-11-02, the slice's edge:** "Add a temporary bank", removed when the slice grows.
+- **2026-11-02, the knoll view:** "Gate 5 keeps the valley clear". Dressing leaves the line from the
+  first fell to the knoll open.
+- **2026-11-02, hills in `zone-check`:** "Yes, count hills".
+- **2026-11-02, the first walk's fixes:** "Yes, make all three": facing the route, drawing routes and
+  places, and a lower starting camera.
+- **2026-11-02, the zone's size:** "So one thing I'd say is for a starting zone 5km might be too long.
+  Maybe we should be looking more at 3km." Then "Yes, scale to 60%".
+- **2026-11-02, gate 3:** "Gate 3 passes", at 60%. That also accepts gate 2's numbers at the new size.
+- **2026-11-02, the back wood's sites:** "Keep all five". That keeps the two sites and three vignettes as
+  placed, with the smokehouse forced by deserters, the house in view at spawn, and site names floating
+  over the blocks for the walk.
+- **2026-11-02, gate 4:** "Gate 4 passes", for the back wood.
+- **2026-11-02, the red crowns:** "New green texture", on new copies of the models, so the default
+  forest and its signed-off images don't change.
+- **2026-11-02, the wood's air:** "Straw", so the open air is `0.66, 0.57, 0.42` and the wood's is
+  `0.50, 0.44, 0.33`, with the sun at 26 degrees, as it was.
+- **2026-11-03, the twisted trees' far shapes:** "Leave for request 2". With green crowns, the far shapes
+  past 160 m read brown in the straw air, and request 2, the far tree, fixes how they're lit and fogged.
+- **2026-11-03, the back wood's shrubs:** "The shrub density is a bit too much. We may want fewer shrubs
+  and to make some smaller variants as well. This density would get hectic when we introduce more
+  enemies."
+- **2026-11-04, the thinned undergrowth:** "Looks right", at bushes 10, ferns 60, and `Plant_1` 15 a
+  hectare, tall grasses 100 and 80, and no purple `Plant_7`. Every wood view then held over 200 fps.
+- **2026-11-03, the path and the forest floor:** "The road should be a brown dirt, man-made path. The
+  forest floor should look like a grassy/pebbly/weedy forest." Today both are the one painted ground
+  texture, only tinted differently.
 
 ## Gate log
 
@@ -683,9 +822,9 @@ person agrees.
 
 - **Result:** Needs decision. No layout is chosen, so the Skeleton section stays empty.
 - **Evidence:** Three map images, outside the repository:
-  - `C:\Users\scorl\AppData\Local\Temp\claude\D--Dev-ProjectDawnCore\b9d558fe-effd-4812-83c8-8aa07ac779c5\scratchpad\oakhallow\out\layout-1-bowl.png`
-  - `C:\Users\scorl\AppData\Local\Temp\claude\D--Dev-ProjectDawnCore\b9d558fe-effd-4812-83c8-8aa07ac779c5\scratchpad\oakhallow\out\layout-2-bent-valley.png`
-  - `C:\Users\scorl\AppData\Local\Temp\claude\D--Dev-ProjectDawnCore\b9d558fe-effd-4812-83c8-8aa07ac779c5\scratchpad\oakhallow\out\layout-3-hand.png`
+  - `<scratch>\oakhallow\out\layout-1-bowl.png`
+  - `<scratch>\oakhallow\out\layout-2-bent-valley.png`
+  - `<scratch>\oakhallow\out\layout-3-hand.png`
 - **How it was measured:** `model.js` and `layouts.js`, in the `oakhallow` folder above `out`, build
   rough terrain from each layout's strokes on a 20 m grid. Route lengths include a winding factor of
   1 to 1.25 on each leg, and times use 6.4 m/s. Sight lines are rays from a 1.7 m eye over 15 m trees,
@@ -960,7 +1099,7 @@ Nothing here changes a target.
   - Map: [oakhallow-skeleton.png](oakhallow-skeleton.png). It shows the layout after this round's
     fixes, so it differs from the round-one map a person chose from.
   - The model, outside the repository, with round one's files left unchanged:
-    `C:\Users\scorl\AppData\Local\Temp\claude\D--Dev-ProjectDawnCore\b9d558fe-effd-4812-83c8-8aa07ac779c5\scratchpad\oakhallow\round2`.
+    `<scratch>\oakhallow\round2`.
     `model.final.js` and `layouts.js` build `out`, and `final.log` holds the numbers.
 - **How it was measured:** As in round one, except for hills. Round one stood an assumed height on top
   of the knoll (40 m) and the rise (20 m), and didn't list either. A hill now counts only the part of
@@ -1067,7 +1206,7 @@ solids, and the game needs a walkable slope rule.
 - **Evidence:**
   - Map: [oakhallow-skeleton.png](oakhallow-skeleton.png).
   - The model, outside the repository, with earlier rounds' files left unchanged:
-    `C:\Users\scorl\AppData\Local\Temp\claude\D--Dev-ProjectDawnCore\b9d558fe-effd-4812-83c8-8aa07ac779c5\scratchpad\oakhallow\round3`.
+    `<scratch>\oakhallow\round3`.
     `patch.js` builds `model.js` and `layouts.js` from round two. `final.log` holds the numbers,
     `fence-probe.js` the fence positions, and `regionfix.log` the region lines.
 - **How it was measured:** As in round two, plus the palisade, which blocks rays as a 5 m fence on
@@ -1170,3 +1309,580 @@ No choice is needed.
   model's rounds in this log.
 - **Notes:** The rise was regrouped into the upper fells after the last model run, so the map's region
   labels and the 3.6 km gap are by hand, not remeasured. All sight lines stay a plan until gate 3.
+
+### Gate 3: zone-blockout, calibration slice, 2026-11-02
+
+- **Result:** Needs decision. The slice is ready for a person to walk, and it has misses. This job
+  can't walk the game, so the gate's walk hasn't been done, and nothing here claims it.
+- **Evidence:**
+  - Shape: `assets/zones/oakhallow/shape.ron`.
+  - `just zone-check assets/zones/oakhallow/shape.ron` runs, and exits with a failure for the dead ends
+    below.
+  - Captures, outside the repository:
+    `<scratch>\oakhallow\gate3\final2`.
+    `just zone-view` remakes all 31 from the shape. All 31 views were opened. The last change only
+    moved the knoll, so the 15 views that show it were opened again on the final shape.
+  - The probe, in the `gate3` folder above `final2`: `probe.js` reads the shape and answers what
+    `zone-check` can't, using the paper model's 15 m trees and clearings from `round3\layouts.js`. It
+    leaves out the 2 m ground detail.
+- **How it was measured:** Route times, the blocked share, and standing shapes are from `zone-check`.
+  Hill faces, tree cover, slopes, and the flood fill are from the probe, so they're ray tests and paper
+  tree cover. No trees exist in the game yet, so every view is bare ground.
+- **Notes:** No target changed, and the Skeleton's positions and heights are unchanged. Only the natural
+  route's first three legs are real ground.
+
+#### What was built
+
+- **Size:** Walkable ground is 3.4 by 2.1 km and 5.6 km², inside a 3.72 km square footprint, so it's
+  a little over the 3 km asked for.
+- **Positions:** A point at x, y in this brief is (x, -y) in the shape, because the game's north is -z.
+  `zone-view` uses that north too, so its map matches the Skeleton's. Using y directly would have
+  mirrored the valley and swapped every compass label.
+- **Arrival:** A zone starts players at its first place, so the swineherd's home is listed first.
+- **Heights:** Within 2 m of the Skeleton: home 54, first fell 69, town 38, upper fell crest 66, and the
+  knoll 142, which is also the real top of the hill. These are from the probe, before ground detail.
+- **Upper fell crest:** It wasn't in the scope. It's included because the natural route goes there
+  from the town, and it gives a second view of the knoll.
+- **Not built:** The log road, the brook, and everything from gate 4 on, such as the house and pen.
+
+#### The oak doesn't fit
+
+The natural route from home to the oak is 5.6 km, or 14:36, against about 3.84 km for 10 minutes. The
+oak stands 3.7 km east of home, before counting its hill. So the stump knoll stands in for it, as the
+nearest landmark to the first fell.
+
+The first view of the oak is what the premise leans on most, and this slice doesn't test it. It also
+doesn't test the 35 pixels the Skeleton gives that view, or the step out of dim wood onto the fell.
+
+#### Terrain that differs from the paper model
+
+The Skeleton doesn't list these strokes, so no Skeleton entry changes. They come from gate 2's paper
+model, and only the positions and heights above carry over exactly.
+
+- **Walls:** The paper's south wall ran at y -400 and its west hills at x -400, and its blocked ground
+  was too gentle, at 31 degrees and 0.8% over 25. The slice's walls stand along the walkable edge
+  instead. Blocked land now reaches about 50 degrees, with 13.9% over 25 and 10.1% over 35. The steepest
+  walkable ground is 22.5 degrees, by the knoll's arm.
+- **Why the walls use `Level`:** `Raise` strokes add up where they cross. On the first builds this
+  stood hills about 105 m above the walls at two corners, which the captures showed and `zone-check`
+  didn't. The same thing moved the knoll's top about 100 m north and up to about 150 m. Later strokes
+  need the same care.
+
+#### Results
+
+| Measure | Result | Target |
+|---|---|---|
+| Calibration route: home, first fell, town, knoll | 3.4 km, 8.8 minutes between stops. About 3.8 km, 9.8 minutes with the paper's winding | About 10 minutes |
+| Natural route's start: home, first fell, town, upper fell crest | 3.5 km, 9.2 minutes between stops. About 3.9 km, 10.3 minutes with winding | None of its own |
+| Blocked share | 59.4% of the 3.72 km square | 40% to 60% |
+| Longest gap, by `zone-check` | 337 and 363 seconds | Misses 90 seconds |
+| Dead ends, by `zone-check` | 4 of 5 places | Misses none |
+| Crossing blocked land | None | None |
+| Frame rate at 720p | 487 to 542, averaging 519, with no trees, characters, or network | 200 |
+
+| Place | Frames a second, across its six views |
+|---|---|
+| From above, one view | 488 |
+| Swineherd's home | 487 to 531 |
+| First fell | 513 to 542 |
+| Main town | 505 to 530 |
+| Upper fell crest | 515 to 533 |
+| Knoll top | 490 to 529 |
+
+`zone-check` measures straight lines between stops, so it will always be short of a real walk. The
+winding figures use the paper's factors, and only a walk can confirm them.
+
+#### Sight lines, and what they depend on
+
+`zone-check` doesn't model trees, so the first column is bare ground. The second uses the paper's 15 m
+trees and clearings. Every line here also depends on fog that follows a place, which isn't built.
+
+| Sight line | Bare ground | With 15 m trees | Open ground it needs |
+|---|---|---|---|
+| First fell to town smoke, 948 m | 37 pixels | 37 pixels | The town's clearing, and the fell running down to the fences. Wood on the strip gives 17 pixels, and on the clearing 23 |
+| First fell to the knoll, 2.1 km | 39 pixels | 33 pixels, a glimpse | Clear valley floor. Trees there cut it below the 35-pixel rule, so it reads only on open ground |
+| Main town to the knoll, 1.2 km | 56 pixels | 56 pixels | The town's east fields. Wood on them gives 19 pixels |
+| Upper fell crest to the knoll, 1.2 km | 60 pixels | 55 pixels | The knoll's bald ground, which is worth 6 pixels |
+| Upper fell crest to town smoke, 1.4 km | 23 pixels | 23 pixels | Under 35 pixels either way |
+| Knoll top to town smoke, 1.2 km | 23 pixels | 23 pixels | A ray test only. The capture shows a faint smudge, so it doesn't read |
+
+Each viewer also has to stand in the open, so wood on the fells or the town's clearing ends every line
+above. Nothing shows from the back wood in the paper's cover, which matches "Forest is enclosed".
+
+- **The town smoke:** `first_fell_to_the_town_smoke.png` shows it, but as a thin pale spike about 5
+  pixels wide, and only because the dark scarp is behind it. A grey cone says little about smoke.
+- **The knoll:** `first_fell_to_stump_knoll.png` shows a long, low hill. It reads, but it's the weaker
+  shape, because the south scarp behind it is bigger and darker.
+- **The upper fell's view:** The Skeleton gave the knoll 35.5 pixels here, and the probe gives 55 with
+  trees. That difference isn't explained yet, so don't lean on it.
+- **Along the route:** On bare ground the knoll reads from 860 m and the smoke from 1.1 km. With trees
+  the knoll waits until about 2 km, when the player is nearly at the town.
+
+#### Misses
+
+Each of these stands. Nothing was changed to pass one.
+
+- **`zone-check` fails, with four dead ends:**
+
+| Place | Why | Is it real? |
+|---|---|---|
+| Swineherd's home | The Skeleton plans nothing far here, only bells, path, and light, which the tool can't count | Planned. But the wood isn't drawn, so these views show the far valley, which trees will hide |
+| Main town | The next thing is the knoll, and the tool counts only what stands on the ground, not a hill's face | No. The capture shows the knoll, 56 pixels by the probe |
+| Upper fell crest | The same | No. The capture shows the knoll, 60 pixels by the probe |
+| Knoll top | Nothing else in the slice reads from here. The oak would be the next thing | Yes, for the slice. Whether the oak fixes it is unmeasured |
+
+- **The knoll's marker:** It's a real 1 m stump, so that no false shape stands on the hill. Round two
+  rejected counting a 40 m shape on it for the same reason. So `zone-check` never sees the knoll. A
+  place beside the stump passed falsely, so the knoll top stands exactly on it.
+- **Longest gap:** 337 and 363 seconds, against 90. Even counting the knoll, the last new thing is the
+  smoke at 1.1 km, so the last 5:57 of the route has nothing new. Vignettes wait for gate 4.
+- **The east edge doesn't look blocked:** It's the slice's edge, not the skeleton's, and the shape's
+  reason says so. It's a 100 m dark strip on level ground, and the plain carries on past it, so it looks
+  like a low ribbon rather than a wall. `upper_fell_crest_east.png` shows it. A player will stop at an
+  unseen wall there. The south scarp's cut end shows behind the knoll for the same reason.
+- **The old wood has no wood:** The top of the fells stops at a dark line, with no trees to explain it.
+- **Town smoke as a solid:** It's a 12 m cone standing on the town's point, so a player can't stand
+  there, and the town's views show its inside as a dark shape at the foot of the frame.
+- **Two captures show nothing:** `main_town_to_the_town_smoke.png` is from inside the cone, and
+  `knoll_top_to_stump_knoll.png` looks straight down at the stump. Neither is a sight line.
+- **Region gaps and sites:** Not measured. The route is too short for the first, and gate 4 places
+  the second.
+
+#### The walk
+
+A person needs to run `just dev-zone assets/zones/oakhallow/shape.ron`. This job didn't run it, so the
+slice has never loaded in the real game. `zone-view` reads the shape through the same parser, and the
+code puts a player at the swineherd's home.
+
+A flood fill on 20 m cells reaches every walkable cell from home and doesn't leak, so the outlines are
+closed. That doesn't show that nothing traps a player. A walk should check:
+
+- That nothing traps a player, especially at the outlines' corners.
+- That blocked land looks blocked, apart from the east edge above.
+- How long the route takes at a natural pace.
+- Whether tile changes show in motion, which nobody has judged.
+
+#### For a person to decide
+
+- **The oak:** Accept that this slice can't test the first view of the oak, or extend the slice to
+  hold it. That adds about 1.8 km of route and about 1 km to the footprint, so it stops being a 3 km
+  slice.
+- **The knoll from the first fell:** 39 pixels on bare ground and 33 with trees, where the Skeleton said
+  32 and called it a glimpse. Gate 5 can keep the valley clear to its foot, or a person can accept a
+  glimpse. Growing it isn't the fix, because round two moved it to stay smaller than the oak there.
+- **`zone-check` and hills:** The knoll and the cross-spur are hills, and so is the rise, and the tool
+  can't see any of them. They'll report as missing until it can. That's a code change a person should
+  agree first.
+- **The east edge:** Leave it, since it goes when the slice grows, or add a temporary bank so it reads
+  as a wall for the walk.
+
+### Gate 3: zone-blockout and zone-design, slice grown to hold the oak, 2026-11-02
+
+- **Result:** Needs decision. It's ready for a person to walk, and nobody has walked it yet.
+- **Evidence:** `just zone-check assets/zones/oakhallow/shape.ron`, and `just zone-view` with 43 views
+  at 454 to 523 frames per second, with no trees, characters, or network. The real server and client
+  loaded this shape and spawned a player, with no warnings.
+- **Notes:** The job was cut off by a usage limit after finishing the shape and the Dressing and
+  Targets sections, so `zone-design` checked its work and wrote this entry. The bank and edge named
+  temporary aren't part of the zone. No target changed.
+
+| Measure | Result | Target |
+|---|---|---|
+| Route as far as the oak | 5.2 km, 13.5 minutes between stops | None of its own |
+| Blocked share | 41.5% of the 4.8 km square, or 54.2% of what's authored | 40% to 60% |
+| Longest gap, by `zone-check` | 337 and 623 seconds, because only landmarks count until gate 4 | Misses 90 seconds |
+| Dead ends | The swineherd's home only, as planned, since the wood hides everything | One miss |
+
+- **First view of the oak:** It reads, at 36 pixels from the first fell on bare ground. The capture
+  shows a clear spire on its hill, ahead of the knoll. The ray test gives 35.5 pixels, with or without 15 m trees,
+  so the valley's trees don't hide it, but it has less than 1 pixel of margin.
+
+### Gate 3: zone-design, after the first walk, 2026-11-02
+
+- **Result:** Needs decision. A person walked the slice and couldn't find the oak.
+- **Evidence:** Screenshots from the real client at the spawn point, and `just zone-view` with 58 views
+  at 490 to 537 frames per second. Those now include `as_spawned` and one `in_game` view per landmark,
+  framed by the real camera.
+- **Notes:** The oak was being drawn. The player spawned facing north, with the oak 66 degrees to the
+  right, and the camera's 0.3 radian tilt put the horizon in the top 10% of the screen. Looking straight
+  at the oak with a level camera put the character's head over it. The earlier captures were aimed at
+  the oak from eye height, so they couldn't show any of this. The person chose these changes:
+
+  - New players face along the first route, which puts the oak ahead and slightly right.
+  - The game's starting camera tilt drops to 0.15 radians everywhere, not just in zones.
+  - Routes and places are painted on the ground, and place names float over them. A first try used
+    posts, which stood where the player stands and blocked the view, so nothing solid marks a place.
+
+### Gate 3: zone-design, scaled to 60%, 2026-11-02
+
+- **Result:** Passed. A person walked the slice at this size and passed the gate, as the Decisions say.
+- **Evidence:** `just zone-check assets/zones/oakhallow/shape.ron`, and `just zone-view` with 58 views,
+  57 at 450 to 549 frames per second and one at 230, which was not investigated. The first fell's
+  `in_game` capture shows the oak as a clear spire. The paper model was rerun at the new size for
+  everything past the slice, and it redrew the map. The tree sight test was rerun for the knoll and
+  the town's smoke, but not for the oak.
+- **Notes:** The land's positions and widths shrank to 60%, and its heights shrank by the same amount
+  towards the 50 m valley floor, so slopes barely changed: the steepest on the route is 41%, up from
+  38%. Heights alone left at full size gave 66%. These kept their size, because they stand on the land
+  rather than being part of it: the oak, the smoke columns, the palisade, the level ground under the
+  town and the home, and the city, which also stays 1.5 km past the brow. Moved with the land, the city
+  nearly filled the screen from the brow and showed from the log road.
+  - **The palisade:** The decision said 80 m past the crest. It's now about 50 m, in proportion, and
+    that's unproven until the slice reaches it.
+  - **The gate 2 pass:** It was given to the larger layout. The layout is the same, but the numbers
+    are new, so a person should say whether it still stands.
+
+| Measure | Before | Now | Target |
+|---|---|---|---|
+| Route as far as the oak | 5.2 km, 13.5 minutes | 3.1 km, 8.1 minutes | None of its own |
+| Whole natural route, on paper | 10.0 km, 25.9 minutes | 6.0 km, 15.5 minutes | 15 to 30 minutes |
+| Footprint, on paper | 6.9 by 6.3 km | 4.1 by 3.8 km | About 4 to 8 km across |
+| Oak from the first fell | 36 pixels | 59 pixels | 35 pixels |
+| Knoll from the first fell | 39 pixels | 39 pixels, or 25 with trees on the line | 35 pixels |
+| Longest gaps, by `zone-check` | 337 and 623 seconds | 231 and 402 seconds | Misses 90 seconds |
+
+### Gate 4: zone-sites, back wood, 2026-11-02
+
+- **Result:** Needs decision. The back wood's sites are placed in grey, and a person has to walk them.
+- **Evidence:**
+  - Shape: `assets/zones/oakhallow/shape.ron`, with 2 sites and 3 vignettes.
+  - `just zone-check assets/zones/oakhallow/shape.ron` exits with success. It reports no site crowding
+    a place, no site cutting a sight line, no site on blocked land, and no dead ends.
+  - Captures, outside the repository, 73 views at 544 to 596 frames per second, with no trees,
+    characters, or network:
+    `<scratch>\oakhallow\gate4\final`.
+  - The real server and client loaded this shape and spawned a player, with no warnings.
+- **How it was measured:** `zone-check` now counts sites and vignettes. Each part of a site is checked
+  as a solid on the ground: a place must have 8 m clear around it, which is past the real camera's 6.5
+  m, and a site that lowers anything a place can read counts as cutting that sight line. `zone-check`
+  still can't see trees, so enclosure comes from the paper's tree cover in `oakhallow\scaled`. The leg's
+  own numbers come from a scratch copy of the shape, `gate4\leg.ron`, whose only route is that leg.
+- **Notes:** No target changed. No terrain, place, landmark, or route moved. The route step in
+  `zone-check` dropped from 100 m to 20 m so a vignette isn't walked past between samples, which moved
+  the old gaps from 231 and 402 seconds to 236 and 407. `zone-view` gained each site's lure and a close
+  view, which wasn't in the agreed code changes but is how step 6's lure views get made.
+
+#### Where a player stops
+
+The walk is `gate4\walk`, from a scratch shape with stops along the leg. The route is straight from the
+home to the first fell, so the path has no turn of its own.
+
+| Along the path | What the land does | What's placed there |
+|---|---|---|
+| 0 m | Level ground, with the path leaving between two sides | The holding |
+| 170 m | Level, and nothing else in the wood to break it | The torn collar |
+| 275 to 330 m | Level, about halfway | The smokehouse, 55 m off the path |
+| 450 m | The ground starts to climb | The rooted ground, seen from 475 m |
+| 590 m | The paper's wood stops | The last stump, 600 m along |
+| 726 m | The first fell, where the route turns | Nothing, so its view stays clear |
+
+The land is level for the first 450 m, so the things placed there make the stops. The holding, the
+smokehouse, and the wood's edge are three clusters with quiet stretches between, not a steady beat.
+
+#### Results
+
+| Measure | Result | Target |
+|---|---|---|
+| Sites and vignettes in the region | 2 and 3 | Ceilings of 16 and 50 for the whole zone |
+| Longest gap on the back wood's leg | 43 seconds | 60 to 90 seconds |
+| Longest gap between sites on the leg | 83 seconds | 3 to 5 minutes |
+| Solids on the painted path | None. The nearest stands about 10 m to the side | None of its own |
+| Oak from the first fell | 59 pixels, unchanged | 35 pixels |
+| Knoll from the first fell | 39 pixels on bare ground, unchanged | 35 pixels |
+
+The first fell's `in_game` captures show the oak and the knoll with nothing in front of them. Every
+site's `in_game` lure and close views were opened, and so were `as_spawned` and the first fell's. The
+other views were not, because no site stands near those places.
+
+| Lure | Distance | Pixels, bare ground | What the `in_game` capture shows |
+|---|---|---|---|
+| The holding | 40 m | 108 | The house left of the path and the pen right of it, both in frame at spawn |
+| The torn collar | 52 m | 37 | A post beside the path, which reads as something and not yet as what |
+| The smokehouse | 78 m | 84 | A hut and chimney, with sacks in a line leading back towards the path |
+| The rooted ground | 59 m | 38 | A post and four long low shapes, with the path climbing beside them |
+| The last stump | 59 m | 95 | A tall post with two low shapes beside it, ahead and left of the path |
+
+The pen's corner was checked from the path ahead of it, in `gate4\pen`. It reads in grey: rails stop
+short of the corner, and two lie outside it, pointing away.
+
+#### Misses
+
+Nothing was changed to pass one.
+
+- **Some stories don't read in grey:** The pen and the smokehouse do. The collar reads as a post and a
+  slab, and the furrows as low planks. The rubbed trunk, the snag, and the spared oak are all plain
+  posts, so three vignettes share one silhouette until they have art. I judged the chain of events
+  from what's placed, not from a capture, so gate 5 has to prove these three.
+- **Enclosure is unproven:** No wood is drawn, so every capture shows the far valley and each lure's
+  pixels are bare ground. By the paper, four of the five stand in wood with their viewers in wood, and
+  the last stump stands just past the edge. Each lure is under the paper's 120 m and the forest fog's
+  85 m. The first try judged the smokehouse from 97 m, past that fog, so its lure moved to 78 m.
+- **The lures depend on gate 5:** The smokehouse's light and side track, and the collar's bell, are
+  plans. Neither exists, so on the plan the collar is seen only by walking within 52 m. The Dressing
+  section lists what's owed.
+- **`zone-check` passes the home for two weak reasons:** It's not a dead end because the oak shows at 42
+  pixels, which only happens on bare ground and which the wood has to hide, and because the holding
+  shows at 108 pixels. The holding is what a player is standing in, not somewhere new. The real next
+  things at the home are still the pen's broken corner, the path, and the bell, as the Skeleton plans.
+- **The sight line test is narrow:** It checks the line to each sight's middle, so a site could cover a
+  sight's edge and pass. That's what the captures are for.
+- **The rest of the slice:** Its gaps still miss, because only this region has sites. See Targets.
+- **The chain of hooks:** Both hooks run through the first fell. Neither can be played, because NPC and
+  quest game modules aren't built.
+- **Nobody has walked this:** The real game loaded it, but no person or independent walker has judged it.
+
+#### For a person to decide
+
+- Whether these five are the right ones, and whether five is too many for a 2-minute region.
+- Whether the smokehouse should be forced by deserters, as placed. It brings the Theft thread to the
+  zone's far end from their camp, and a smaller reading is that it's simply empty. The premise's own
+  wording only says "empty smokehouses".
+- Whether the house should stand in view at spawn, as placed, or behind the player, so that the first
+  view is only the path.
+- Whether a site's name should float over it like a place's, for walking the blockout. It isn't drawn
+  now, so a person sees unnamed grey blocks.
+
+### Gate 4: zone-design, back wood, 2026-11-02
+
+- **Result:** Passed, by the design director, who walked the region in the real game
+- **Evidence:** The five sites in the Sites table, the views in `gate4\final` and `gate4\labels`, and
+  the walk with `just dev-zone`.
+- **Notes:** The misses above still stand. Gate 5 owes the wood, the lures, and art that tells the three
+  vignettes apart.
+
+### Gate 5: zone-dressing, back wood, plan, 2026-11-02
+
+- **Result:** Needs decision. The art requests and proposed mood are in the Dressing section, and the
+  choices are below. The art pipeline and a person pass this gate.
+- **Evidence:** All outside the repository.
+  - The first dressing, at a29cf89, 73 views:
+    `<scratch>\oakhallow\gate5\second`.
+  - Warm air alone, 73 views, with the same planting:
+    `<scratch>\oakhallow\gate5\plan\straw`.
+  - A trial of the rest, 73 views:
+    `<scratch>\oakhallow\gate5\plan\trial`.
+  - Each trial folder has its dressing, `log.txt`, and `fps.txt`. `plan\contrast.ps1` measured the
+    contrast below, and `plan\make-trial.js` built the trial's dressing.
+- **Notes:** No shape, dressing, or code changed, because no new art has passed the art pipeline. The
+  trial changed two lines of code for its run, the stand-in's rings and clearing by site part, and both
+  were put back. Every capture named here was opened. `zone-check` passes with the committed dressing
+  and with the trial, and every sight line keeps its size. Neither target nor limit moved.
+
+#### What the first dressing showed
+
+- **The wood is thinner than written:** It's written at 259 trees a hectare, and 105 plant. Twisted trees
+  go first, and their 8 m spacing shuts out most of what follows. Common trees reach 72 of their 210 a
+  hectare. So twisted trees are 27% of the wood, and their crowns are about half of what's in view.
+- **The smokehouse stands in a meadow:** Its site circle reaches the farthest sack, so 54 m is cleared
+  around it. The lure capture shows open ground where the wood should close in.
+- **The frame rate depends on where you stand:** The average hides it. In this run of the same planting,
+  49 open views average 553 and never drop under 500, and 24 views in the wood average 216, with 11
+  under the 200 target and a worst of 153. The agreed run's worst was 142.
+- **The home hides the oak, as it must:** The `in_game` capture shows only trees and fog in that
+  direction.
+
+#### Red crowns
+
+Red is the kit's own color. `forest.sh` paints new brushwork into every leaf texture and keeps its hue,
+so the recipe's "single green" can't change it. `Leaves_TwistedTree_C` is also what `Bush_Common` wears,
+which is where the red bushes come from. The signed-off clearing has a little of this red at the back.
+There it's a small accent among pines, and here it's half the view.
+
+| Option | Cost | Effect |
+|---|---|---|
+| New green texture, on new copies of the models | One recipe entry and six small model files, through `art-integration` | Fixes this wood. The default forest and its signed-off images don't change |
+| Re-bake the shared texture | One recipe change | Fixes both, and the art bible's on-style images need taking again |
+| Drop twisted trees and bushes from this dressing | Data only | Loses the gnarled trunks, the most oak-like shapes in the kit |
+| Keep them as a thin minority | Data only | Russet at 14 a hectare in the trial. It's still red, but it could suit a wood heading into winter |
+
+I'd take the first, with the last as a stopgap.
+
+#### Density and frame rate
+
+The trial asked for common trees at 90 a hectare and twisted at 15, with a real-tree reach of 110 m, since
+the wood's fog ends at 120. It also carries the old wood, the lower sun, and clearing by site part.
+
+| | First planting | Trial |
+|---|---|---|
+| Trees a hectare, as planted | 105 | 179 |
+| Wood views, average frames per second | 216 | 148 |
+| Wood views under 200, of 24 | 11 | 23 |
+| Worst view | 153 | 114 |
+| Open views, average | 553 | 537 |
+
+The trial's wood is what the brief asks for: close, with the path as the way on. It misses the 200
+target in nearly every view, and that's before characters and network. The target stands, so the
+plan needs a density between these, or a cheaper near tree. Trees 40 to 110 m away are the likely saving,
+and I haven't tested that. Neither row has been judged in motion.
+
+#### Far trees
+
+The trial's lower crown and wider, darker shapes removed the sticks and the gaps. From 500 m and more, in
+`main_town_west`, the wood reads as one mass. From about 120 m, in `first_fell_west`, it's rows of smooth
+domes. So the fix works far away, and it isn't finished close to. These shapes are also still too
+bright for the "dark blocks" the premise asks for.
+
+#### The old wood
+
+The trial plants only common trees on the blocked outline, at 30,313 trees and 70 a hectare each. Open
+views lost 16 frames on average. `upper_fell_crest_north` shows a wall of wood at last, and the
+first fell shows its top over the shoulder, running to the foot of the oak's hill. The oak itself stays
+clear. `the wood below the oak` is bare too, and needs the same.
+
+#### Mood against the brief
+
+Today's air is `(0.42, 0.5, 0.53)`, copied from the default forest, whose code calls it "cold". So the signed-off forest images have this haze too, and warm air is a change from them, not
+a return to them. I tested two.
+
+| | Today | A: straw | B: amber, lower sun |
+|---|---|---|---|
+| Open air | `0.42, 0.5, 0.53` | `0.66, 0.57, 0.42` | `0.72, 0.56, 0.36` |
+| Wood air | `0.42, 0.5, 0.53` | `0.50, 0.44, 0.33` | `0.52, 0.41, 0.27` |
+| Sun height | 26 degrees | 26 degrees | 18 degrees |
+| Oak against sky, first fell, 1.8 km | 50% | 46% | 47% |
+| Knoll against sky, first fell, 1.2 km | 81% | 79% | 85% |
+| Far ridge against horizon | 84% | 79% | 78% |
+
+Landmarks keep their contrast through either, on grey art, and the chimney still shows at 78 m. B is the
+closest to "low sun", with long shadows down the path, and its shadows at spawn are almost black. Whether
+they're readable can only be judged on the character, and `zone-view` doesn't draw one. A is the safer
+choice, and I'd start there. The oak hasn't been measured at 3 km, because the slice stops short of it.
+
+Warm air doesn't finish the job:
+
+- **The sky stays grey:** Its top half is grey-green in all three, and even B doesn't warm it. A mood has
+  no control over the sky, so that needs code.
+- **The wood's far edge is a flat band:** Past 120 m, trees are pure fog color against a sky that fog
+  doesn't touch, so they show as a jagged cut-out. Warm air recolors it and doesn't soften it.
+
+#### For a person to decide
+
+- What to do about the red: which of the four options above.
+- How close the wood should stand, given the frame rate: about 105 trees a hectare, about 179 with a
+  cheaper near tree, or something between.
+- Which mood: today's, A, B, or a mix, after walking it with a character.
+- Whether a far tree is enough as a better shape, or needs art of its own.
+- Whether the old wood's backdrop belongs to this calibration batch. It isn't in the Skeleton's regions,
+  but the back wood's last view depends on it.
+- Where a bell sound comes from. It could be made here by a script, recorded as "Made here", or a person
+  could add a sound library to `docs/assets.md`.
+- Which group of art requests goes first. I'd start with the wood's greens, then the signature group,
+  because the three vignettes that don't read in grey are what gate 4 left owing.
+
+### Gate 6: zone-walk, whole zone, 2026-12-21
+
+- **Result:** Needs decision. What I could see led me to the town, the oak, the felling camp, the
+  knoll, and the landing. The last 1 km, from the narrows to the gate, was never walked, and 12 of the
+  28 sites were passed without being noticed.
+- **Evidence:** 142 captures at fb43221, the last 5 taken after reading the plan, outside the repository, in
+  `<scratch>\walk`.
+  Files are named `x_z_tox_toz.png`, by where I stood and what I faced. `route.png` is the route on a map.
+- **Coordinates:** x east, z as the game has it, so north is -z. The Skeleton's y is -z.
+- **How blind it was:** I hadn't opened this brief, the data, or a map before step 5. Commit titles in my
+  context had named "the swineherd's home" and "the gate". I judged positions from the images, so I
+  twice lost a road at a bend that a player would have followed. Each stop shows only the directions I
+  asked for, so a site noted as passed may have been just out of frame. I saw stills, not motion.
+- **Length:** About 9.0 km in straight lines, 23 minutes at 6.4 m/s, in 28 steps. It counts a
+  1 km jump from the farm to a path I had seen from the oak.
+
+| # | Stood at | What drew me | Rewarded? |
+|---|---|---|---|
+| 1 | 384, -690 | A lit house with smoke, a path, a fence | Yes. The strongest opening the zone could have |
+| 2 | 402, -703 | The house | Yes, somebody lives there |
+| 3 | 425, -712 to 452, -703 | The fence, then rails down on its far side | Yes. The pen broke outwards. Beyond it, only trees |
+| 4 | 440, -731 and 530, -797 | Only the path, dead straight into haze | No. Nothing beside the path asked to be looked at |
+| 5 | 650, -883 to 617, -922 | A shape between trees, 40 m off | Yes. A hut with its door off and a dropped sack |
+| 6 | 770, -970 | Light over a crest | Yes |
+| 7 | 850, -1028 | The wood ends. A vast lone tree, and smoke to the right | Yes. The best moment of the walk |
+| 8 | 972, -1116 | Tree and smoke compete. The path chose the smoke | Yes, a real choice |
+| 9 | 1130, -964 and 1230, -867 | Smoke, then roofs at the path's end | Yes |
+| 10 | 1330, -770 to 1425, -745 | The square, stalls, a well | Partly. The notice board is blank |
+| 11 | 1480, -870 and 1600, -960 | The oak, always in view | Yes |
+| 12 | 1640, -1040 | A fence and a scarecrow | Yes, a cabbage patch among stumps |
+| 13 | 1780, -1160 to 2250, -1460 | The oak, growing | Yes, though only the oak carries this 700 m |
+| 14 | 2400, -1480 and 2560, -1620 | The path up the hill | Yes, with the valley opening behind |
+| 15 | 2590, -1655 to 2652, -1712 | The wedge and the scaffolds | Yes. The story reads without words |
+| 16 | 2670, -1690 | Smoke in a clearing southeast, a path east, faint towers north | Yes, three things to want |
+| 17 | 3010, -1480 to 3400, -1213 | The smoke, straight down the hill | No. Bare ground, and blocked land |
+| 18 | 3600, -1078 to 3750, -975 | Smoke over a palisade | Yes. Tents, log piles, a hoist, a fire |
+| 19 | 3560, -960 | A bald hill with a path over it | Yes, as a next thing |
+| 20 | 3250, -900 to 2550, -740 | Only that hill, for over 1 km | No. Trees and grass |
+| 21 | 2110, -650 | The top, with smoke on it | Yes. The best view of the whole valley |
+| 22 | 2110, -632 to 2060, -570 | The smoke | Yes, a small lookout |
+| 23 | 2400, -850 to 2650, -960 | A lone house seen from the hill | Yes, a farm |
+| 24 | 3100, -1910 and 3170, -1955 | The path seen from the oak, into fog | Yes, the wood is at its best here |
+| 25 | 3300, -2035 and 3345, -2030 | A signpost among log stacks | Partly. Its boards are blank |
+| 26 | 3270, -1760 | The road south | No. I lost it, and saw only trees |
+| 27 | 3328, -2120 to 3335, -2375 | A wide road north, and a cart | Yes, crates and barrels left behind |
+| 28 | 3285, -2510 to 3180, -2790 | Only the road, which bends west | No. I lost it in fog, and nothing else drew me, so I stopped |
+
+#### Worst problems, worst first
+
+1. **Far trees are a different art style:** Past roughly 110 to 200 m, painted trees become dark, faceted
+   blobs, often side by side with the painted ones. They're in nearly every open view.
+   `2330_-1430_2400_-1440`, `2020_-1310_2200_-1300`, `3700_-1000_3800_-900`.
+2. **The camp's smoke pulls a player into unmarked blocked land:** The straight line from the oak crosses "the
+   wood below the oak" for about 210 m and "the east wall" for 150 m. Both look like open, walkable wood
+   with no deadfall. I saw this in captures and the outlines, and never tested the collision. `2760_-1650_2950_-1530`, `3010_-1480_3200_-1350`.
+3. **Ground cover stops on a ruler line:** At 3400, -1213 turf, ferns, and rocks end along x 3400, and
+   past it is bare ground. It's also bare at 3010, -1480. The edge is the log road's outline in the
+   dressing. `3400_-1213_3400_-1050`, `3400_-1213_3600_-1076`.
+4. **The valley floor is empty and flat brown:** From 3250, -900 to 2550, -740 there's nothing to want but
+   the knoll. Turf stops about 60 m out, so everything past it is one flat color.
+   `2900_-820_2900_-600`, `2550_-740_2500_-600`, `972_-1116_1100_-1070`.
+5. **Small sites read as scatter:** I stood about 19 m from the torn collar at 530, -797 and noticed
+   nothing. `530_-797_560_-740`.
+
+Also: stumps are bright orange, where the premise says grey. Fog switches within 35 m, from clear at 3200,
+-1350 to thick at 3228, -1331. Single grass tufts are as big as bushes and grow out of stumps and rocks
+(`3750_-975_3900_-873`, `3250_-900_3000_-840`). The camp's palisade is two loose panels guarding nothing.
+
+#### Against the plan
+
+- **Found, 12 of 28 sites:** The swineherd's holding, the smokehouse, Oakhallow town, the seed fields, the
+  seed patch, the knoll's lookout, the bend farm, the felling camp, the wound, the landing stacks, the old
+  boundary, and the lost wagon.
+- **Passed without noticing, 12:** The torn collar, the rooted ground, the last stump, the gang's leavings,
+  the crest camp, the bogged wagon, the log yard, the last look back, the acorn children's cart, the
+  charcoal burner's, the split pine, and where it sleeps. I went back to three of their lures after
+  reading the plan. The crest camp, the log yard, and the charcoal burner's do show from there, so
+  those three lures work for a player who keeps to the road.
+- **Never reached, 4:** The crown's milestones, the snapped team, the tally post, and the tally fence.
+- **Places missed:** The upper fell crest, the bend, the foot of the climb, the brow, and the shut gate. I
+  passed the narrows without knowing it was a place.
+- **Against the intended lure:** I left the painted path for the oak past the town, and again for the camp's
+  smoke. From the oak the smoke beat the city, which is faint, so I went away from the natural route.
+- **Never wanted:** The bend. The road there wasn't in any view I took, and the knoll drew me past it.
+- **`zone-check`, run after the walk:** Longest gap 147 seconds on the natural route, 131 round the bend, and
+  104 up the knoll, all misses. Blocked share 28.6%, a miss. "Round the bend" crosses blocked land. It
+  lists the main town and the narrows as dead ends, but the oak shows from the square
+  (`1385_-717_1440_-770`). I agree about the narrows.
+- **For a person:** Whether the smoke should pull off the natural route, and a walk from the landing to the
+  gate, which this one can't vouch for.
+
+### Gates 4 and 5: the whole zone, 2026-12-21
+
+- **Result:** Passed by the integrator (Claude), not a person. The person was away and said: "I want the
+  zone fully complete when I come back. You can make a judgement call on art decisions rather than waiting
+  for me."
+- **What that covers:** Every site past the back wood, the town's layout, every kit model, the regions past
+  the back wood, the brighter haze, and the five proposed quest hooks.
+- **For a person:** Walk it at gate 7. Overrule anything above.
+
+### After the blind walk, 2026-12-21
+
+| What the walk found | What changed |
+|---|---|
+| Far trees were another art style | They wear painted leaves, in each tree's own color |
+| Blocked land looked open | A thicket where the old wood starts |
+| Ground cover stopped on a ruler line | Region edges wander by a few meters, and the old wood has grass |
+| The valley floor was empty and flat brown | The byre, the shuttered farm, and far ground that takes the turf's color |
+| Small sites read as scatter | Trails, bigger lures, and open lanes to each. Six new scenes |
+| Blank signs, orange stumps, grass growing out of trunks, a camp wall of two panels | Carved pictures, weathered grey, no small plants in trunks or rocks, and a wall either side of the road |
+| Fog switched within 35 m on the log road | It deepens over 130 m |
+
+- **The last kilometer:** The integrator looked at eight views from the narrows to the gate. Each shows the
+  road leading on, and the city stays hidden until the brow. That isn't a blind walk.
+- **Not repeated:** The blind walk hasn't been run again since these changes.
+- **Not changed:** The camp's smoke still pulls players off the natural route. It leads somewhere worth
+  going, so that's a choice for a person.

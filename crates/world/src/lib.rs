@@ -6,18 +6,30 @@
 //! [`WorldConfig`], so the client and server agree on it without sending it over the
 //! network. The `client` feature adds what's only for looking at.
 
+mod check;
 #[cfg(feature = "client")]
 pub mod client;
+mod dressing;
 mod forest;
 mod shape;
 mod solids;
 mod terrain;
 mod zone;
 
+pub use check::{
+    CheckRules, PlaceReport, RouteReport, Sighting, SiteReport, ZoneReport, check_zone,
+};
+pub use dressing::{
+    Air, Dirt, DressedRegion, Dressing, KeepClear, Rgb, Sky, Smoke, Stand, StandIn, Turf,
+    ZoneDressing, ZoneMood,
+};
 pub use forest::{Forest, PlacedProp};
-pub use shape::{BlockedLand, Detail, ShapeError, Stroke, StrokeAction, ZoneShape};
+pub use shape::{
+    BlockedLand, Detail, Landmark, Place, Route, ShapeError, Site, SiteKind, SitePart, Stroke,
+    StrokeAction, ZoneShape, yaw_towards,
+};
 pub use solids::{Solid, Solids};
-pub use zone::Zone;
+pub use zone::{Zone, load_zone};
 
 use bevy::prelude::*;
 

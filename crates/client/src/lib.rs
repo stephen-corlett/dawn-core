@@ -2,25 +2,35 @@
 //! connection. Game features belong in game module crates.
 
 pub mod config;
+pub mod cook;
 pub mod look;
 pub mod network;
 
+use bevy::asset::AssetMode;
 use bevy::prelude::*;
 use bevy::state::app::StatesPlugin;
 use config::ClientConfig;
 use foundation::net::tick_duration;
 use lightyear::prelude::client::ClientPlugins;
-use movement::Surface;
 use movement::client::{MoveBindings, MovementClientPlugin};
 use network::ClientNetworkPlugin;
-use protocol::{ProtocolPlugin, movement_config};
-use std::sync::Arc;
-use world::Forest;
+use protocol::{Ground, ProtocolPlugin};
+
+/// Reads the cooked assets in `folder`. It never cooks them itself, because `just cook` does.
+pub fn cooked_assets(folder: &str) -> AssetPlugin {
+    AssetPlugin {
+        file_path: folder.into(),
+        processed_file_path: folder.into(),
+        mode: AssetMode::Processed,
+        use_asset_processor_override: Some(false),
+        ..default()
+    }
+}
 
 /// The movement plugin with this game's tuning and default keys.
-pub fn movement_plugin(forest: Arc<Forest>) -> MovementClientPlugin {
+pub fn movement_plugin(ground: &Ground) -> MovementClientPlugin {
     MovementClientPlugin {
-        config: movement_config(),
+        config: ground.movement_config(),
         bindings: MoveBindings {
             forward: vec![KeyCode::KeyW, KeyCode::ArrowUp],
             back: vec![KeyCode::KeyS, KeyCode::ArrowDown],
@@ -30,7 +40,7 @@ pub fn movement_plugin(forest: Arc<Forest>) -> MovementClientPlugin {
             dodge: vec![KeyCode::ControlLeft],
             sneak: vec![KeyCode::KeyC],
         },
-        surface: Surface(forest),
+        surface: ground.surface(),
     }
 }
 
@@ -42,7 +52,31 @@ pub fn build_headless_app(config: ClientConfig) -> App {
         tick_duration: tick_duration(),
     });
     app.add_plugins(ProtocolPlugin);
-    let forest = protocol::forest(&movement_config());
-    app.add_plugins((ClientNetworkPlugin { config }, movement_plugin(forest)));
+    let ground = Ground::load(config.zone_file.as_deref()).expect("the zone can be loaded");
+    app.add_plugins((ClientNetworkPlugin { config }, movement_plugin(&ground)));
     app
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use bdd::spec;
+
+    #[spec]
+    fn reading_assets() {
+        given("a folder of cooked assets", || {
+            let plugin = cooked_assets("cooked");
+
+            when("the asset plugin is made", || {
+                test("it reads processed assets from that folder", || {
+                    assert_eq!(plugin.processed_file_path, "cooked");
+                    assert!(matches!(plugin.mode, AssetMode::Processed));
+                });
+
+                test("it never cooks them itself", || {
+                    assert_eq!(plugin.use_asset_processor_override, Some(false));
+                });
+            });
+        });
+    }
 }

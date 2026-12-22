@@ -3,6 +3,7 @@
 
 mod connections;
 mod movement;
+mod zones;
 
 use bevy::prelude::*;
 use server::build_app;

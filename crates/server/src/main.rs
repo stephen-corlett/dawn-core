@@ -1,7 +1,9 @@
 use bevy::log::LogPlugin;
+use bevy::prelude::*;
 use clap::Parser;
-use server::build_app;
+use server::add_server;
 use server::config::ServerConfig;
+use server::failures::KeepRunningPlugin;
 use std::process::ExitCode;
 
 #[derive(Parser)]
@@ -28,8 +30,13 @@ fn main() -> ExitCode {
         config.bind_addr.set_port(port);
     }
 
-    let mut app = build_app(config);
-    app.add_plugins(LogPlugin::default());
+    let mut app = App::new();
+    // Logging comes first, or anything logged while the rest is added would be lost.
+    app.add_plugins((LogPlugin::default(), KeepRunningPlugin));
+    if let Err(error) = add_server(&mut app, config) {
+        eprintln!("server: {error}");
+        return ExitCode::FAILURE;
+    }
     app.run();
     ExitCode::SUCCESS
 }

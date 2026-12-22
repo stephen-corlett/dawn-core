@@ -1,5 +1,6 @@
 //! The light and air of the world. Any camera that appears takes on this mood.
 
+use crate::ZoneMood;
 use bevy::anti_alias::smaa::Smaa;
 use bevy::camera::{Exposure, Hdr};
 use bevy::light::atmosphere::ScatteringMedium;
@@ -10,7 +11,7 @@ use bevy::light::{
 use bevy::pbr::{AtmosphereSettings, ScreenSpaceAmbientOcclusion};
 use bevy::post_process::bloom::Bloom;
 use bevy::prelude::*;
-use bevy::render::view::{ColorGrading, ColorGradingGlobal};
+use bevy::render::view::{ColorGrading, ColorGradingGlobal, ColorGradingSection};
 
 /// The first shadow cascade stays this close to the camera, to keep nearby shadows sharp.
 const NEAREST_SHADOW_CASCADE: f32 = 10.0;
@@ -43,8 +44,32 @@ pub struct Mood {
     pub shadow_resolution: usize,
     /// How colorful the image is, where 1 leaves it unchanged.
     pub saturation: f32,
+    /// How far apart light and dark are, where 1 leaves the image unchanged.
+    pub contrast: f32,
     /// How much bright areas glow.
     pub glow: f32,
+}
+
+impl From<&ZoneMood> for Mood {
+    fn from(mood: &ZoneMood) -> Self {
+        let color = |(red, green, blue)| Color::srgb(red, green, blue);
+        Self {
+            sun_color: color(mood.sun_color),
+            sun_illuminance: mood.sun_illuminance,
+            sun_position: mood.sun_position.into(),
+            exposure_ev100: mood.exposure_ev100,
+            sky_light: mood.sky_light,
+            fog_color: color(mood.air.color),
+            fog_start: mood.air.start,
+            fog_end: mood.air.end,
+            shadow_distance: mood.shadow_distance,
+            shadow_cascades: mood.shadow_cascades,
+            shadow_resolution: mood.shadow_resolution,
+            saturation: mood.saturation,
+            contrast: mood.contrast,
+            glow: mood.glow,
+        }
+    }
 }
 
 pub(super) struct MoodPlugin {
@@ -90,6 +115,10 @@ fn spawn_sun(mut commands: Commands, mood: Res<Mood>) {
 }
 
 fn grade_camera(trigger: On<Add<Camera3d>>, mood: Res<Mood>, mut commands: Commands) {
+    let contrast = ColorGradingSection {
+        contrast: mood.contrast,
+        ..default()
+    };
     commands.entity(trigger.entity).insert((
         Hdr,
         Exposure {
@@ -113,7 +142,9 @@ fn grade_camera(trigger: On<Add<Camera3d>>, mood: Res<Mood>, mut commands: Comma
                 post_saturation: mood.saturation,
                 ..default()
             },
-            ..default()
+            shadows: contrast,
+            midtones: contrast,
+            highlights: contrast,
         },
         Bloom {
             intensity: mood.glow,
@@ -129,6 +160,7 @@ fn grade_camera(trigger: On<Add<Camera3d>>, mood: Res<Mood>, mut commands: Comma
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::Air;
     use bdd::spec;
 
     const MOOD: Mood = Mood {
@@ -144,6 +176,7 @@ mod tests {
         shadow_cascades: 2,
         shadow_resolution: 1024,
         saturation: 0.8,
+        contrast: 1.1,
         glow: 0.1,
     };
 
@@ -157,6 +190,53 @@ mod tests {
 
     #[spec]
     fn world_mood() {
+        given("a zone's mood, as written in its dressing", || {
+            let written = ZoneMood {
+                sun_color: (1.0, 0.5, 0.0),
+                sun_illuminance: 100.0,
+                sun_position: (1.0, 2.0, 3.0),
+                exposure_ev100: 12.0,
+                sky_light: 2.0,
+                air: Air {
+                    color: (0.0, 0.5, 1.0),
+                    start: 30.0,
+                    end: 400.0,
+                },
+                shadow_distance: 500.0,
+                shadow_cascades: 3,
+                shadow_resolution: 512,
+                saturation: 0.5,
+                contrast: 1.2,
+                glow: 0.2,
+            };
+
+            when("it's turned into a mood", || {
+                let mood = Mood::from(&written);
+
+                test("every value carries over", || {
+                    assert_eq!(
+                        mood,
+                        Mood {
+                            sun_color: Color::srgb(1.0, 0.5, 0.0),
+                            sun_illuminance: 100.0,
+                            sun_position: Vec3::new(1.0, 2.0, 3.0),
+                            exposure_ev100: 12.0,
+                            sky_light: 2.0,
+                            fog_color: Color::srgb(0.0, 0.5, 1.0),
+                            fog_start: 30.0,
+                            fog_end: 400.0,
+                            shadow_distance: 500.0,
+                            shadow_cascades: 3,
+                            shadow_resolution: 512,
+                            saturation: 0.5,
+                            contrast: 1.2,
+                            glow: 0.2,
+                        }
+                    );
+                });
+            });
+        });
+
         given("an app with the mood plugin", || {
             let mut app = mood_app();
 
@@ -207,6 +287,7 @@ mod tests {
                 test("it gets the mood's color grading", || {
                     let grading = app.world().get::<ColorGrading>(camera).unwrap();
                     assert_eq!(grading.global.post_saturation, MOOD.saturation);
+                    assert_eq!(grading.midtones.contrast, MOOD.contrast);
                 });
 
                 test("it gets the mood's glow", || {

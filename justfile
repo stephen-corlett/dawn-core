@@ -10,20 +10,36 @@ default:
 dev clients="2":
     cargo xtask dev --clients {{clients}}
 
+# Walk a zone in the real game, for example: just dev-zone crates/world/assets/zones/sample.ron
+dev-zone $DAWN_ZONE clients="1":
+    cargo xtask dev --clients {{clients}}
+
 # Run the server on its own
 server:
     cargo run -p server
 
 # Run one client, for example: just client 3
-client id="1":
+client id="1": cook
     cargo run -p client -- --client-id {{id}}
 
 # Run one game module's sandbox, for example: just sandbox movement
-sandbox name:
-    cargo run -p {{name}} --example sandbox --all-features --features sandbox_kit/dev
+sandbox name: cook
+    cargo run -p {{name}} --example {{name}}_sandbox --all-features --features sandbox_kit/dev
+
+# Capture a zone from above and from a player's eye, for example: just zone-view crates/world/assets/zones/sample.ron ../shots
+zone-view shape folder *views: cook
+    cargo run -p world --example zone_view --all-features -- {{shape}} {{folder}} {{views}}
+
+# Measure a zone against the world bible, for example: just zone-check crates/world/assets/zones/sample.ron
+zone-check shape:
+    cargo run -p world --example zone_check -- {{shape}}
+
+# Turn the source art in assets/ into what the game reads, or with --fresh, cook everything again
+cook *args:
+    cargo run -p client --example cook --features cook -- {{args}}
 
 # Show art under the game's real mood, for example: just lookdev --capture ../shots
-lookdev *args:
+lookdev *args: cook
     cargo run -p client --example lookdev -- {{args}}
 
 # Run every test in crates and libs
@@ -53,6 +69,8 @@ check:
     cargo xtask check-app-sides
     cargo xtask check-tests
     cargo clippy --workspace --all-targets -- -D warnings
+    cargo clippy -p client --example cook --features cook -- -D warnings
+    bevy_lint --workspace --all-targets
     cargo xtask check-isolated
 
 # Format all code

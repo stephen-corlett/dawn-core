@@ -38,7 +38,7 @@ The player's character is the reference for quality: clean, painted, and readabl
 Each zone sets its own palette, lighting, and fog, so a dark graveyard and a whimsical forest can
 both belong. Zones can't break the world rules.
 
-The game has one `Mood` for now, so zones with their own moods still have to be built.
+A zone writes its mood in its `dressing.ron`. A blockout has none, and takes a plain grey one.
 
 ### The forest
 
@@ -46,6 +46,19 @@ Warm, low sun through haze, with deep but readable shadow. Greens are muted, wit
 
 ![The clearing, the on-style reference for the forest](images/on-clearing.jpg)
 ![The path, showing painted rocks, trees, and ground together](images/on-path.jpg)
+
+### Oakhallow
+
+The forest's look, under straw-colored haze in place of the forest's cold air, with the same sun. A
+person chose the haze on 2026-11-02. On 2026-12-21 the integrator brightened it and picked these examples,
+which nobody has signed off.
+
+- **Green against gold:** Living ground is muted green. Felled ground is dry gold with weathered grey stumps.
+- **Buildings:** Rubble footings, dark oak frames, lime daub, and shingle or thatch, a little crooked.
+- **One red:** Only cloth and the crown's paint are red.
+
+![The spawn point, with the swineherd's house](images/oakhallow-home.jpg)
+![The great oak and its scaffold](images/oakhallow-oak.jpg)
 
 ## Readability
 

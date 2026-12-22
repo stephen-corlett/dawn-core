@@ -48,7 +48,8 @@ fn main() {
             title: "World".into(),
             // The world brings its own ground, so the sandbox's only needs to exist.
             ground_size: 0.01,
-            asset_folder: "../../assets".into(),
+            asset_folder: "../../imported_assets/Default".into(),
+            processed: true,
         })
         .add_plugins(WorldClientPlugin {
             forest,
@@ -65,6 +66,7 @@ fn main() {
                 shadow_cascades: 2,
                 shadow_resolution: 1024,
                 saturation: 0.85,
+                contrast: 1.0,
                 glow: 0.1,
             },
             ground: GroundPalette {

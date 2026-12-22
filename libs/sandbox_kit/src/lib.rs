@@ -1,6 +1,7 @@
 //! A minimal 3D scene for trying a Bevy plugin on its own: a window, a square of
 //! ground, lighting, and a camera.
 
+use bevy::asset::AssetMode;
 use bevy::gilrs::GilrsPlugin;
 use bevy::prelude::*;
 
@@ -11,6 +12,9 @@ pub struct SandboxPlugin {
     pub ground_size: f32,
     /// Where assets load from, relative to the crate being run.
     pub asset_folder: String,
+    /// Whether that folder holds processed assets, which load as they are and are never
+    /// processed here.
+    pub processed: bool,
 }
 
 impl Plugin for SandboxPlugin {
@@ -26,6 +30,13 @@ impl Plugin for SandboxPlugin {
                 })
                 .set(AssetPlugin {
                     file_path: self.asset_folder.clone(),
+                    processed_file_path: self.asset_folder.clone(),
+                    mode: if self.processed {
+                        AssetMode::Processed
+                    } else {
+                        AssetMode::Unprocessed
+                    },
+                    use_asset_processor_override: Some(false),
                     ..default()
                 })
                 .disable::<GilrsPlugin>(),

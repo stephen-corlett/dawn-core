@@ -23,8 +23,8 @@ Check "What's built" against the repository. If the scale test, zone data, `zone
 3. **Measure.** Run `zone-check` for route times, the blocked share, and the sight graph.
 4. **Look.** Capture a top-down map, and views from a player's eye at the arrival, every junction,
    and every landmark. Open each one. A ray test isn't proof that something reads from there.
-5. **Walk it.** Move through the game on the natural route, and confirm that nothing traps a player
-   and that blocked land looks blocked.
+5. **Walk it.** Run `just dev-zone <shape>`, move through the game on the natural route, and confirm
+   that nothing traps a player and that blocked land looks blocked.
 6. **Fix the shape.** If a sight line fails, move the terrain before you move the landmark, because
    landmarks have reasons. If a change touches the skeleton, update the brief to match.
 7. **Record.** Fill in the Targets table, and add a gate log entry with evidence and every miss. Note

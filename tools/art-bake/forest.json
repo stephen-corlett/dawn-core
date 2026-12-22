@@ -31,6 +31,36 @@
       "steps": 32,
       "cfg": 5.5,
       "prompt": "digital painting of dense leaves filling the frame, soft dabs of brushwork, simple clustered leaf shapes, light and dark tones of a single green, gentle painted highlights, even diffuse light, painterly texture for a 2004 fantasy mmorpg, uniform surface"
+    },
+    "dirt_path": {
+      "seed": 315,
+      "steps": 32,
+      "cfg": 6.0,
+      "prompt": "digital painting of bare earth ground seen from directly above, hundreds of tiny visible brush dabs and small painted strokes of brown evenly scattered, sparse tiny dull stones and flecks of darker soil, muted natural browns, no large shapes, even diffuse light, painterly texture for a 2004 fantasy mmorpg, uniform surface",
+      "negative": "photo, photograph, photorealistic, realistic, 3d render, noise, grain, blurry, text, watermark, signature, logo, perspective, horizon, sky, cast shadow, vignette, frame, border, outlines, black lines, ink, cartoon, comic, vector art, sticker, cel shading, mobile game, flowers, trees, mushrooms, logs, icons, repeating pattern of shapes, cobblestone, paving, scales, cells, mosaic, stone wall, gravel bed, orange, terracotta, white dots, bright specks, grass, plants, dunes, ridges, stripes, patches, wood grain"
+    },
+    "forest_floor": {
+      "seed": 203,
+      "steps": 32,
+      "cfg": 6.0,
+      "prompt": "digital painting of short grass and little weeds on forest ground seen from directly above, hundreds of tiny visible brush dabs and small painted grass strokes evenly scattered, sparse tiny stones and flecks of dark earth, muted natural greens, no large shapes, even diffuse light, painterly texture for a 2004 fantasy mmorpg, uniform surface",
+      "negative": "photo, photograph, photorealistic, realistic, 3d render, noise, grain, blurry, text, watermark, signature, logo, perspective, horizon, sky, cast shadow, vignette, frame, border, outlines, black lines, ink, cartoon, comic, vector art, sticker, cel shading, mobile game, flowers, trees, mushrooms, logs, icons, repeating pattern of shapes, cobblestone, paving, scales, cells, mosaic, stone wall, gravel bed, white dots, bright specks, petals, neon green, bushes, clumps, stripes, patches, white, yellow"
+    },
+    "dry_turf": {
+      "seed": 205,
+      "steps": 32,
+      "cfg": 6.0,
+      "prompt": "digital painting of short grass and little weeds on forest ground seen from directly above, hundreds of tiny visible brush dabs and small painted grass strokes evenly scattered, sparse tiny stones and flecks of dark earth, muted natural greens, no large shapes, even diffuse light, painterly texture for a 2004 fantasy mmorpg, uniform surface",
+      "negative": "photo, photograph, photorealistic, realistic, 3d render, noise, grain, blurry, text, watermark, signature, logo, perspective, horizon, sky, cast shadow, vignette, frame, border, outlines, black lines, ink, cartoon, comic, vector art, sticker, cel shading, mobile game, flowers, trees, mushrooms, logs, icons, repeating pattern of shapes, cobblestone, paving, scales, cells, mosaic, stone wall, gravel bed, white dots, bright specks, petals, neon green, bushes, clumps, stripes, patches, white, yellow"
+    }
+  },
+  "recolored_leaves": {
+    "Leaves_TwistedTree_Green": {
+      "kit": "Leaves_TwistedTree_C",
+      "brushwork": "foliage",
+      "color": [62, 80, 16],
+      "worn_by": ["TwistedTree_1", "TwistedTree_2", "TwistedTree_3", "TwistedTree_4", "TwistedTree_5", "Bush_Common"],
+      "copy_suffix": "_Green"
     }
   }
 }

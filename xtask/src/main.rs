@@ -25,6 +25,16 @@ use std::time::Duration;
 const SERVER_READY_LINE: &str = "DAWN_SERVER_READY";
 const READY_TIMEOUT: Duration = Duration::from_secs(30);
 const POLL_INTERVAL: Duration = Duration::from_millis(100);
+/// Turns the source art in `assets/` into what the game reads. See docs/art-pipeline.md.
+const COOK: [&str; 7] = [
+    "run",
+    "-p",
+    "client",
+    "--example",
+    "cook",
+    "--features",
+    "cook",
+];
 
 /// Crates that would mean the server is compiling graphics code.
 const FORBIDDEN_SERVER_DEPS: [&str; 3] = ["wgpu", "winit", "bevy_render"];
@@ -90,6 +100,8 @@ fn dev(clients: u64) -> TaskResult {
     // which would compile graphics support into the server.
     cargo(&["build", "-p", "server"])?;
     cargo(&["build", "-p", "client", "--features", "dev"])?;
+    // Clients read cooked art, so cook any that changed first.
+    cargo(&COOK)?;
 
     let stop = Arc::new(AtomicBool::new(false));
     let handler_stop = stop.clone();
@@ -121,7 +133,10 @@ fn dev(clients: u64) -> TaskResult {
         command
             .env("PATH", &path)
             .env("DAWN_ENV", "development")
-            .env("DAWN_ASSET_FOLDER", workspace_root().join("assets"));
+            .env(
+                "DAWN_ASSET_FOLDER",
+                workspace_root().join("imported_assets").join("Default"),
+            );
         command.args(["--client-id", &id.to_string()]);
         match spawn(&label, &mut command, None) {
             Ok(child) => client_processes.push(child),

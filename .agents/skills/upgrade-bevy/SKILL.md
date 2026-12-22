@@ -80,6 +80,11 @@ Update these together:
   output.
 - `channel` in `rust-toolchain.toml`, only if it's now below `rust-version`.
 - `Cargo.lock`, by running `cargo update -p bevy -p lightyear`.
+- `bevy_lint`, to a version that supports the new Bevy in
+  [its compatibility table](https://thebevyflock.github.io/bevy_cli/linter/compatibility.html).
+  Prefer a release over a commit. Change the version and nightly toolchain in
+  `CONTRIBUTING.md`, and the version in both jobs that use it in `.github/workflows/ci.yml`.
+  If nothing supports the new Bevy yet, ask the user what to do, because `just check` needs it.
 
 ## 5. Fix the code
 

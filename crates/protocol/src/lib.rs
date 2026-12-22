@@ -3,8 +3,10 @@
 //! and logic belong in their own crates.
 
 mod forest;
+mod ground;
 
 pub use forest::forest;
+pub use ground::Ground;
 
 use bevy::prelude::*;
 use foundation::player::PlayerId;

@@ -110,6 +110,7 @@ mod tests {
                 orbit_button: MouseButton::Right,
                 radians_per_pixel: 0.01,
                 zoom_per_notch: 1.0,
+                start_yaw: 0.0,
                 start_distance: 6.0,
                 min_distance: 2.0,
                 max_distance: 10.0,

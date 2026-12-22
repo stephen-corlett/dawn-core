@@ -27,10 +27,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Lint restores this cache.
+          # Lint restores this cache. bevy_lint compiles everything with its own toolchain.
           - name: Check
-            cache-key: check
-            run: cargo check --workspace --all-targets
+            cache-key: check-bevy-lint
+            run: cargo check --workspace --all-targets && bevy_lint --workspace --all-targets
           # Checks every crate alone, which needs its own Bevy feature sets.
           - name: Isolated crates
             cache-key: isolated
@@ -45,6 +45,12 @@ jobs:
         with:
           cache-key: ${{ matrix.cache-key }}
           save-cache: "true"
+      # Bevy 0.20 support isn't in a release yet, so this is a pinned commit. Lint and
+      # CONTRIBUTING.md use the same one.
+      - uses: TheBevyFlock/bevy_cli/bevy_lint@faedd026f29c7a6e73a769b2fec3e32401c8e887
+        if: matrix.cache-key == 'check-bevy-lint'
+        with:
+          cache: "true"
       - uses: taiki-e/install-action@nextest
         if: matrix.cache-key == 'coverage'
       - uses: taiki-e/install-action@cargo-llvm-cov
@@ -60,12 +66,18 @@ jobs:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
         with:
-          cache-key: check
+          cache-key: check-bevy-lint
+      - uses: TheBevyFlock/bevy_cli/bevy_lint@faedd026f29c7a6e73a769b2fec3e32401c8e887
+        with:
+          cache: "true"
+          save-cache-if: "false"
       - run: cargo fmt --all --check
       - run: cargo xtask check-architecture
       - run: cargo xtask check-app-sides
       - run: cargo xtask check-tests
       - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo clippy -p client --example cook --features cook -- -D warnings
+      - run: bevy_lint --workspace --all-targets
 
   # Every test runs once, using the same instrumented build. End-to-end tests run
   # separately so they don't count toward changed line coverage.

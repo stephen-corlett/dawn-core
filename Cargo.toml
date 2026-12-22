@@ -22,7 +22,7 @@ test_support = { path = "crates/test_support" }
 world = { path = "crates/world" }
 
 # No default features here, so the server never pulls in rendering.
-# client turns the full engine back on for itself.
+# client turns on the parts of the engine it needs.
 bevy = { version = "0.20", default-features = false, features = [
   "std",
   "bevy_curve",
@@ -47,6 +47,13 @@ serde = { version = "1", features = ["derive"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
+
+# bevy_lint only warns by default. CI has to fail instead, as it does for Clippy.
+[workspace.metadata.bevy_lint]
+suspicious = "deny"
+complexity = "deny"
+performance = "deny"
+style = "deny"
 
 [workspace.lints.clippy]
 # Bevy systems routinely take many arguments and large query types.

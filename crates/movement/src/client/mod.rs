@@ -34,10 +34,17 @@ impl Plugin for MovementClientPlugin {
         app.insert_resource(self.surface.clone());
         app.init_resource::<MoveHeading>();
         app.init_resource::<SneakToggle>();
-        app.add_systems(Update, toggle_sneak);
+        app.init_resource::<Taps>();
+        app.add_systems(
+            RunFixedMainLoop,
+            (toggle_sneak, collect_taps).in_set(RunFixedMainLoopSystems::BeforeFixedMainLoop),
+        );
+        // A rollback replays inputs that were already sent, so it mustn't use up new taps.
         app.add_systems(
             FixedPreUpdate,
-            write_move_input.in_set(InputSystems::WriteClientInputs),
+            write_move_input
+                .in_set(InputSystems::WriteClientInputs)
+                .run_if(not(is_in_rollback)),
         );
         app.add_systems(FixedUpdate, predict_movement);
         app.add_observer(mark_controlled_entity);
@@ -47,6 +54,14 @@ impl Plugin for MovementClientPlugin {
 /// Whether the local player has sneaking switched on.
 #[derive(Resource, Default)]
 struct SneakToggle(bool);
+
+/// Keys pressed since the last tick. A quick tap can start and end between two ticks, so
+/// each one is kept until a tick has used it.
+#[derive(Resource, Default)]
+struct Taps {
+    jump: bool,
+    dodge: bool,
+}
 
 /// Runs every frame, because a single key press can fall between two fixed ticks.
 fn toggle_sneak(
@@ -60,14 +75,30 @@ fn toggle_sneak(
     }
 }
 
+/// Runs every frame, for the same reason as [`toggle_sneak`].
+fn collect_taps(
+    bindings: Res<MoveBindings>,
+    keys: Option<Res<ButtonInput<KeyCode>>>,
+    mut taps: ResMut<Taps>,
+) {
+    let Some(keys) = keys else {
+        return;
+    };
+    taps.jump |= keys.any_just_pressed(bindings.jump.iter().copied());
+    taps.dodge |= keys.any_just_pressed(bindings.dodge.iter().copied());
+}
+
 /// Input is optional so that a headless client can run without a keyboard.
 fn write_move_input(
     bindings: Res<MoveBindings>,
     heading: Res<MoveHeading>,
     sneak: Res<SneakToggle>,
     keys: Option<Res<ButtonInput<KeyCode>>>,
+    mut taps: ResMut<Taps>,
     mut players: Query<&mut ActionState<MoveInput>, With<InputMarker<MoveInput>>>,
 ) {
+    // Taken even with no player, so an old tap doesn't make a new player jump.
+    let taps = std::mem::take(&mut *taps);
     let Ok(mut action_state) = players.single_mut() else {
         return;
     };
@@ -81,8 +112,8 @@ fn write_move_input(
         back: held(&bindings.back),
         left: held(&bindings.left),
         right: held(&bindings.right),
-        jump: held(&bindings.jump),
-        dodge: held(&bindings.dodge),
+        jump: taps.jump || held(&bindings.jump),
+        dodge: taps.dodge || held(&bindings.dodge),
         gait,
         yaw: heading.0,
     };
@@ -176,13 +207,33 @@ mod tests {
             .clone()
     }
 
+    /// Presses and lets go of a key within one frame that has no tick.
+    fn tap(app: &mut App, key: KeyCode) {
+        let mut keys = app.world_mut().resource_mut::<ButtonInput<KeyCode>>();
+        keys.press(key);
+        keys.release(key);
+        app.world_mut().run_schedule(RunFixedMainLoop);
+        app.world_mut()
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .clear();
+    }
+
+    fn next_tick(app: &mut App, player: Entity) -> MoveInput {
+        app.world_mut().run_schedule(FixedPreUpdate);
+        app.world()
+            .get::<ActionState<MoveInput>>(player)
+            .unwrap()
+            .0
+            .clone()
+    }
+
     /// Presses and lets go of the sneak key, as one frame would see it.
     fn tap_sneak(app: &mut App, player: Entity) -> MoveInput {
         let mut keys = app.world_mut().resource_mut::<ButtonInput<KeyCode>>();
         keys.release(KeyCode::KeyC);
         keys.clear();
         keys.press(KeyCode::KeyC);
-        app.world_mut().run_schedule(Update);
+        app.world_mut().run_schedule(RunFixedMainLoop);
         let mut keys = app.world_mut().resource_mut::<ButtonInput<KeyCode>>();
         keys.clear();
         app.world_mut().run_schedule(FixedPreUpdate);
@@ -234,7 +285,7 @@ mod tests {
 
             when("the sneak key stays down for several frames", || {
                 let first = tap_sneak(&mut app, player);
-                app.world_mut().run_schedule(Update);
+                app.world_mut().run_schedule(RunFixedMainLoop);
 
                 test("it only counts once", || {
                     assert_eq!(first.gait, Gait::Sneak);
@@ -247,6 +298,53 @@ mod tests {
 
                 test("they ask to jump", || {
                     assert!(input.jump);
+                });
+            });
+
+            when("jump and dodge are tapped between two ticks", || {
+                tap(&mut app, KeyCode::Space);
+                tap(&mut app, KeyCode::ControlLeft);
+                let first = next_tick(&mut app, player);
+                let second = next_tick(&mut app, player);
+
+                test("the next tick asks for both", || {
+                    assert!(first.jump);
+                    assert!(first.dodge);
+                });
+
+                test("the tick after that asks for neither", || {
+                    assert!(!second.jump);
+                    assert!(!second.dodge);
+                });
+            });
+
+            when("a rollback replays a tick after jump is tapped", || {
+                tap(&mut app, KeyCode::Space);
+                app.insert_resource(Rollback::FromInputs);
+                app.world_mut().run_schedule(FixedPreUpdate);
+                app.world_mut().remove_resource::<Rollback>();
+                let input = next_tick(&mut app, player);
+
+                test("the next real tick still jumps", || {
+                    assert!(input.jump);
+                });
+            });
+
+            when("jump is tapped before the player appears", || {
+                app.world_mut().despawn(player);
+                tap(&mut app, KeyCode::Space);
+                app.world_mut().run_schedule(FixedPreUpdate);
+                let player = app
+                    .world_mut()
+                    .spawn((
+                        ActionState(MoveInput::default()),
+                        InputMarker::<MoveInput>::default(),
+                    ))
+                    .id();
+                let input = next_tick(&mut app, player);
+
+                test("they don't jump on arrival", || {
+                    assert!(!input.jump);
                 });
             });
 

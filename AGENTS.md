@@ -50,8 +50,12 @@ used:
 |---|---|
 | `just dev` | Run the server and two clients |
 | `just sandbox <name>` | Run one game module's sandbox |
+| `just cook` | Turn the source art in `assets/` into what the game reads, and check it against the art rules |
 | `just lookdev` | Show art under the game's real lighting, or capture it with `--capture <folder>` |
 | `just check` | Run formatting, architecture, lint, and isolated-build checks |
+| `just dev-zone <shape>` | Walk a zone in the real game, instead of the forest |
+| `just zone-view <shape> <folder>` | Capture a zone from above and from each named place |
+| `just zone-check <shape>` | Measure a zone's routes, sight lines, and blocked land |
 | `just test` | Run every test |
 | `just coverage` | Fail if tests cover under 90% of changed lines, and list the gaps |
 | `just upgrade-status` | Show whether a newer Bevy is published and our dependencies support it |
