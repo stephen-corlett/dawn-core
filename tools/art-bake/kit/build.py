@@ -15,6 +15,7 @@ import buildings  # noqa: E402
 import camp  # noqa: E402
 import farm  # noqa: E402
 import oak  # noqa: E402
+import threats  # noqa: E402
 
 KITS = Path(__file__).parents[3] / "assets" / "kits"
 SHARED = "../common/"
@@ -45,6 +46,12 @@ MATERIALS = {
     "ember": {"color": (0.8, 0.2, 0.05), "glow": (1.0, 0.28, 0.05)},
     "leafmass": {"color": (0.045, 0.062, 0.018)},
     "far_wall": {"color": (0.34, 0.33, 0.34)},
+    "bone": {"color": (0.52, 0.46, 0.34)},
+    "wool": {"color": (0.42, 0.39, 0.32)},
+    "pelt": {"color": (0.13, 0.115, 0.1), "both_sides": True},
+    "reed": {"color": (0.27, 0.27, 0.1)},
+    "water": {"color": (0.018, 0.024, 0.018), "rough": 0.45},
+    "char": {"color": (0.022, 0.02, 0.019)},
 }
 MODELS = {
     "rural_human": {name: getattr(module, name) for module, names in (
@@ -52,6 +59,7 @@ MODELS = {
         (farm, farm.MODELS)) for name in names},
     "fell": {name: getattr(camp, name) for name in camp.MODELS},
     "oakhallow": {name: getattr(oak, name) for name in oak.MODELS},
+    "threats": {name: getattr(threats, name) for name in threats.MODELS},
 }
 
 
