@@ -237,7 +237,7 @@ the spec is at fault, not the asset.
 | Skills, template, and this document | Done | Everything |
 | Art bible, `docs/art/bible.md` | Done | Gates 1, 3, and 6 |
 | Look development scene, `just lookdev` | Done | Gates 2 and 5 |
-| Art recipes, `tools/art-bake` | Done for the forest | Gate 3 |
+| Art recipes, `tools/art-bake` | Done for the forest and Oakhallow's kits | Gate 3 |
 | Cook step and automated rules, `just cook` | Done | Gate 4 |
 
 The cook was proven on a one-pixel checker on a ground plane. From source, its far half shimmered in
@@ -260,6 +260,17 @@ and seed, and `forest.sh` generates them through a local ComfyUI and bakes them 
 
 Running the recipe reproduced every texture it was checked against, pixel for pixel. ComfyUI
 sometimes crashes partway through. The recipe skips finished textures, so run it again.
+
+### Kit models
+
+Buildings, props, and Oakhallow's landmarks are built from code in `tools/art-bake/kit`, with no modeling
+program. `bash tools/art-bake/kit.sh` generates their materials, and `build.py` builds the models with any
+Python that has numpy. Name models after it to build only those, then run `just cook`.
+
+- `shape.py` has the building blocks: boxes, beams, round lengths, sheets, and soft shapes, with shade
+  baked into the points.
+- `buildings.py`, `farm.py`, `camp.py`, and `oak.py` have one function per model.
+- `far_leaves.py` bakes the leaves that far trees wear.
 
 To change art, change the recipe and run it. Keep the installation itself out of the repository.
 
@@ -294,7 +305,6 @@ change, and the ground stays the forest's.
 - **Motion is unjudged.** The ground's bright flecks may look like a pattern while walking.
 - **The sky hasn't been judged.** Bevy's atmosphere is physically based, so it needs testing
   against the mood.
-- **Zones share one mood.** The bible expects each zone to have its own.
 - **Art and gameplay layout are tied together.** Model paths and plantings live in
   `crates/protocol/src/forest.rs`, which the server also uses. Adding a planting anywhere but the
   end of the list moves everything after it, including solid trees. Separate these before adding

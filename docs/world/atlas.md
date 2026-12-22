@@ -1,6 +1,6 @@
 # World atlas
 
-**Status:** One zone, Oakhallow, has passed gate 3 of [the zone pipeline](../zone-pipeline.md), and its first region, the back wood, has passed gate 4.
+**Status:** One zone, Oakhallow, is built and waits for a person to walk it, at gate 7 of [the zone pipeline](../zone-pipeline.md).
 
 The atlas is how zones fit together. Update it at gate 1 of each new zone, and only with a person's
 decision.
@@ -9,7 +9,7 @@ decision.
 
 | Zone | Order | Level range | Travel speed there | Connects to | Kits | Brief |
 |---|---|---|---|---|---|---|
-| Oakhallow, the human starting zone | 1 | 1 to 10 | 6.4 m/s, on foot | The human city, at its far end | Forest biome (today's art), and new fell biome, rural human culture, and Oakhallow signature kits | [Oakhallow](zones/oakhallow.md) |
+| Oakhallow, the human starting zone | 1 | 1 to 10 | 6.4 m/s, on foot | The human city, at its far end | Forest biome, `common`, `fell`, `rural_human`, and `oakhallow` | [Oakhallow](zones/oakhallow.md) |
 | The human city | Not decided | Not decided | Not decided | Oakhallow | Not decided | Not designed |
 
 - **Order:** When a typical player reaches it.

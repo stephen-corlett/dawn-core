@@ -11,7 +11,7 @@ Add one row per download or generated texture, in the same commit as the asset. 
 | `characters/Male_Ranger`: Modular Character Outfits - Fantasy, Standard, with unused vertex attributes removed | [itch.io](https://quaternius.itch.io/modular-character-outfits-fantasy) | CC0 |
 | `ground/Painted_Ground_Color`: Generated with SDXL 1.0. The prompt and seed are in `tools/art-bake/forest.json`. | Generated | CreativeML Open RAIL++-M model |
 | `ground/Painted_Dirt_Path_Color`, `ground/Painted_Forest_Floor_Color`, `ground/Painted_Dry_Turf_Color`: Generated with SDXL 1.0. The prompts and seeds are in `tools/art-bake/forest.json`. | Generated | CreativeML Open RAIL++-M model |
-| `kits/common/`: Building materials, generated with SDXL 1.0. The prompts and seeds are in `tools/art-bake/common.json`. `Cut_Oak` is painted by `tools/art-bake/kit/cut_oak.py`. | Generated, and made here | CreativeML Open RAIL++-M model |
+| `kits/common/`: Building materials, generated with SDXL 1.0. The prompts and seeds are in `tools/art-bake/common.json`. `Cut_Oak` is painted by `tools/art-bake/kit/cut_oak.py`, and `Far_Leaves` is baked from the nature kit's leaves by `far_leaves.py`. | Generated, and made here | CreativeML Open RAIL++-M model |
 | `kits/rural_human/`, `kits/fell/`, `kits/oakhallow/`: Models built by `tools/art-bake/kit/build.py`, wearing `kits/common/` and the nature kit's bark and leaves | Made here | None needed |
 | `ground/Flat_Normal`, `ground/Painted_Ground_Roughness`: Solid colors from `tools/art-bake/forest.sh` | Made here | None needed |
 | `nature/`: Stylized Nature MegaKit, Standard. Changed files are listed below. | [itch.io](https://quaternius.itch.io/stylized-nature-megakit) | CC0 |

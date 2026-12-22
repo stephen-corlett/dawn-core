@@ -50,8 +50,15 @@ Warm, low sun through haze, with deep but readable shadow. Greens are muted, wit
 ### Oakhallow
 
 The forest's look, under straw-colored haze in place of the forest's cold air, with the same sun. A
-person chose this on 2026-11-02, and its example image comes when the back wood passes gate 5, because
-today's views are still on placeholder art.
+person chose the haze on 2026-11-02. On 2026-12-21 the integrator brightened it and picked these examples,
+which nobody has signed off.
+
+- **Green against gold:** Living ground is muted green. Felled ground is dry gold with weathered grey stumps.
+- **Buildings:** Rubble footings, dark oak frames, lime daub, and shingle or thatch, a little crooked.
+- **One red:** Only cloth and the crown's paint are red.
+
+![The spawn point, with the swineherd's house](images/oakhallow-home.jpg)
+![The great oak and its scaffold](images/oakhallow-oak.jpg)
 
 ## Readability
 

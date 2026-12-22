@@ -1,6 +1,6 @@
 # Zone pipeline
 
-**Status:** In use. Oakhallow is the first zone through it, and its first region has passed gate 4.
+**Status:** In use. Oakhallow is the first zone through it, and waits for gate 7.
 See [What's built](#whats-built) for the rest.
 
 Start with the `zone-design` skill, which runs this whole process.
@@ -222,6 +222,14 @@ docs/world/zones/<zone>.md  Why everything is where it is.
   in `world`. It holds the zone's mood, and for each region its outline, ground, air, and stands, with
   named lines kept clear. Routes, sites, and places clear themselves. A shape with no dressing beside
   it is a blockout.
+- **The first region wins:** Regions can overlap, and ground belongs to the first one listed that holds it.
+  A region with a `band` only plants that close to the regions before it, for woods that are only seen.
+- **What dressing can say:** Besides regions, it holds the sky, the `dirt` people wore, and columns of
+  `smoke`. A region can have `turf`, and `dry` picks between the green and the straw floor.
+- **Models:** A site part or landmark names its `model`, whose front faces +z before its `turn`. Without
+  one, it's a grey block.
+- **Lures stay open:** `lure_clearance` keeps tall plants off the line from each site to where it's first
+  seen.
 - **Dressing streams:** Real models exist only near the camera, in cells of one stand each. Past that,
   a merged stand-in per cell draws the trees, and anything smaller isn't drawn at all.
 - **Air follows a place:** A region can have air of its own, which takes over across a set depth in
@@ -238,15 +246,16 @@ docs/world/zones/<zone>.md  Why everything is where it is.
 | Solids in a spatial index | Done | Gate 3 |
 | Far ground: `ZoneClientPlugin` in `world` | Done. Tile changes haven't been judged in motion. | Gate 3 |
 | A zone in the game: `just dev-zone <shape>` | Done. The forest stays the default, and a blockout's fog passes its shadows. | Gate 3 |
-| `zone-view`: `just zone-view <shape> <folder>` | Done | Gates 3 to 6 |
-| `zone-check`: `just zone-check <shape>` | Done. It counts landmarks, sites, and vignettes, and fails a site that crowds a place, cuts a sight line, or can't be reached. | Gates 3 and 4 |
+| `zone-view`: `just zone-view <shape> <folder> [views]` | Done. Name views to capture only those. `x,z,to_x,to_z` is a player's view from a spot, and a fifth number looks that high above the target. | Gates 3 to 6 |
+| `zone-check`: `just zone-check <shape>` | Done. It counts landmarks, sites, and vignettes, and fails a site that crowds a place, cuts a sight line, or can't be reached, and says where each route's longest gap starts. | Gates 3 and 4 |
 | Forest stand-ins past the near trees | Done. How they meet the real trees in motion hasn't been judged. | Gate 5 |
 | Dressing separated from shape: `dressing.ron`, `Dressing` in `world` | Done | Gate 5 |
 | A mood per zone | Done, one per zone with blending only for fog | Gate 5 |
 | Fog that follows a place | Done | Gate 5 |
 | Removing sprint, with 6.4 m/s on foot | Done | Gate 3, for route times |
-| Prop streaming | Done for one region. Unproven across a whole zone. | Gate 5, at full size |
-| A placed model or effect per site part, and sound | Not built | Gate 5, for lures |
+| Prop streaming | Done across a whole zone | Gate 5, at full size |
+| A placed model per site part, and smoke | Done | Gate 5, for lures |
+| Sound at a point | Not built | Gate 5, for lures |
 | Seamless joins between zones | Not built | The second zone |
 | NPC and quest game modules | Not built | Playable quests, not their placement |
 

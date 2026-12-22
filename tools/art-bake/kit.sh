@@ -15,4 +15,5 @@ cargo build --quiet --release --manifest-path tools/art-bake/Cargo.toml
 for name in Weathered_Planks Dark_Oak Old_Thatch Lime_Daub Rubble_Stone Sackcloth Tilled_Soil Cut_Oak; do
     tools/art-bake/target/release/art-bake.exe recompress "$WORK/$name.png" "assets/kits/common/$name.jpg"
 done
+"$python" tools/art-bake/kit/far_leaves.py
 "$python" tools/art-bake/kit/build.py
