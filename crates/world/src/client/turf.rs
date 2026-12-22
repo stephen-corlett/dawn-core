@@ -1,10 +1,15 @@
 //! Grows short grass around the camera, on regions that have turf. Blades are built cell by cell
 //! away from the main thread, and never planted as props, because nobody can touch them and the
 //! server doesn't need to know.
+//!
+//! Every blade has its own distance to go at, so turf thins out a blade at a time and never ends in
+//! an edge. The blades that are left grow wider to cover for the rest. Far cells leave out only
+//! blades that are already gone, so swapping one for a fuller one changes nothing on screen.
 
 use crate::{Turf, Zone, terrain};
 use bevy::asset::{RenderAssetUsages, embedded_asset};
 use bevy::light::NotShadowCaster;
+use bevy::math::ops;
 use bevy::mesh::{Indices, PrimitiveTopology};
 use bevy::pbr::{ExtendedMaterial, MaterialExtension};
 use bevy::prelude::*;
@@ -27,21 +32,28 @@ const EDGE_STRAY: f32 = 5.0;
 const EDGE_SIZE: f32 = 7.0;
 /// Turf stands mostly upright to the light, as a field does, whichever way a blade faces.
 const UPRIGHT: f32 = 0.75;
-/// The share of blades a sparse cell leaves out, and how much wider it draws the rest.
-const SPARSE_DROPS: f32 = 0.62;
-const SPARSE_WIDTH: f32 = 1.9;
+/// Each level of detail starts at twice the distance of the one before.
+const LEVELS: u32 = 5;
+/// How much nearer than it has to a cell takes on more blades, so that they're grown by the time
+/// they show.
+const GROW_AHEAD: f32 = 6.0;
+/// The last blades go over this share of the turf's reach.
+const LAST_BLADES: f32 = 0.45;
 
 /// How turf is drawn. These are tuning, so the game supplies them.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TurfConfig {
     /// How wide one cell of turf is.
     pub cell_size: f32,
-    /// How far from the camera blades start to thin out.
-    pub fade_from: f32,
+    /// How far from the camera every blade is drawn.
+    pub full_to: f32,
     /// How far from the camera the last blades are.
-    pub fade_to: f32,
-    /// How far from the camera cells switch to fewer, wider blades.
-    pub sparse_from: f32,
+    pub reach: f32,
+    /// How fast blades thin out past that. At 1, half are left at twice the distance, and at 2, a
+    /// quarter are.
+    pub thinning: f32,
+    /// The most a blade is widened to cover for the ones that have gone.
+    pub widest: f32,
     /// How far the wind moves the tip of a blade.
     pub sway: f32,
     /// How many cells can start growing in one frame.
@@ -83,8 +95,10 @@ impl Plugin for TurfPlugin {
                         },
                         extension: SwayingTurf {
                             settings: TurfSettings {
-                                fade_from: config.fade_from,
-                                fade_to: config.fade_to,
+                                full_to: config.full_to,
+                                reach: config.reach,
+                                thinning: config.thinning,
+                                widest: config.widest,
                                 sway: config.sway,
                             },
                         },
@@ -107,9 +121,34 @@ struct SwayingTurf {
 /// This matches the struct in `turf.wesl`.
 #[derive(ShaderType, Clone, Copy, Debug)]
 struct TurfSettings {
-    fade_from: f32,
-    fade_to: f32,
+    full_to: f32,
+    reach: f32,
+    thinning: f32,
+    widest: f32,
     sway: f32,
+}
+
+impl TurfConfig {
+    /// How far off a blade goes. Blades are ranked from 0, the last to go, to 1.
+    fn goes_at(&self, rank: f32) -> f32 {
+        let thins_at = self.full_to * ops::powf(rank.max(1.0e-4), -1.0 / self.thinning);
+        // What would outlast the turf's reach goes a little before it, each blade at its own time.
+        let spread = (rank * 977.0).fract() * LAST_BLADES;
+        thins_at.min(self.reach * (1.0 - spread))
+    }
+
+    /// How far off a level of detail is enough. It leaves out every blade that has gone by then.
+    fn level_starts(&self, level: u32) -> f32 {
+        match level {
+            0 => 0.0,
+            level => self.full_to * (1 << (level - 1)) as f32,
+        }
+    }
+
+    fn level_at(&self, gap: f32) -> u32 {
+        let enough = |level: &u32| self.level_starts(*level) + GROW_AHEAD <= gap;
+        (1..LEVELS).rev().find(enough).unwrap_or(0)
+    }
 }
 
 impl MaterialExtension for SwayingTurf {
@@ -128,9 +167,9 @@ struct TurfCells {
     zone: Arc<Zone>,
     config: TurfConfig,
     material: Handle<TurfMaterial>,
-    /// Cells that are done, and whether each is sparse. A cell where nothing grows has no entity.
-    grown: HashMap<IVec2, (bool, Option<Entity>)>,
-    growing: HashMap<IVec2, (bool, Task<Option<Mesh>>)>,
+    /// Cells that are done, and the level of each. A cell where nothing grows has no entity.
+    grown: HashMap<IVec2, (u32, Option<Entity>)>,
+    growing: HashMap<IVec2, (u32, Task<Option<Mesh>>)>,
 }
 
 /// The cells within reach of a point and how far off each is, nearest first.
@@ -161,20 +200,20 @@ fn grow_turf(
     };
     let cells = &mut *cells;
     let size = cells.config.cell_size;
-    let near = cells_near(camera.translation().xz(), size, cells.config.fade_to);
+    let near = cells_near(camera.translation().xz(), size, cells.config.reach);
     let wanted: HashSet<IVec2> = near.iter().map(|(cell, _)| *cell).collect();
 
     let mut done = Vec::new();
     cells
         .growing
-        .retain(|cell, (sparse, task)| match check_ready(task) {
+        .retain(|cell, (level, task)| match check_ready(task) {
             Some(mesh) => {
-                done.push((*cell, *sparse, mesh));
+                done.push((*cell, *level, mesh));
                 false
             }
             None => true,
         });
-    for (cell, sparse, mesh) in done {
+    for (cell, level, mesh) in done {
         let corner = (cell.as_vec2() * size).extend(0.0).xzy();
         let entity = mesh.map(|mesh| {
             let drawn = (
@@ -186,7 +225,7 @@ fn grow_turf(
             commands.spawn(drawn).id()
         });
         // The cell's other version stays until this one is ready, so the ground is never bare.
-        if let Some((_, Some(old))) = cells.grown.insert(cell, (sparse, entity)) {
+        if let Some((_, Some(old))) = cells.grown.insert(cell, (level, entity)) {
             commands.entity(old).despawn();
         }
     }
@@ -199,24 +238,26 @@ fn grow_turf(
     });
 
     let pool = AsyncComputeTaskPool::get();
-    let sparse_from = cells.config.sparse_from;
+    let config = cells.config;
     let missing = near
         .into_iter()
-        .map(|(cell, gap)| (cell, gap > sparse_from))
-        .filter(|(cell, sparse)| {
-            let grown = cells.grown.get(cell).is_some_and(|(is, _)| is == sparse);
+        .map(|(cell, gap)| (cell, config.level_at(gap)))
+        .filter(|(cell, level)| {
+            let grown = cells.grown.get(cell).is_some_and(|(is, _)| is == level);
             !grown && !cells.growing.contains_key(cell)
         })
         .take(cells.config.cells_started_per_frame);
-    for (cell, sparse) in missing.collect::<Vec<_>>() {
+    for (cell, level) in missing.collect::<Vec<_>>() {
         let zone = cells.zone.clone();
-        let task = pool.spawn(async move { turf_mesh(&zone, cell, size, sparse) });
-        cells.growing.insert(cell, (sparse, task));
+        let task = pool.spawn(async move { turf_mesh(&zone, &config, cell, level) });
+        cells.growing.insert(cell, (level, task));
     }
 }
 
-/// Every blade in a cell as one mesh, or nothing where no turf grows.
-fn turf_mesh(zone: &Zone, cell: IVec2, size: f32, sparse: bool) -> Option<Mesh> {
+/// Every blade in a cell that a level of detail shows, as one mesh, or nothing where no turf grows.
+fn turf_mesh(zone: &Zone, config: &TurfConfig, cell: IVec2, level: u32) -> Option<Mesh> {
+    let size = config.cell_size;
+    let starts = config.level_starts(level);
     let dressing = zone.dressing()?;
     let corner = cell.as_vec2() * size;
     let middle = corner + Vec2::splat(size * 0.5);
@@ -230,26 +271,25 @@ fn turf_mesh(zone: &Zone, cell: IVec2, size: f32, sparse: bool) -> Option<Mesh> 
     for index in 0..across * across {
         let spot = first.wrapping_add(index);
         let random = |draw| terrain::random(seed, spot, draw);
+        let goes_at = config.goes_at(random(18));
+        if goes_at <= starts {
+            continue;
+        }
         let place = Vec2::new((index % across) as f32, (index / across) as f32);
         let local = (place + Vec2::new(random(10), random(11))) * step;
         let at = corner + local;
         let thick = terrain::noise(seed, at / PATCH_SIZE);
-        let order = random(18);
-        // The blades that last longest are the ones a sparse cell keeps, so none seem to move.
-        if sparse && order < SPARSE_DROPS || random(12) > 0.45 + thick * 0.9 {
+        if random(12) > 0.45 + thick * 0.9 {
             continue;
         }
-        let Some(mut turf) = turf_at(zone, at) else {
+        let Some(turf) = turf_at(zone, at) else {
             continue;
         };
-        if sparse {
-            turf.width *= SPARSE_WIDTH;
-        }
         if dressing.is_dirt(at, DIRT_MARGIN + random(13) * 0.3) || zone.is_built_on(at) {
             continue;
         }
         let root = Vec3::new(local.x, zone.ground_height(at), local.y);
-        blades.add(root, &turf, thick, [14, 15, 16, 17].map(random), order);
+        blades.add(root, &turf, thick, [14, 15, 16, 17].map(random), goes_at);
     }
     blades.mesh()
 }
@@ -275,15 +315,15 @@ struct Blades {
     positions: Vec<[f32; 3]>,
     normals: Vec<[f32; 3]>,
     colors: Vec<[f32; 4]>,
-    /// How far up its blade a vertex is, and which blade.
+    /// How far up its blade a vertex is, and how far off the blade goes.
     up: Vec<[f32; 2]>,
-    /// How high a vertex stands above its root.
+    /// How high a vertex stands above its root, and how far to the blade's side it is.
     rise: Vec<[f32; 2]>,
     indices: Vec<u32>,
 }
 
 impl Blades {
-    fn add(&mut self, root: Vec3, turf: &Turf, thick: f32, random: [f32; 4], order: f32) {
+    fn add(&mut self, root: Vec3, turf: &Turf, thick: f32, random: [f32; 4], goes_at: f32) {
         let [turn, tall, lean, shade] = random;
         let height = turf.height * (0.45 + 0.75 * tall) * (0.6 + 0.6 * thick);
         let side = Vec2::from_angle(turn * core::f32::consts::TAU);
@@ -304,8 +344,9 @@ impl Blades {
                     .push((middle + side * width * end).to_array());
                 self.normals.push(normal);
                 self.colors.push([color.red, color.green, color.blue, 1.0]);
-                self.up.push([up, order]);
-                self.rise.push([height * up, 0.0]);
+                self.up.push([up, goes_at]);
+                self.rise
+                    .push([height * up, turf.width * 0.5 * width * end]);
             }
         }
         let corners = [0, 1, 2, 2, 1, 3, 2, 3, 4];
@@ -379,6 +420,16 @@ mod tests {
         )
     }
 
+    const CONFIG: TurfConfig = TurfConfig {
+        cell_size: 8.0,
+        full_to: 4.0,
+        reach: 40.0,
+        thinning: 1.5,
+        widest: 6.0,
+        sway: 0.1,
+        cells_started_per_frame: 64,
+    };
+
     fn roots(mesh: &Mesh) -> usize {
         match mesh.attribute(Mesh::ATTRIBUTE_POSITION) {
             Some(VertexAttributeValues::Float32x3(positions)) => positions.len() / 5,
@@ -390,40 +441,59 @@ mod tests {
     fn growing_turf() {
         given("a meadow with a path and a hut", || {
             let zone = zone();
-            let grow = |x, z, sparse| turf_mesh(&zone, IVec2::new(x, z), 8.0, sparse);
+            let grow = |x, z, level| turf_mesh(&zone, &CONFIG, IVec2::new(x, z), level);
 
             when("a cell of open meadow grows", || {
-                let full = roots(&grow(5, 5, false).unwrap());
+                let full = roots(&grow(5, 5, 0).unwrap());
 
                 test("it's most of the blades asked for", || {
                     assert!((300..=576).contains(&full), "{full} blades");
                 });
 
-                test("a sparse one has far fewer", || {
-                    let sparse = roots(&grow(5, 5, true).unwrap());
-                    assert!(sparse * 2 < full, "{sparse} of {full} blades");
+                test("each level farther off has fewer", || {
+                    let blades = |level| roots(&grow(5, 5, level).unwrap());
+                    let all: Vec<_> = (0..LEVELS).map(blades).collect();
+                    assert!(all[1..].is_sorted_by(|near, far| near > far), "{all:?}");
+                    assert!(all[LEVELS as usize - 1] * 5 < full, "{all:?}");
                 });
 
+                test(
+                    "a level leaves out only blades that have gone where it starts",
+                    || {
+                        for level in 1..LEVELS {
+                            let starts = CONFIG.level_starts(level);
+                            let lasting = |mesh: &Mesh| match mesh.attribute(Mesh::ATTRIBUTE_UV_0) {
+                                Some(VertexAttributeValues::Float32x2(up)) => {
+                                    up.iter().filter(|up| up[1] > starts).count()
+                                }
+                                _ => panic!("the mesh has no distances"),
+                            };
+                            let (near, far) = (grow(5, 5, 0).unwrap(), grow(5, 5, level).unwrap());
+                            assert_eq!(lasting(&near), lasting(&far));
+                        }
+                    },
+                );
+
                 test("it grows the same way every time", || {
-                    assert_eq!(roots(&grow(5, 5, false).unwrap()), full);
+                    assert_eq!(roots(&grow(5, 5, 0).unwrap()), full);
                 });
             });
 
             when("a cell lies outside the meadow", || {
                 test("nothing grows", || {
-                    assert!(grow(-3, -3, false).is_none());
+                    assert!(grow(-3, -3, 0).is_none());
                 });
             });
 
             when("a cell is covered by the path", || {
                 test("nothing grows", || {
-                    assert!(grow(0, 1, false).is_none());
+                    assert!(grow(0, 1, 0).is_none());
                 });
             });
 
             when("a cell is covered by the hut", || {
                 test("only its edge grows", || {
-                    let blades = grow(2, 0, false).map_or(0, |mesh| roots(&mesh));
+                    let blades = grow(2, 0, 0).map_or(0, |mesh| roots(&mesh));
                     assert!(blades < 30, "{blades} blades");
                 });
             });
@@ -439,14 +509,7 @@ mod tests {
             app.init_asset::<bevy::shader::Shader>();
             app.add_plugins(TurfPlugin {
                 zone: Arc::new(zone()),
-                config: TurfConfig {
-                    cell_size: 8.0,
-                    fade_from: 6.0,
-                    fade_to: 16.0,
-                    sparse_from: 8.0,
-                    sway: 0.1,
-                    cells_started_per_frame: 64,
-                },
+                config: CONFIG,
             });
             let at = |x: f32| GlobalTransform::from_translation(Vec3::new(x, 5.0, 50.0));
             let camera = app.world_mut().spawn((Camera3d::default(), at(50.0))).id();
@@ -464,11 +527,14 @@ mod tests {
             settle(&mut app);
 
             when("the turf has grown", || {
-                test("far cells are sparse and near ones aren't", || {
-                    let cells = app.world().resource::<TurfCells>();
-                    assert!(cells.grown.values().any(|(sparse, _)| *sparse));
-                    assert!(!cells.grown[&IVec2::new(6, 6)].0);
-                });
+                test(
+                    "far cells have fewer blades and near ones have them all",
+                    || {
+                        let cells = app.world().resource::<TurfCells>();
+                        assert!(cells.grown.values().any(|(level, _)| *level > 1));
+                        assert_eq!(cells.grown[&IVec2::new(6, 6)].0, 0);
+                    },
+                );
             });
 
             when("the camera leaves the meadow", || {
@@ -478,6 +544,41 @@ mod tests {
 
                 test("its turf is gone", || {
                     assert_eq!(drawn.iter(app.world()).count(), 0);
+                });
+            });
+        });
+    }
+
+    #[spec]
+    fn thinning_out() {
+        given("blades from the last to go to the first", || {
+            let goes_at = |step: u32| CONFIG.goes_at(step as f32 / 1000.0);
+
+            when("the camera moves off", || {
+                test(
+                    "they're all there up close, and all gone at the turf's reach",
+                    || {
+                        let all = || (0..=1000).map(goes_at);
+                        assert!(all().all(|away| away >= CONFIG.full_to - 0.001));
+                        assert!(all().all(|away| away <= CONFIG.reach));
+                    },
+                );
+
+                test("no stretch loses many at once", || {
+                    for meters in CONFIG.full_to as u32 + 2..CONFIG.reach as u32 {
+                        let here = |away: &f32| *away as u32 == meters;
+                        let going = (0..=1000).map(goes_at).filter(here).count();
+                        assert!(going < 200, "{going} of 1000 go at {meters} m");
+                    }
+                });
+            });
+
+            when("a cell's level is chosen", || {
+                test("it's one that still has every blade that shows", || {
+                    for gap in 0..40 {
+                        let level = CONFIG.level_at(gap as f32);
+                        assert!(CONFIG.level_starts(level) <= gap as f32);
+                    }
                 });
             });
         });

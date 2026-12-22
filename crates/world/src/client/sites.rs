@@ -10,8 +10,6 @@ const SITE_ROUGHNESS: f32 = 1.0;
 const SITE_FOOTING: f32 = 1.0;
 /// A model smaller on screen than this share of the view's height isn't worth drawing.
 const SMALLEST_SHARE: f32 = 0.004;
-/// How far the camera moves before what's worth drawing is worked out again.
-const REFRESH_DISTANCE: f32 = 6.0;
 
 pub(super) struct SitesPlugin {
     pub zone: Arc<Zone>,
@@ -62,16 +60,12 @@ impl Plugin for SitesPlugin {
             },
         );
         let zone = self.zone.clone();
-        let mut chosen_from: Option<Vec2> = None;
         app.add_systems(
             Update,
             move |camera: Single<&GlobalTransform, With<Camera3d>>,
                   mut models: Query<(&SiteModel, &mut Visibility)>| {
                 let from = camera.translation().xz();
-                if chosen_from.is_some_and(|last| last.distance(from) < REFRESH_DISTANCE) {
-                    return;
-                }
-                chosen_from = Some(from);
+                // The air can clear within a few steps, so this is worked out every frame.
                 let dressing = zone.dressing();
                 let air_end = dressing.map_or(f32::MAX, |dressing| dressing.air_at(from).end);
                 for (model, mut shown) in &mut models {

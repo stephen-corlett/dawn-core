@@ -8,9 +8,11 @@ mod landmarks;
 mod mood;
 mod place_labels;
 mod props;
+mod simpler;
 mod sites;
 mod sky;
 mod smoke;
+mod stand_ins;
 mod turf;
 mod zone_ground;
 
@@ -237,13 +239,18 @@ mod tests {
                     refresh_distance: 8.0,
                     cells_spawned_per_frame: 8,
                     linger: 20.0,
+                    load_ahead: 20.0,
+                    fade: 0.2,
+                    simpler_reach: 2.0,
+                    stand_ins_from: 200.0,
                     far_leaves: "leaves.png".into(),
                 },
                 turf: TurfConfig {
                     cell_size: 8.0,
-                    fade_from: 10.0,
-                    fade_to: 20.0,
-                    sparse_from: 12.0,
+                    full_to: 10.0,
+                    reach: 20.0,
+                    thinning: 1.5,
+                    widest: 6.0,
                     sway: 0.1,
                     cells_started_per_frame: 4,
                 },

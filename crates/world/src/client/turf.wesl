@@ -9,9 +9,12 @@ import bevy_pbr::render::{
 import world::client::wind;
 
 struct Turf {
-    // How far off blades start to go, and how far off none are left.
-    fade_from: f32,
-    fade_to: f32,
+    // How far off every blade is there, and how far off none are left.
+    full_to: f32,
+    reach: f32,
+    // How fast they thin out between, and the most a blade widens to cover for the rest.
+    thinning: f32,
+    widest: f32,
     sway: f32,
 }
 
@@ -24,16 +27,22 @@ fn vertex(packed: Vertex) -> VertexOutput {
     let world_from_local = mesh_functions::get_world_from_local(packed.instance_index);
     var at = mesh_functions::mesh_position_local_to_world(world_from_local, vec4(vertex.position, 1.0));
 
-    // The first pair says how far up its blade this is, and which blade. The second is how high it
-    // stands above its root, and how far to the side.
+    // The first pair says how far up its blade this is, and how far off the blade goes. The second is
+    // how high it stands above its root, and how far to the side.
     let up = vertex.uv.x;
-    let blade = vertex.uv.y;
+    let goes_at = vertex.uv.y;
     let rise = vertex.uv_b.x;
+    let aside = vertex.uv_b.y;
     let far = distance(at.xz, view.world_position.xz);
-    // Each blade goes at its own distance, so the edge of the turf never shows as a line.
-    let goes_at = mix(turf.fade_from, turf.fade_to, blade);
+    // Each blade sinks away at its own distance, and the ones left widen to cover for it.
     let left = 1.0 - smoothstep(goes_at * 0.8, goes_at, far);
+    let cover = pow(max(far / turf.full_to, 1.0), turf.thinning * 0.75);
     at.y -= rise * (1.0 - left);
+    // A blade's side is square to the way it faces.
+    let facing = normalize(vertex.normal.xz);
+    let side = vec2(facing.y, -facing.x) * aside * (min(cover, turf.widest) * left - 1.0);
+    at.x += side.x;
+    at.z += side.y;
     let bend = wind::push(at.xyz, globals.time) * turf.sway * up * up * left;
     at.x += bend.x;
     at.z += bend.y;
@@ -41,7 +50,10 @@ fn vertex(packed: Vertex) -> VertexOutput {
 
     out.world_position = at;
     out.position = position_world_to_clip(at.xyz);
-    out.world_normal = mesh_functions::mesh_normal_local_to_world(vertex.normal, packed.instance_index);
+    // Far blades take light as the ground does, so the last of them don't stand out from it.
+    let upright = smoothstep(turf.full_to, turf.reach * 0.6, far);
+    let normal = normalize(mix(vertex.normal, vec3(0.0, 1.0, 0.0), upright));
+    out.world_normal = mesh_functions::mesh_normal_local_to_world(normal, packed.instance_index);
 @if(VERTEX_UVS_A)
     out.uv = vertex.uv;
 @if(VERTEX_UVS_B)

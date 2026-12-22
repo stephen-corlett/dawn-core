@@ -230,8 +230,16 @@ docs/world/zones/<zone>.md  Why everything is where it is.
   one, it's a grey block.
 - **Lures stay open:** `lure_clearance` keeps tall plants off the line from each site to where it's first
   seen.
-- **Dressing streams:** Real models exist only near the camera, in cells of one stand each. Past that,
-  a merged stand-in per cell draws the trees, and anything smaller isn't drawn at all.
+- **Dressing streams:** Models exist only near the camera, in cells of one stand each, and load farther
+  off than they're drawn, so loading never shows.
+- **Detail falls in steps that fade:** A plant is its real model, then a simpler one that `simpler.rs`
+  cuts down from it as it loads, then a merged stand-in for trees or nothing for the rest. Each fades
+  into the next by its own distance, never a cell at a time. The fade is a dot pattern, which shows
+  wherever two versions' outlines differ, so a simpler model has to keep its outline.
+- **Turf thins out:** Each blade goes at its own distance, and the ones left widen to cover for it, so
+  a field has no edge. The ground takes on the turf's color over the same stretch.
+- **A model's fade can't change:** Adding or removing a `VisibilityRange` on something already drawn
+  made near trees vanish in Bevy 0.20.1, so each model keeps the one it's spawned with.
 - **Air follows a place:** A region can have air of its own, which takes over across a set depth in
   from its edge. Fog distances blend by ratio, so the change feels even from 120 m to 9 km.
 
@@ -246,9 +254,9 @@ docs/world/zones/<zone>.md  Why everything is where it is.
 | Solids in a spatial index | Done | Gate 3 |
 | Far ground: `ZoneClientPlugin` in `world` | Done. Tile changes haven't been judged in motion. | Gate 3 |
 | A zone in the game: `just dev-zone <shape>` | Done. The forest stays the default, and a blockout's fog passes its shadows. | Gate 3 |
-| `zone-view`: `just zone-view <shape> <folder> [views]` | Done. Name views to capture only those. `x,z,to_x,to_z` is a player's view from a spot, and a fifth number looks that high above the target. | Gates 3 to 6 |
+| `zone-view`: `just zone-view <shape> <folder> [views]` | Done. Name views to capture only those. `x,z,to_x,to_z` is a player's view from a spot, and a fifth number looks that high above the target. `walk,x,z,to_x,to_z` saves frames along a walk, for finding things that appear suddenly. | Gates 3 to 6 |
 | `zone-check`: `just zone-check <shape>` | Done. It counts landmarks, sites, and vignettes, and fails a site that crowds a place, cuts a sight line, or can't be reached, and says where each route's longest gap starts. | Gates 3 and 4 |
-| Forest stand-ins past the near trees | Done. How they meet the real trees in motion hasn't been judged. | Gate 5 |
+| Forest stand-ins past the near trees | Done. They fade in, which frames from walks have checked. A person hasn't judged it in motion. | Gate 5 |
 | Dressing separated from shape: `dressing.ron`, `Dressing` in `world` | Done | Gate 5 |
 | A mood per zone | Done, one per zone with blending only for fog | Gate 5 |
 | Fog that follows a place | Done | Gate 5 |

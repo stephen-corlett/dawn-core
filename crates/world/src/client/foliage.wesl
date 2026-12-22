@@ -31,5 +31,7 @@ fn vertex(packed: Vertex) -> VertexOutput {
     out.color = vertex.color;
 @if(VERTEX_OUTPUT_INSTANCE_INDEX)
     out.instance_index = packed.instance_index;
+@if(VISIBILITY_RANGE_DITHER)
+    out.visibility_range_dither = mesh_functions::get_visibility_range_dither_level(packed.instance_index, world_from_local[3]);
     return out;
 }

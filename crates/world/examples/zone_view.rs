@@ -2,6 +2,9 @@
 //! view. This is `zone-view` in docs/zone-pipeline.md. Run it with
 //! `just zone-view <shape file> <folder>`, and keep the folder outside the repository. Name views
 //! after the folder to capture only those.
+//!
+//! `walk,x,z,x,z` walks from the first point to the second at a player's speed, and saves what they
+//! see along the way. A fifth number is how fast to go, in meters per second. Things that appear suddenly only show up between two frames of a walk.
 
 use bevy::asset::AssetMode;
 use bevy::gilrs::GilrsPlugin;
@@ -26,6 +29,11 @@ const ABOVE_HEIGHT_PER_WIDTH: f32 = 0.9;
 const SETTLE_SECS: f32 = 2.5;
 const MEASURE_SECS: f32 = 1.0;
 const FRAMES_TO_SAVE: u32 = 30;
+/// How fast a walk goes unless it's told, in meters per second. This matches the game's run.
+const WALK_SPEED: f32 = 6.0;
+const WALK_FRAMES_PER_SEC: f32 = 12.0;
+/// How long a walk stands still first, so that nothing is still loading when it sets off.
+const WALK_SETTLE_SECS: f32 = 6.0;
 /// The real game's camera, which sits behind a player and tilts down at them. These match
 /// `crates/client/src/look.rs`.
 const GAME_CAMERA_DISTANCE: f32 = 6.5;
@@ -192,6 +200,43 @@ fn views(zone: &Zone) -> Vec<View> {
         .collect()
 }
 
+/// A straight walk, from one point to another.
+struct Walk {
+    from: Vec2,
+    to: Vec2,
+    speed: f32,
+}
+
+impl Walk {
+    fn parse(name: &str) -> Option<Self> {
+        let numbers = name.strip_prefix("walk,")?.split(',');
+        let numbers: Vec<f32> = numbers.filter_map(|n| n.parse().ok()).collect();
+        let &[x, z, to_x, to_z, ref speed @ ..] = numbers.as_slice() else {
+            return None;
+        };
+        Some(Self {
+            from: Vec2::new(x, z),
+            to: Vec2::new(to_x, to_z),
+            speed: speed.first().copied().unwrap_or(WALK_SPEED),
+        })
+    }
+
+    fn name(&self) -> String {
+        format!("walk_{}_{}", self.from.x, self.from.y)
+    }
+}
+
+/// The walks to take once the views are done, and how the current one is going.
+#[derive(Resource)]
+struct Walks {
+    zone: Arc<Zone>,
+    waiting: Vec<Walk>,
+    folder: PathBuf,
+    started: Option<f32>,
+    saved: u32,
+    frames: u32,
+}
+
 #[derive(Resource)]
 struct Tour {
     views: Vec<View>,
@@ -205,11 +250,13 @@ struct Tour {
 fn main() -> AppExit {
     let mut args = std::env::args().skip(1);
     let (Some(shape), Some(folder)) = (args.next(), args.next()) else {
-        eprintln!("usage: zone_view <shape file> <folder> [view...]");
+        eprintln!("usage: zone_view <shape file> <folder> [view... | walk,x,z,x,z]");
         return AppExit::error();
     };
-    let wanted: Vec<String> = args.collect();
-    let zone = load_zone(&shape).expect("the zone is valid");
+    let (walks, wanted): (Vec<String>, Vec<String>) =
+        args.partition(|arg| arg.starts_with("walk,"));
+    let walks: Vec<Walk> = walks.iter().filter_map(|name| Walk::parse(name)).collect();
+    let zone = Arc::new(load_zone(&shape).expect("the zone is valid"));
     let (center, width) = zone.shape().extent();
     let dressed = zone.dressing().is_some();
     let mood = zone
@@ -242,15 +289,27 @@ fn main() -> AppExit {
         // Bevy slows an unfocused window to 60 frames a second, which reads as a false frame rate.
         .insert_resource(WinitSettings::continuous())
         .insert_resource(Tour {
-            views: chosen_views(&zone, &wanted),
-            folder: folder.into(),
+            views: if walks.is_empty() || !wanted.is_empty() {
+                chosen_views(&zone, &wanted)
+            } else {
+                Vec::new()
+            },
+            folder: folder.clone().into(),
             current: 0,
             started: 0.0,
             frames: 0,
             saving_for: None,
         })
+        .insert_resource(Walks {
+            zone: zone.clone(),
+            waiting: walks,
+            folder: folder.into(),
+            started: None,
+            saved: 0,
+            frames: 0,
+        })
         .add_plugins(ZoneClientPlugin {
-            zone: Arc::new(zone),
+            zone,
             ground: ZoneGroundConfig {
                 center,
                 size: width * (1.0 + GROUND_MARGIN),
@@ -276,21 +335,26 @@ fn main() -> AppExit {
                 dirt_texture: Some("ground/Painted_Dirt_Path_Color.jpg".into()),
                 region_wander: 1.5,
                 dirt_wander: 0.4,
-                turf_from: 16.0,
-                turf_to: 46.0,
+                turf_from: 10.0,
+                turf_to: 70.0,
             },
             dressing: DressingConfig {
                 cell_size: 40.0,
                 refresh_distance: 8.0,
-                cells_spawned_per_frame: 64,
-                linger: 30.0,
+                cells_spawned_per_frame: 24,
+                linger: 12.0,
+                load_ahead: 16.0,
+                fade: 0.15,
+                simpler_reach: 2.2,
+                stand_ins_from: 260.0,
                 far_leaves: "kits/common/Far_Leaves.png".into(),
             },
             turf: TurfConfig {
                 cell_size: 8.0,
-                fade_from: 14.0,
-                fade_to: 46.0,
-                sparse_from: 12.0,
+                full_to: 14.0,
+                reach: 130.0,
+                thinning: 1.5,
+                widest: 7.0,
                 sway: 0.14,
                 cells_started_per_frame: 24,
             },
@@ -310,7 +374,7 @@ fn main() -> AppExit {
             mood,
         })
         .add_systems(Startup, spawn_camera)
-        .add_systems(Update, tour)
+        .add_systems(Update, (tour, walk).chain())
         .run()
 }
 
@@ -323,12 +387,10 @@ fn tour(
     time: Res<Time<Real>>,
     mut camera: Single<&mut Transform, With<Camera3d>>,
     mut commands: Commands,
-    mut exit: MessageWriter<AppExit>,
 ) {
     let now = time.elapsed_secs();
     let tour = &mut *tour;
     let Some(view) = tour.views.get(tour.current) else {
-        exit.write(AppExit::Success);
         return;
     };
 
@@ -355,5 +417,54 @@ fn tour(
         tour.saving_for = Some(0);
     } else if measured >= 0.0 {
         tour.frames += 1;
+    }
+}
+
+fn walk(
+    tour: Res<Tour>,
+    mut walks: ResMut<Walks>,
+    time: Res<Time<Real>>,
+    mut camera: Single<&mut Transform, With<Camera3d>>,
+    mut commands: Commands,
+    mut exit: MessageWriter<AppExit>,
+) {
+    if tour.current < tour.views.len() {
+        return;
+    }
+    let walks = &mut *walks;
+    let now = time.elapsed_secs();
+    let Some(walk) = walks.waiting.first() else {
+        exit.write(AppExit::Success);
+        return;
+    };
+    let started = *walks.started.get_or_insert(now);
+    let walked_secs = (now - started - WALK_SETTLE_SECS).max(0.0);
+    let length = walk.from.distance(walk.to);
+    let gone = (walked_secs * walk.speed).min(length);
+    let at = walk.from.move_towards(walk.to, gone);
+    let yaw = yaw_towards(walk.from, walk.to);
+    let view = View::in_game(walk.name(), &walks.zone, at, yaw);
+    **camera = Transform::from_translation(view.eye).looking_at(view.target, Vec3::Y);
+    if walked_secs == 0.0 {
+        return;
+    }
+    walks.frames += 1;
+    if walked_secs * WALK_FRAMES_PER_SEC >= walks.saved as f32 {
+        let file = format!("{}_{:04}.png", view.name, walks.saved);
+        commands
+            .spawn(Screenshot::primary_window())
+            .observe(save_to_disk(walks.folder.join(file)));
+        walks.saved += 1;
+    }
+    if gone >= length {
+        println!(
+            "{}: {:.0} fps",
+            view.name,
+            walks.frames as f32 / walked_secs
+        );
+        walks.waiting.remove(0);
+        walks.started = None;
+        walks.saved = 0;
+        walks.frames = 0;
     }
 }

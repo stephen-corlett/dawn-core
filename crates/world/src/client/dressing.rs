@@ -1,20 +1,19 @@
-//! Draws what's planted in a zone. Real models only exist near the camera, in cells that come and
-//! go as it moves, and everything past them is a cheap stand-in, or nothing if it's too small to
-//! miss. The air also follows the camera here, thick in a wood and thin above it.
+//! Draws what's planted in a zone, in more detail the nearer it is: the real model, then a simpler
+//! one, then a stand-in or nothing at all. Each plant fades from one to the next by its own distance.
+//! Models only exist near the camera, in cells that come and go as it moves, always farther off than
+//! they're drawn, so that loading never shows. The air also follows the camera here, thick in a wood
+//! and thin above it.
 
-use crate::{Dressing, PlacedProp, Stand, StandIn, Zone, terrain};
-use bevy::asset::RenderAssetUsages;
+use super::simpler::simpler;
+use super::stand_ins::{
+    FarTree, StandInMaterial, add_stand_ins, stand_in_block, stand_in_material,
+};
+use crate::{PlacedProp, Stand, Zone};
+use bevy::camera::visibility::VisibilityRange;
 use bevy::light::NotShadowCaster;
-use bevy::math::ops;
-use bevy::mesh::{Indices, PrimitiveTopology};
 use bevy::prelude::*;
 use std::collections::HashMap;
 use std::sync::Arc;
-
-/// How many cards of leaves make up a far tree's crown.
-const STAND_IN_CARDS: u32 = 16;
-const STAND_IN_TRUNK: Color = Color::srgb(0.22, 0.16, 0.12);
-const STAND_IN_ROUGHNESS: f32 = 1.0;
 
 /// How dressing is streamed. These are tuning, so the game supplies them.
 #[derive(Clone, Debug, PartialEq)]
@@ -27,9 +26,52 @@ pub struct DressingConfig {
     pub cells_spawned_per_frame: usize,
     /// How far past its reach a cell stays, so that walking along an edge doesn't churn it.
     pub linger: f32,
+    /// How much farther off than it's drawn something is loaded. It has to be more than the camera
+    /// goes while a cell loads.
+    pub load_ahead: f32,
+    /// The share of its reach over which a model fades into the next.
+    pub fade: f32,
+    /// How far off the simpler model of something with no stand-in is drawn, as a multiple of the
+    /// real model's reach.
+    pub simpler_reach: f32,
+    /// How far off stand-ins take over from trees.
+    pub stand_ins_from: f32,
     /// The texture far trees wear: a round, grey cluster of leaves, cut out, with a solid first
     /// corner. `tools/art-bake/kit/far_leaves.py` bakes it.
     pub far_leaves: String,
+}
+
+impl DressingConfig {
+    /// How far off something with this reach starts to fade.
+    pub(super) fn fade_start(&self, reach: f32) -> f32 {
+        reach * (1.0 - self.fade)
+    }
+
+    /// Where one level of detail of a stand is drawn. Where one fades out, the next fades in over
+    /// the same distance, which is what keeps every pixel covered.
+    fn range(&self, stand: &Stand, detail: Detail) -> VisibilityRange {
+        let far = match stand.stand_in {
+            Some(_) => self.stand_ins_from,
+            None => stand.reach * self.simpler_reach,
+        };
+        let near = stand.reach.min(self.fade_start(far));
+        let fade_out = |reach: f32| self.fade_start(reach)..reach;
+        let (start_margin, end_margin) = match detail {
+            Detail::Real => (0.0..0.0, fade_out(near)),
+            Detail::Simpler => (fade_out(near), fade_out(far)),
+        };
+        VisibilityRange {
+            start_margin,
+            end_margin,
+            use_aabb: false,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+enum Detail {
+    Real,
+    Simpler,
 }
 
 pub(super) struct DressingPlugin {
@@ -41,56 +83,46 @@ impl Plugin for DressingPlugin {
     fn build(&self, app: &mut App) {
         let zone = self.zone.clone();
         let config = self.config.clone();
+        add_stand_ins(app);
         app.add_systems(
             Startup,
             move |mut commands: Commands,
                   assets: Res<AssetServer>,
                   mut meshes: ResMut<Assets<Mesh>>,
-                  mut materials: ResMut<Assets<StandardMaterial>>| {
+                  mut materials: ResMut<Assets<StandInMaterial>>| {
                 let Some(dressing) = zone.dressing() else {
                     return;
                 };
                 let stands: Vec<Stand> = dressing.stands().cloned().collect();
-                let scenes = stands
-                    .iter()
-                    .map(|stand| {
-                        assets.load(GltfAssetLabel::Scene(0).from_asset(stand.model.clone()))
+                let mut models: Vec<Model> = Vec::new();
+                let mut model_of: HashMap<&str, usize> = HashMap::new();
+                let models_used = stands.iter().map(|stand| {
+                    *model_of.entry(&stand.model).or_insert_with(|| {
+                        let scene = GltfAssetLabel::Scene(0).from_asset(stand.model.clone());
+                        models.push(Model {
+                            scene: assets.load(scene),
+                            parts: None,
+                        });
+                        models.len() - 1
                     })
-                    .collect();
-                let material = materials.add(StandardMaterial {
-                    base_color_texture: Some(assets.load(config.far_leaves.clone())),
-                    perceptual_roughness: STAND_IN_ROUGHNESS,
-                    reflectance: 0.1,
-                    alpha_mode: AlphaMode::Mask(0.4),
-                    double_sided: true,
-                    cull_mode: None,
-                    ..default()
                 });
-                let stand_ins = stand_in_cells(dressing, &stands, config.cell_size)
-                    .into_iter()
-                    .map(|(cell, (mesh, reach))| {
-                        let entity = commands
-                            .spawn((
-                                Mesh3d(meshes.add(mesh)),
-                                MeshMaterial3d(material.clone()),
-                                Visibility::default(),
-                                // They stand past where a tree's shadow could be told from the next.
-                                NotShadowCaster,
-                            ))
-                            .id();
-                        StandInCell {
-                            middle: cell_middle(cell, config.cell_size),
-                            reach,
-                            entity,
-                        }
-                    })
-                    .collect();
+                let models_used = models_used.collect();
+
+                let material = materials.add(stand_in_material(&config, &assets));
+                let blocks = far_trees(dressing.props(), &stands, config.cell_size);
+                let stand_ins = blocks.into_iter().map(|(cell, trees)| {
+                    let block = stand_in_block(&trees, &config, &mut meshes, material.clone());
+                    let entity = commands.spawn(block).id();
+                    (cell_middle(cell, config.cell_size), entity)
+                });
+                let stand_ins = stand_ins.collect();
                 commands.insert_resource(Streamed {
                     zone: zone.clone(),
                     config: config.clone(),
                     cells: prop_cells(dressing.props(), config.cell_size),
                     stands,
-                    scenes,
+                    models,
+                    models_used,
                     stand_ins,
                     chosen_from: None,
                     wanted: Vec::new(),
@@ -98,33 +130,64 @@ impl Plugin for DressingPlugin {
                 });
             },
         );
-        app.add_systems(Update, (stream_cells, follow_air));
+        let systems = (prepare_model, stream_cells, hide_swallowed, follow_air);
+        app.add_systems(Update, systems.chain());
     }
 }
 
-/// One stand within one cell.
-type CellKey = (IVec2, usize);
+/// One level of detail of one stand within one cell.
+type CellKey = (IVec2, usize, Detail);
 
-struct StandInCell {
-    middle: Vec2,
-    /// How close the camera has to be for real trees to take over.
-    reach: f32,
-    entity: Entity,
+/// A model, and the pieces it's drawn from once it has loaded.
+struct Model {
+    scene: Handle<WorldAsset>,
+    parts: Option<Vec<ModelPart>>,
+}
+
+struct ModelPart {
+    mesh: Handle<Mesh>,
+    simpler: Handle<Mesh>,
+    material: Handle<StandardMaterial>,
+    placed: Transform,
 }
 
 #[derive(Resource)]
 struct Streamed {
     zone: Arc<Zone>,
     config: DressingConfig,
-    cells: HashMap<CellKey, Vec<u32>>,
+    cells: HashMap<(IVec2, usize), Vec<u32>>,
     stands: Vec<Stand>,
-    scenes: Vec<Handle<WorldAsset>>,
-    stand_ins: Vec<StandInCell>,
+    models: Vec<Model>,
+    /// The model each stand is made of.
+    models_used: Vec<usize>,
+    /// The middle of each block of far trees.
+    stand_ins: Vec<(Vec2, Entity)>,
     /// Where the camera was when the cells were last chosen.
     chosen_from: Option<Vec2>,
     /// Cells that should exist and don't yet, nearest last.
     wanted: Vec<CellKey>,
     spawned: HashMap<CellKey, Entity>,
+}
+
+impl Streamed {
+    fn range(&self, (_, stand, detail): CellKey) -> VisibilityRange {
+        self.config.range(&self.stands[stand], detail)
+    }
+
+    /// How far the nearest and farthest points of a cell are from the camera.
+    fn distances(&self, (cell, ..): CellKey, camera: Vec2) -> (f32, f32) {
+        let size = self.config.cell_size;
+        let (low, high) = (cell.as_vec2() * size, (cell + 1).as_vec2() * size);
+        let farthest = (camera - low).abs().max((camera - high).abs()).length();
+        (camera.distance(camera.clamp(low, high)), farthest)
+    }
+
+    /// Whether anything in a cell could be drawn once the camera goes `slack` farther.
+    fn in_range(&self, key: CellKey, camera: Vec2, slack: f32) -> bool {
+        let range = self.range(key);
+        let (nearest, farthest) = self.distances(key, camera);
+        nearest < range.end_margin.end + slack && farthest > range.start_margin.start - slack
+    }
 }
 
 fn cell_of(at: Vec2, size: f32) -> IVec2 {
@@ -135,8 +198,8 @@ fn cell_middle(cell: IVec2, size: f32) -> Vec2 {
     (cell.as_vec2() + Vec2::splat(0.5)) * size
 }
 
-fn prop_cells(props: &[PlacedProp], size: f32) -> HashMap<CellKey, Vec<u32>> {
-    let mut cells: HashMap<CellKey, Vec<u32>> = HashMap::new();
+fn prop_cells(props: &[PlacedProp], size: f32) -> HashMap<(IVec2, usize), Vec<u32>> {
+    let mut cells: HashMap<(IVec2, usize), Vec<u32>> = HashMap::new();
     for (index, prop) in props.iter().enumerate() {
         let key = (cell_of(prop.position.xz(), size), prop.planting);
         cells.entry(key).or_default().push(index as u32);
@@ -144,156 +207,70 @@ fn prop_cells(props: &[PlacedProp], size: f32) -> HashMap<CellKey, Vec<u32>> {
     cells
 }
 
-/// One merged mesh per cell, holding every tree there that has a stand-in, and how close the camera
-/// has to be before the real trees replace it.
-fn stand_in_cells(dressing: &Dressing, stands: &[Stand], size: f32) -> HashMap<IVec2, (Mesh, f32)> {
-    let mut cells: HashMap<IVec2, (Vec<(Vec3, f32, StandIn)>, f32)> = HashMap::new();
-    for prop in dressing.props() {
-        let stand = &stands[prop.planting];
-        if let Some(stand_in) = stand.stand_in {
-            let cell = cells
-                .entry(cell_of(prop.position.xz(), size))
-                .or_insert((Vec::new(), f32::MAX));
-            cell.0.push((prop.position, prop.scale, stand_in));
-            cell.1 = cell.1.min(stand.reach);
+/// Every tree that has a stand-in, by the cell it's in.
+fn far_trees(props: &[PlacedProp], stands: &[Stand], size: f32) -> HashMap<IVec2, Vec<FarTree>> {
+    let mut cells: HashMap<IVec2, Vec<FarTree>> = HashMap::new();
+    for prop in props {
+        if let Some(shape) = stands[prop.planting].stand_in {
+            let cell = cells.entry(cell_of(prop.position.xz(), size)).or_default();
+            cell.push(FarTree {
+                at: prop.position,
+                scale: prop.scale,
+                shape,
+            });
         }
     }
-    let meshes = cells.into_iter();
-    meshes
-        .map(|(cell, (trees, reach))| (cell, (stand_in_mesh(&trees), reach)))
-        .collect()
+    cells
 }
 
-/// A trunk, and a crown of leafy cards around a dark heart. The cards wear the same painted leaves as
-/// the real trees, so a far wood looks like a near one. Each tree's shape comes from where it stands.
-fn stand_in_mesh(trees: &[(Vec3, f32, StandIn)]) -> Mesh {
-    let mut shape = StandInShape::default();
-    for &(at, scale, stand_in) in trees {
-        let (height, reach) = (stand_in.height * scale, stand_in.width * scale * 0.5);
-        let spot = (at.xz() * 4.0).as_ivec2();
-        let random = |draw: u32| terrain::random(draw, spot.x as u32, spot.y as u32);
-        let color = Color::srgb(stand_in.color.0, stand_in.color.1, stand_in.color.2);
-        let color = LinearRgba::from(color) * (0.8 + 0.4 * random(1));
-        let trunk = LinearRgba::from(STAND_IN_TRUNK);
-        shape.trunk(at, height * 0.5, (reach * 0.1).max(0.2), trunk);
-        let middle = at + Vec3::Y * height * 0.64;
-        let size = Vec3::new(reach, height * 0.36, reach);
-        shape.heart(middle, size * 0.62, color * 0.4);
-        for card in 0..STAND_IN_CARDS {
-            // Spread evenly around the crown, then nudged.
-            let up = 1.0 - 1.7 * (card as f32 + 0.5) / STAND_IN_CARDS as f32;
-            let turn = card as f32 * 2.4 + random(10 + card) * 1.2;
-            let around = (1.0 - up * up).max(0.0).sqrt();
-            let out = Vec3::new(ops::cos(turn) * around, up, ops::sin(turn) * around);
-            let far = 0.55 + 0.3 * random(40 + card);
-            let light = 0.72 + 0.4 * (up * 0.5 + 0.5) + 0.25 * random(70 + card);
-            let wide = reach * (0.52 + 0.22 * random(100 + card));
-            shape.card(
-                middle + out * size * far,
-                out,
-                wide,
-                random(130 + card),
-                color * light,
-            );
-        }
+/// Takes one model that has loaded apart, and makes its simpler version. That takes a few
+/// milliseconds, so only one is done in a frame.
+fn prepare_model(
+    streamed: Option<ResMut<Streamed>>,
+    scenes: Res<Assets<WorldAsset>>,
+    mut meshes: ResMut<Assets<Mesh>>,
+) {
+    let Some(mut streamed) = streamed else {
+        return;
+    };
+    let mut waiting = streamed.models.iter_mut().filter(|m| m.parts.is_none());
+    if let Some((model, scene)) = waiting.find_map(|m| scenes.get(&m.scene).map(|scene| (m, scene)))
+    {
+        model.parts = Some(model_parts(&scene.world, &mut meshes));
     }
-    shape.mesh()
 }
 
-/// Somewhere on the leaf texture that's solid leaf, for the parts of a tree that aren't cut out.
-const SOLID_LEAF: [f32; 2] = [0.045, 0.045];
-/// How bright the leaf texture is on average, which far trees' colors make up for.
-const LEAF_LIGHT: f32 = 0.5;
-
-#[derive(Default)]
-struct StandInShape {
-    positions: Vec<[f32; 3]>,
-    normals: Vec<[f32; 3]>,
-    colors: Vec<[f32; 4]>,
-    uvs: Vec<[f32; 2]>,
-    indices: Vec<u32>,
-}
-
-impl StandInShape {
-    fn push(&mut self, at: Vec3, normal: Vec3, color: LinearRgba, uv: [f32; 2]) {
-        self.positions.push(at.to_array());
-        self.normals.push(normal.to_array());
-        let color = color * (1.0 / LEAF_LIGHT);
-        self.colors.push([color.red, color.green, color.blue, 1.0]);
-        self.uvs.push(uv);
-    }
-
-    fn trunk(&mut self, at: Vec3, height: f32, radius: f32, color: LinearRgba) {
-        let first = self.positions.len() as u32;
-        for (rise, share) in [(0.0, 1.2), (1.0, 0.7)] {
-            for side in 0..3 {
-                let out = Vec2::from_angle(side as f32 / 3.0 * core::f32::consts::TAU);
-                let out = Vec3::new(out.x, 0.0, out.y);
-                let at = at + out * radius * share + Vec3::Y * height * rise;
-                self.push(at, out, color, SOLID_LEAF);
-            }
+fn model_parts(scene: &World, meshes: &mut Assets<Mesh>) -> Vec<ModelPart> {
+    type Drawn = (
+        Entity,
+        &'static Mesh3d,
+        &'static MeshMaterial3d<StandardMaterial>,
+    );
+    let Some(mut drawn) = scene.try_query::<Drawn>() else {
+        return Vec::new();
+    };
+    let parts = drawn.iter(scene).map(|(entity, mesh, material)| {
+        let own = |entity| scene.get::<Transform>(entity).copied().unwrap_or_default();
+        let mut placed = own(entity);
+        let mut above = scene.get::<ChildOf>(entity);
+        while let Some(parent) = above.map(ChildOf::parent) {
+            placed = own(parent) * placed;
+            above = scene.get::<ChildOf>(parent);
         }
-        for side in 0..3 {
-            let next = (side + 1) % 3;
-            let corners = [side, side + 3, next, next, side + 3, next + 3];
-            self.indices.extend(corners.map(|corner| first + corner));
+        let simple = meshes.get(&mesh.0).and_then(simpler);
+        ModelPart {
+            mesh: mesh.0.clone(),
+            simpler: simple.map_or_else(|| mesh.0.clone(), |simple| meshes.add(simple)),
+            material: material.0.clone(),
+            placed,
         }
-    }
-
-    /// The dark inside of a crown, so that no sky shows through the middle of it.
-    fn heart(&mut self, at: Vec3, size: Vec3, color: LinearRgba) {
-        let first = self.positions.len() as u32;
-        let outs = [
-            Vec3::Y,
-            Vec3::X,
-            Vec3::Z,
-            Vec3::NEG_X,
-            Vec3::NEG_Z,
-            Vec3::NEG_Y,
-        ];
-        for out in outs {
-            self.push(at + out * size, out, color, SOLID_LEAF);
-        }
-        for side in 0..4 {
-            let (a, b) = (1 + side, 1 + (side + 1) % 4);
-            self.indices
-                .extend([0, a, b, 5, b, a].map(|corner| first + corner));
-        }
-    }
-
-    /// One square of leaves facing out from the crown, tipped a little towards the sky.
-    fn card(&mut self, at: Vec3, out: Vec3, half: f32, spin: f32, color: LinearRgba) {
-        let first = self.positions.len() as u32;
-        let facing = (out + Vec3::Y * 0.25).normalize();
-        let (side, up) = facing.any_orthonormal_pair();
-        let (sin, cos) = ops::sin_cos(spin * core::f32::consts::TAU);
-        let (side, up) = (side * cos + up * sin, up * cos - side * sin);
-        let normal = (out + Vec3::Y * 0.5).normalize();
-        for (x, y) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
-            let uv = [0.5 + x * 0.38, 0.5 + y * 0.38];
-            self.push(at + (side * x + up * y) * half, normal, color, uv);
-        }
-        self.indices
-            .extend([0, 1, 2, 0, 2, 3].map(|corner| first + corner));
-    }
-
-    fn mesh(self) -> Mesh {
-        Mesh::new(
-            PrimitiveTopology::TriangleList,
-            RenderAssetUsages::RENDER_WORLD,
-        )
-        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, self.positions)
-        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, self.normals)
-        .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, self.colors)
-        .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, self.uvs)
-        .with_inserted_indices(Indices::U32(self.indices))
-    }
+    });
+    parts.collect()
 }
 
 fn stream_cells(
     streamed: Option<ResMut<Streamed>>,
     cameras: Query<&GlobalTransform, With<Camera3d>>,
-    mut visibility: Query<&mut Visibility>,
     mut commands: Commands,
 ) {
     let (Some(mut streamed), Ok(camera)) = (streamed, cameras.single()) else {
@@ -301,64 +278,111 @@ fn stream_cells(
     };
     let streamed = &mut *streamed;
     let at = camera.translation().xz();
-    let size = streamed.config.cell_size;
     let moved = streamed
         .chosen_from
         .is_none_or(|from| from.distance(at) > streamed.config.refresh_distance);
     if moved {
         streamed.chosen_from = Some(at);
+        let (size, load_ahead) = (streamed.config.cell_size, streamed.config.load_ahead);
         let distance = |key: &CellKey| cell_middle(key.0, size).distance(at);
-        let stands = &streamed.stands;
-        let mut wanted: Vec<CellKey> = streamed
-            .cells
-            .keys()
-            .filter(|key| distance(key) < stands[key.1].reach)
+        let keys = streamed.cells.keys().flat_map(|&(cell, stand)| {
+            [Detail::Real, Detail::Simpler].map(|detail| (cell, stand, detail))
+        });
+        let mut wanted: Vec<CellKey> = keys
+            .filter(|key| streamed.in_range(*key, at, load_ahead))
             .filter(|key| !streamed.spawned.contains_key(key))
-            .copied()
             .collect();
         wanted.sort_by(|a, b| distance(b).total_cmp(&distance(a)));
         streamed.wanted = wanted;
 
-        let linger = streamed.config.linger;
-        streamed.spawned.retain(|key, entity| {
-            let keep = distance(key) < stands[key.1].reach + linger;
-            if !keep {
-                commands.entity(*entity).despawn();
-            }
-            keep
-        });
-        let dressing = streamed.zone.dressing();
-        let air_end = dressing.map_or(f32::MAX, |dressing| dressing.air_at(at).end);
-        for cell in &streamed.stand_ins {
-            let away = cell.middle.distance(at);
-            let swallowed = away > air_end + size;
-            if let Ok(mut shown) = visibility.get_mut(cell.entity) {
-                shown.set_if_neq(if away < cell.reach || swallowed {
-                    Visibility::Hidden
-                } else {
-                    Visibility::Inherited
-                });
+        let slack = load_ahead + streamed.config.linger;
+        let gone: Vec<CellKey> = streamed
+            .spawned
+            .keys()
+            .filter(|key| !streamed.in_range(**key, at, slack))
+            .copied()
+            .collect();
+        for key in gone {
+            if let Some(cell) = streamed.spawned.remove(&key) {
+                commands.entity(cell).despawn();
             }
         }
     }
 
-    let dressing = streamed.zone.dressing().expect("only dressing is streamed");
-    for _ in 0..streamed.config.cells_spawned_per_frame {
-        let Some(key) = streamed.wanted.pop() else {
+    // A cell whose model is still loading waits, and doesn't hold up the rest.
+    let mut ready = Vec::new();
+    for index in (0..streamed.wanted.len()).rev() {
+        if ready.len() == streamed.config.cells_spawned_per_frame {
             break;
-        };
-        let scene = streamed.scenes[key.1].clone();
-        let props = &streamed.cells[&key];
-        let cell = commands
-            .spawn((Transform::default(), Visibility::default()))
-            .with_children(|cell| {
-                for &index in props {
-                    let prop = &dressing.props()[index as usize];
-                    cell.spawn((WorldAssetRoot(scene.clone()), prop_transform(prop)));
-                }
-            })
-            .id();
+        }
+        let (_, stand, _) = streamed.wanted[index];
+        if streamed.models[streamed.models_used[stand]].parts.is_some() {
+            ready.push(streamed.wanted.remove(index));
+        }
+    }
+    for key in ready {
+        let cell = spawn_cell(streamed, key, &mut commands);
         streamed.spawned.insert(key, cell);
+    }
+}
+
+fn spawn_cell(streamed: &Streamed, key: CellKey, commands: &mut Commands) -> Entity {
+    let (cell, stand, detail) = key;
+    let dressing = streamed.zone.dressing().expect("only dressing is streamed");
+    let parts = streamed.models[streamed.models_used[stand]].parts.as_ref();
+    let range = streamed.range(key);
+    // By the time a small plant is simplified, its shadow is too small to see. A tree's isn't.
+    let shadowless = detail == Detail::Simpler && streamed.stands[stand].stand_in.is_none();
+    commands
+        .spawn((Transform::default(), Visibility::default()))
+        .with_children(|spawner| {
+            for &index in &streamed.cells[&(cell, stand)] {
+                let place = prop_transform(&dressing.props()[index as usize]);
+                for part in parts.into_iter().flatten() {
+                    let mesh = match detail {
+                        Detail::Real => &part.mesh,
+                        Detail::Simpler => &part.simpler,
+                    };
+                    let mut model = spawner.spawn((
+                        Mesh3d(mesh.clone()),
+                        MeshMaterial3d(part.material.clone()),
+                        place * part.placed,
+                        range.clone(),
+                    ));
+                    if shadowless {
+                        model.insert(NotShadowCaster);
+                    }
+                }
+            }
+        })
+        .id()
+}
+
+/// Leaves out cells and blocks of far trees that the air hides. The air changes with every step at the edge of
+/// a wood, so this is worked out every frame. Any less often, and a whole tree line appears at once.
+fn hide_swallowed(
+    streamed: Option<Res<Streamed>>,
+    cameras: Query<&GlobalTransform, With<Camera3d>>,
+    mut visibility: Query<&mut Visibility>,
+) {
+    let (Some(streamed), Ok(camera)) = (streamed, cameras.single()) else {
+        return;
+    };
+    let at = camera.translation().xz();
+    let dressing = streamed.zone.dressing();
+    let air_end = dressing.map_or(f32::MAX, |dressing| dressing.air_at(at).end);
+    let size = streamed.config.cell_size;
+    let cells = streamed.spawned.iter();
+    let cells = cells.map(|((cell, ..), spawned)| (cell_middle(*cell, size), *spawned));
+    for (middle, entity) in cells.chain(streamed.stand_ins.iter().copied()) {
+        let swallowed = middle.distance(at) > air_end + size;
+        if let Ok(mut shown) = visibility.get_mut(entity) {
+            shown.set_if_neq(if swallowed {
+                Visibility::Hidden
+            } else {
+                Visibility::Inherited
+            });
+        }
     }
 }
 
@@ -391,7 +415,6 @@ mod tests {
     use super::*;
     use crate::{ZoneDressing, ZoneShape};
     use bdd::spec;
-    use bevy::mesh::VertexAttributeValues;
 
     const SHAPE: &str = r#"
         ZoneShape(
@@ -448,8 +471,12 @@ mod tests {
     const CONFIG: DressingConfig = DressingConfig {
         cell_size: 40.0,
         refresh_distance: 8.0,
-        cells_spawned_per_frame: 1_000,
+        cells_spawned_per_frame: 10_000,
         linger: 20.0,
+        load_ahead: 20.0,
+        fade: 0.2,
+        simpler_reach: 2.0,
+        stand_ins_from: 200.0,
         far_leaves: String::new(),
     };
 
@@ -459,11 +486,33 @@ mod tests {
         app.init_asset::<Mesh>();
         app.init_asset::<StandardMaterial>();
         app.init_asset::<WorldAsset>();
+        app.init_asset::<bevy::shader::Shader>();
         app.add_plugins(DressingPlugin {
             zone,
             config: CONFIG,
         });
         app
+    }
+
+    /// Stands in for loading: every model is one ball, a meter above its root.
+    fn load_models(app: &mut App) {
+        let ball = Mesh::from(Sphere::new(1.0));
+        let ball = app.world_mut().resource_mut::<Assets<Mesh>>().add(ball);
+        let models = &app.world().resource::<Streamed>().models;
+        let scenes: Vec<_> = models.iter().map(|model| model.scene.clone()).collect();
+        for scene in &scenes {
+            let mut world = World::new();
+            world.spawn(Transform::from_xyz(0.0, 1.0, 0.0)).with_child((
+                Mesh3d(ball.clone()),
+                MeshMaterial3d::<StandardMaterial>::default(),
+                Transform::default(),
+            ));
+            let mut assets = app.world_mut().resource_mut::<Assets<WorldAsset>>();
+            assets.insert(scene, WorldAsset { world }).unwrap();
+        }
+        for _ in &scenes {
+            app.update();
+        }
     }
 
     fn with_camera(app: &mut App, at: Vec3) -> Entity {
@@ -476,15 +525,21 @@ mod tests {
             .id()
     }
 
-    fn real_models(app: &mut App) -> usize {
-        let mut models = app.world_mut().query::<&WorldAssetRoot>();
-        models.iter(app.world()).count()
+    /// The range of every model there is. Stand-ins have ranges too, and a material of their own.
+    fn models(app: &mut App) -> Vec<(VisibilityRange, Vec3)> {
+        let mut models = app
+            .world_mut()
+            .query_filtered::<(&VisibilityRange, &Transform), With<MeshMaterial3d<StandardMaterial>>>();
+        let models = models.iter(app.world());
+        models
+            .map(|(range, at)| (range.clone(), at.translation))
+            .collect()
     }
 
     fn hidden_stand_ins(app: &mut App) -> (usize, usize) {
         let mut cells = app
             .world_mut()
-            .query_filtered::<&Visibility, With<Mesh3d>>();
+            .query_filtered::<&Visibility, With<MeshMaterial3d<StandInMaterial>>>();
         let all: Vec<_> = cells.iter(app.world()).collect();
         let hidden = all.iter().filter(|v| ***v == Visibility::Hidden).count();
         (hidden, all.len())
@@ -497,21 +552,48 @@ mod tests {
             app.update();
             let camera = with_camera(&mut app, Vec3::new(200.0, 12.0, 200.0));
 
-            when("a frame runs", || {
+            when("nothing has loaded", || {
                 app.update();
-                let near = real_models(&mut app);
-                let all = zone().dressing().unwrap().props().len();
+
+                test("no models appear", || {
+                    assert!(models(&mut app).is_empty());
+                });
+            });
+
+            when("the models load", || {
+                load_models(&mut app);
+                let all = models(&mut app);
 
                 test(
-                    "real models appear around it, and not across the zone",
+                    "both levels of detail appear around it, and not across the zone",
                     || {
-                        assert!(near > 0 && near < all / 2, "{near} of {all}");
+                        let real = all
+                            .iter()
+                            .filter(|(range, _)| range.start_margin.end == 0.0);
+                        let real = real.count();
+                        let planted = zone().dressing().unwrap().props().len();
+                        assert!(real > 0 && real < planted, "{real} of {planted}");
+                        assert!(all.len() > real);
                     },
                 );
 
-                test("stand-ins near it hide, and far ones stay", || {
-                    let (hidden, total) = hidden_stand_ins(&mut app);
-                    assert!(hidden > 0 && hidden < total, "{hidden} of {total}");
+                test("everything that could be drawn is there already", || {
+                    let zone = zone();
+                    let dressing = zone.dressing().unwrap();
+                    let stands: Vec<_> = dressing.stands().collect();
+                    let camera = Vec3::new(200.0, 12.0, 200.0);
+                    for prop in dressing.props() {
+                        for detail in [Detail::Real, Detail::Simpler] {
+                            let range = CONFIG.range(stands[prop.planting], detail);
+                            if range.is_visible_at_all(prop.position.distance(camera)) {
+                                let at = prop.position + Vec3::Y * prop.scale;
+                                let drawn = all
+                                    .iter()
+                                    .any(|(is, place)| *is == range && place.distance(at) < 0.001);
+                                assert!(drawn, "{:?} at {at} is missing", detail);
+                            }
+                        }
+                    }
                 });
 
                 test("the fog is the wood's", || {
@@ -528,7 +610,7 @@ mod tests {
             });
 
             when("the camera walks far away", || {
-                app.update();
+                load_models(&mut app);
                 app.world_mut()
                     .entity_mut(camera)
                     .insert(GlobalTransform::from_translation(Vec3::new(
@@ -537,8 +619,8 @@ mod tests {
                 app.update();
                 app.update();
 
-                test("the real models go", || {
-                    assert_eq!(real_models(&mut app), 0);
+                test("the models go", || {
+                    assert!(models(&mut app).is_empty());
                 });
 
                 test("every stand-in shows", || {
@@ -552,8 +634,8 @@ mod tests {
             });
 
             when("the camera moves a little", || {
-                app.update();
-                let before = real_models(&mut app);
+                load_models(&mut app);
+                let before = models(&mut app).len();
                 app.world_mut()
                     .entity_mut(camera)
                     .insert(GlobalTransform::from_translation(Vec3::new(
@@ -562,7 +644,7 @@ mod tests {
                 app.update();
 
                 test("nothing is chosen again", || {
-                    assert_eq!(real_models(&mut app), before);
+                    assert_eq!(models(&mut app).len(), before);
                 });
             });
         });
@@ -591,6 +673,7 @@ mod tests {
                 .resource_mut::<Streamed>()
                 .config
                 .cells_spawned_per_frame = 1;
+            load_models(&mut app);
             with_camera(&mut app, Vec3::new(200.0, 12.0, 200.0));
 
             when("a frame runs", || {
@@ -612,53 +695,34 @@ mod tests {
     }
 
     #[spec]
-    fn stand_ins() {
-        given("two trees of one size", || {
-            let tree = StandIn {
-                height: 10.0,
-                width: 6.0,
-                color: (0.2, 0.3, 0.2),
+    fn levels_of_detail() {
+        given("a tree with a stand-in, and a fern without one", || {
+            let dressing = ZoneDressing::parse(&dressing_text()).unwrap();
+            let [tree, fern] = dressing.regions[0].stands.as_slice() else {
+                panic!("the wood has two stands");
             };
-            let trees = [
-                (Vec3::ZERO, 1.0, tree),
-                (Vec3::new(20.0, 5.0, 0.0), 2.0, tree),
-            ];
 
-            when("their stand-ins are merged", || {
-                let mesh = stand_in_mesh(&trees);
-                let Some(VertexAttributeValues::Float32x3(positions)) =
-                    mesh.attribute(Mesh::ATTRIBUTE_POSITION)
-                else {
-                    panic!("the mesh has positions");
-                };
-                let indices = mesh.indices().unwrap();
+            when("their ranges are worked out", || {
+                test(
+                    "the simpler model fades in just as the real one fades out",
+                    || {
+                        for stand in [tree, fern] {
+                            let real = CONFIG.range(stand, Detail::Real);
+                            let simpler = CONFIG.range(stand, Detail::Simpler);
+                            assert_eq!(real.end_margin, simpler.start_margin);
+                            assert!(!simpler.is_abrupt());
+                        }
+                    },
+                );
 
-                test("each has a trunk, a heart, and its cards", || {
-                    let each = 6 + 6 + STAND_IN_CARDS * 4;
-                    assert_eq!(positions.len() as u32, each * 2);
+                test("a tree is drawn until its stand-in takes over", || {
+                    let simpler = CONFIG.range(tree, Detail::Simpler);
+                    assert_eq!(simpler.end_margin.end, CONFIG.stand_ins_from);
                 });
 
-                test("they're closed shapes, using every point", || {
-                    let used = |vertex: usize| indices.iter().any(|index| index == vertex);
-                    assert!((0..positions.len()).all(used));
-                    assert!(indices.iter().all(|index| index < positions.len()));
-                });
-
-                test("no two trees have the same crown", || {
-                    let half = positions.len() / 2;
-                    let crown = |from: usize, at: Vec3, scale: f32| {
-                        (Vec3::from(positions[from + 12]) - at) / scale
-                    };
-                    assert_ne!(crown(0, trees[0].0, 1.0), crown(half, trees[1].0, 2.0));
-                });
-
-                test("each stands at its tree, scaled with it", || {
-                    let top = |vertices: &[[f32; 3]]| {
-                        vertices.iter().map(|v| v[1]).fold(f32::MIN, f32::max)
-                    };
-                    let half = positions.len() / 2;
-                    assert!((top(&positions[..half]) - 10.0).abs() < 2.5);
-                    assert!((top(&positions[half..]) - 25.0).abs() < 5.0);
+                test("a fern fades to nothing well past its reach", || {
+                    let simpler = CONFIG.range(fern, Detail::Simpler);
+                    assert_eq!(simpler.end_margin.end, 80.0);
                 });
             });
         });
