@@ -9,7 +9,7 @@ decision.
 
 | Zone | Order | Level range | Travel speed there | Connects to | Kits | Brief |
 |---|---|---|---|---|---|---|
-| Oakhallow, the human starting zone | 1 | 1 to 10 | 6.4 m/s, on foot | The human city, at its far end | Forest biome, `common`, `fell`, `rural_human`, and `oakhallow` | [Oakhallow](zones/oakhallow.md) |
+| Oakhallow, the human starting zone | 1 | 1 to 10 | 6.4 m/s, on foot | The human city, at its far end | Forest biome, `common`, `fell`, `rural_human`, `oakhallow`, and `threats` | [Oakhallow](zones/oakhallow.md) |
 | The human city | Not decided | Not decided | Not decided | Oakhallow | Not decided | Not designed |
 
 - **Order:** When a typical player reaches it.
