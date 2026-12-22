@@ -21,7 +21,7 @@ impl Zone {
         let built = shape.landmarks.iter().filter(|sight| !sight.natural);
         solids.extend(built.map(|sight| Solid {
             center: Vec2::new(sight.at.0, sight.at.1),
-            radius: sight.width * 0.5,
+            radius: sight.foot.unwrap_or(sight.width) * 0.5,
         }));
         let parts = shape.sites.iter().flat_map(|site| &site.parts);
         let standing = parts.filter(|part| !part.walkable);
@@ -246,6 +246,9 @@ mod tests {
                 height: 120.0,
                 width: 40.0,
                 natural: false,
+                model: None,
+                turn: 0.0,
+                foot: None,
             });
             let zone = Zone::new(shape, Vec::new());
 
@@ -271,6 +274,8 @@ mod tests {
                 height: 2.0,
                 turn: 0.0,
                 walkable,
+                model: None,
+                scale: 1.0,
             };
             shape.sites.push(crate::Site {
                 name: "the pen".into(),

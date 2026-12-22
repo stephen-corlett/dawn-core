@@ -221,7 +221,7 @@ fn turf_mesh(zone: &Zone, cell: IVec2, size: f32, sparse: bool) -> Option<Mesh> 
     let across = (size * turf.per_square_meter.sqrt()).ceil() as u32;
     let step = size / across as f32;
     let seed = dressing.authored().seed;
-    let first = terrain::cell_stream(cell);
+    let first = cell_stream(cell);
 
     let mut blades = Blades::default();
     for index in 0..across * across {
@@ -249,6 +249,13 @@ fn turf_mesh(zone: &Zone, cell: IVec2, size: f32, sparse: bool) -> Option<Mesh> 
         blades.add(root, &turf, thick, [14, 15, 16, 17].map(random), order);
     }
     blades.mesh()
+}
+
+/// Where a cell's own run of random numbers starts, so that no two cells look alike.
+fn cell_stream(cell: IVec2) -> u32 {
+    (cell.x as u32)
+        .wrapping_mul(0x9E37_79B1)
+        .wrapping_add((cell.y as u32).wrapping_mul(0x85EB_CA77))
 }
 
 fn turf_at(zone: &Zone, at: Vec2) -> Option<Turf> {

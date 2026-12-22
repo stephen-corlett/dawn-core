@@ -45,6 +45,13 @@
       "cfg": 6.0,
       "prompt": "digital painting of short grass and little weeds on forest ground seen from directly above, hundreds of tiny visible brush dabs and small painted grass strokes evenly scattered, sparse tiny stones and flecks of dark earth, muted natural greens, no large shapes, even diffuse light, painterly texture for a 2004 fantasy mmorpg, uniform surface",
       "negative": "photo, photograph, photorealistic, realistic, 3d render, noise, grain, blurry, text, watermark, signature, logo, perspective, horizon, sky, cast shadow, vignette, frame, border, outlines, black lines, ink, cartoon, comic, vector art, sticker, cel shading, mobile game, flowers, trees, mushrooms, logs, icons, repeating pattern of shapes, cobblestone, paving, scales, cells, mosaic, stone wall, gravel bed, white dots, bright specks, petals, neon green, bushes, clumps, stripes, patches, white, yellow"
+    },
+    "dry_turf": {
+      "seed": 205,
+      "steps": 32,
+      "cfg": 6.0,
+      "prompt": "digital painting of short grass and little weeds on forest ground seen from directly above, hundreds of tiny visible brush dabs and small painted grass strokes evenly scattered, sparse tiny stones and flecks of dark earth, muted natural greens, no large shapes, even diffuse light, painterly texture for a 2004 fantasy mmorpg, uniform surface",
+      "negative": "photo, photograph, photorealistic, realistic, 3d render, noise, grain, blurry, text, watermark, signature, logo, perspective, horizon, sky, cast shadow, vignette, frame, border, outlines, black lines, ink, cartoon, comic, vector art, sticker, cel shading, mobile game, flowers, trees, mushrooms, logs, icons, repeating pattern of shapes, cobblestone, paving, scales, cells, mosaic, stone wall, gravel bed, white dots, bright specks, petals, neon green, bushes, clumps, stripes, patches, white, yellow"
     }
   },
   "recolored_leaves": {

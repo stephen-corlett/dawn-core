@@ -10,6 +10,7 @@ mod place_labels;
 mod props;
 mod sites;
 mod sky;
+mod smoke;
 mod turf;
 mod zone_ground;
 
@@ -73,6 +74,9 @@ impl Plugin for ZoneClientPlugin {
             turf::TurfPlugin {
                 zone: self.zone.clone(),
                 config: self.turf,
+            },
+            smoke::SmokePlugin {
+                zone: self.zone.clone(),
             },
             foliage::FoliagePlugin {
                 config: self.foliage.clone(),
@@ -221,6 +225,7 @@ mod tests {
                     route_width: 4.0,
                     texture: None,
                     floor_texture: None,
+                    dry_floor_texture: None,
                     dirt_texture: None,
                     region_wander: 1.0,
                     dirt_wander: 0.5,

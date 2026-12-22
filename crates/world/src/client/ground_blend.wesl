@@ -8,9 +8,9 @@ import bevy_pbr::render::{
 };
 
 // These sizes match `dressing.rs`, which rejects a zone that needs more.
-const MAX_REGIONS: u32 = 8u;
-const MAX_REGION_EDGES: u32 = 64u;
-const MAX_DIRT_LEGS: u32 = 16u;
+const MAX_REGIONS: u32 = 12u;
+const MAX_REGION_EDGES: u32 = 160u;
+const MAX_DIRT_LEGS: u32 = 48u;
 
 // How big the wanders in an edge are, as multiples of how far it wanders.
 const BROAD_WANDER: f32 = 12.0;
@@ -19,7 +19,9 @@ const FINE_WANDER: f32 = 3.0;
 const SOFTNESS: f32 = 0.5;
 
 struct Region {
+    // The color, then how dry it is.
     tint: vec4<f32>,
+    bounds: vec4<f32>,
     first_edge: u32,
     edge_count: u32,
 }
@@ -47,6 +49,8 @@ struct Ground {
 @group(constants::MATERIAL_BIND_GROUP) @binding(102) var floor_sampler: sampler;
 @group(constants::MATERIAL_BIND_GROUP) @binding(103) var dirt_texture: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(104) var dirt_sampler: sampler;
+@group(constants::MATERIAL_BIND_GROUP) @binding(105) var dry_floor_texture: texture_2d<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(106) var dry_floor_sampler: sampler;
 
 fn random(cell: vec2<f32>) -> f32 {
     let whole = vec2<u32>(vec2<i32>(cell));
@@ -105,6 +109,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let step_y = dpdy(at);
     let pixel = max(length(step_x), length(step_y));
     let floor_color = textureSample(floor_texture, floor_sampler, at / ground.tile_size).rgb;
+    let dry_floor_color = textureSample(dry_floor_texture, dry_floor_sampler, at / ground.tile_size).rgb;
     let dirt_color = textureSample(dirt_texture, dirt_sampler, at / ground.tile_size).rgb;
     var color = pbr_input.material.base_color.rgb;
 
@@ -112,9 +117,14 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let region_soft = max(ground.region_wander * SOFTNESS, pixel);
     for (var i = 0u; i < ground.region_count; i++) {
         let region = ground.regions[i];
+        let margin = region_soft + ground.region_wander;
+        if any(at < region.bounds.xy - margin) || any(at > region.bounds.zw + margin) {
+            continue;
+        }
         let depth = depth_in(region, at) + region_wander;
         let cover = clamp(depth / region_soft + 0.5, 0.0, 1.0);
-        color = mix(color, floor_color * region.tint.rgb, cover);
+        let floor_here = mix(floor_color, dry_floor_color, region.tint.w);
+        color = mix(color, floor_here * region.tint.rgb, cover);
     }
 
     let dirt_wander = wander(at, ground.dirt_wander, pixel);

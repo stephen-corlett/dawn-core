@@ -14,9 +14,9 @@ const SQUARE_METERS_PER_HECTARE: f32 = 10_000.0;
 /// Keeps the random number streams of different stands apart.
 const STREAM_STRIDE: u32 = 1 << 20;
 /// How much a zone's ground can be drawn with. These match `client/ground_blend.wesl`.
-pub(crate) const MAX_REGIONS: usize = 8;
-pub(crate) const MAX_REGION_EDGES: usize = 64;
-pub(crate) const MAX_DIRT_LEGS: usize = 16;
+pub(crate) const MAX_REGIONS: usize = 12;
+pub(crate) const MAX_REGION_EDGES: usize = 160;
+pub(crate) const MAX_DIRT_LEGS: usize = 48;
 
 /// A color, as red, green, and blue from 0 to 1.
 pub type Rgb = (f32, f32, f32);
@@ -31,13 +31,17 @@ pub struct ZoneDressing {
     pub mood: ZoneMood,
     /// How far from a route nothing grows.
     pub route_clearance: f32,
-    /// How far past a site's edge nothing grows.
+    /// How far past the edge of bare dirt nothing grows.
+    #[serde(default)]
+    pub dirt_clearance: f32,
+    /// How far past each part of a site nothing grows.
     pub site_clearance: f32,
     /// How far from a place nothing grows.
     pub place_clearance: f32,
     /// The painted sky, or nothing to leave the plain atmosphere.
     #[serde(default)]
     pub sky: Option<Sky>,
+    /// Where regions overlap, the first one listed is the one that shows.
     pub regions: Vec<DressedRegion>,
     /// Lines left open, such as sight lines and side tracks.
     #[serde(default)]
@@ -45,6 +49,9 @@ pub struct ZoneDressing {
     /// Bare earth, laid over every region in this order.
     #[serde(default)]
     pub dirt: Vec<Dirt>,
+    /// Columns of smoke, from chimneys and fires.
+    #[serde(default)]
+    pub smoke: Vec<Smoke>,
 }
 
 /// A zone's light and open air. Regions can have air of their own.
@@ -153,6 +160,9 @@ pub struct DressedRegion {
     pub outline: Vec<Point>,
     /// The color of its floor, which tints the floor's texture if it has one.
     pub ground: Rgb,
+    /// How dry its floor is, from green turf at 0 to dead grass at 1.
+    #[serde(default)]
+    pub dry: f32,
     #[serde(default)]
     pub turf: Option<Turf>,
     /// The air deep inside the region, or nothing to keep the zone's own.
@@ -164,6 +174,10 @@ pub struct DressedRegion {
     /// How high what grows here stands, which is what hides anything behind it. Zero is open land.
     #[serde(default)]
     pub canopy: f32,
+    /// How far from the regions listed before it anything grows, or everywhere with none. A wood
+    /// that's only ever seen from outside doesn't need a middle.
+    #[serde(default)]
+    pub band: Option<f32>,
     /// Listed biggest first, so that smaller things fill in around them.
     pub stands: Vec<Stand>,
 }
@@ -208,6 +222,23 @@ pub struct KeepClear {
     pub why: String,
     pub line: Vec<Point>,
     pub width: f32,
+}
+
+/// A column of smoke. It isn't solid, and can be seen from far off.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Smoke {
+    pub name: String,
+    /// What's burning.
+    pub why: String,
+    pub at: Point,
+    /// How far above the ground it starts.
+    pub from: f32,
+    /// How tall the column is.
+    pub height: f32,
+    /// How wide it is at its top.
+    pub width: f32,
+    pub color: Rgb,
 }
 
 /// Bare earth along a line, such as a path, or around a single point, such as a yard. It only
@@ -277,7 +308,8 @@ impl ZoneDressing {
         let regions = self.regions.iter().map(|r| (&r.name, &r.why));
         let lines = self.keep_clear.iter().map(|k| (&k.name, &k.why));
         let dirt = self.dirt.iter().map(|d| (&d.name, &d.why));
-        for (name, why) in regions.chain(lines).chain(dirt) {
+        let smoke = self.smoke.iter().map(|s| (&s.name, &s.why));
+        for (name, why) in regions.chain(lines).chain(dirt).chain(smoke) {
             if name.trim().is_empty() {
                 problems.push("something has no name".to_string());
             } else if !names.insert(name.as_str()) {
@@ -329,12 +361,32 @@ impl ZoneDressing {
     }
 }
 
+impl ZoneDressing {
+    /// Whether a region's plants stand at a point, which is where it's the first region listed.
+    fn grows_in(&self, region: &DressedRegion, at: Vec2) -> bool {
+        if !region.contains(at) {
+            return false;
+        }
+        let mut near = region.band.is_none();
+        for other in &self.regions {
+            if core::ptr::eq(other, region) {
+                return near;
+            }
+            if other.contains(at) {
+                return false;
+            }
+            near = near || region.band.is_some_and(|band| other.depth(at) < band);
+        }
+        near
+    }
+}
+
 impl DressedRegion {
     fn contains(&self, at: Vec2) -> bool {
         inside_outline(&self.outline, at)
     }
 
-    /// How far a point inside the region is from its edge.
+    /// How far a point is from the region's edge, on either side of it.
     fn depth(&self, at: Vec2) -> f32 {
         outline_edges(&self.outline)
             .map(|(from, to)| at.distance(nearest_on(from, to, at)))
@@ -359,6 +411,41 @@ struct Cleared {
 impl Cleared {
     fn covers(&self, at: Vec2) -> bool {
         at.distance(nearest_on(self.from, self.to, at)) < self.reach
+    }
+}
+
+/// Every cleared stretch, sorted into a grid so that each spot only checks what's nearby.
+struct Clearings {
+    all: Vec<Cleared>,
+    cells: HashMap<IVec2, Vec<usize>>,
+}
+
+/// How wide one square of that grid is.
+const CLEARING_CELL: f32 = 32.0;
+
+impl Clearings {
+    fn new(all: Vec<Cleared>) -> Self {
+        let cell = |at: Vec2| (at / CLEARING_CELL).floor().as_ivec2();
+        let mut cells: HashMap<IVec2, Vec<usize>> = HashMap::new();
+        for (index, gap) in all.iter().enumerate() {
+            let reach = Vec2::splat(gap.reach);
+            let (low, high) = (
+                cell(gap.from.min(gap.to) - reach),
+                cell(gap.from.max(gap.to) + reach),
+            );
+            for x in low.x..=high.x {
+                for z in low.y..=high.y {
+                    cells.entry(IVec2::new(x, z)).or_default().push(index);
+                }
+            }
+        }
+        Self { all, cells }
+    }
+
+    fn covers(&self, at: Vec2) -> bool {
+        let cell = (at / CLEARING_CELL).floor().as_ivec2();
+        let near = self.cells.get(&cell).into_iter().flatten();
+        near.into_iter().any(|&index| self.all[index].covers(at))
     }
 }
 
@@ -401,7 +488,7 @@ impl Dressing {
         for (index, (region, stand)) in all_stands(&authored).enumerate() {
             let seed = authored.seed;
             for (spot, at) in stand_spots(seed, index as u32, region, stand) {
-                let open = region.contains(at) && !cleared.iter().any(|gap| gap.covers(at));
+                let open = authored.grows_in(region, at) && !cleared.covers(at);
                 let spaced = stand.spacing > 0.0;
                 if !open || (spaced && !spacing.has_room(at, stand.spacing)) {
                     continue;
@@ -463,13 +550,6 @@ impl Dressing {
             .any(|dirt| dirt.covers(at, margin))
     }
 
-    /// Whether bare dirt runs the whole way along a straight stretch.
-    pub fn dirt_along(&self, from: Vec2, to: Vec2) -> bool {
-        let spots = [from, from.midpoint(to), to];
-        let mut dirt = self.authored.dirt.iter();
-        dirt.any(|dirt| spots.iter().all(|&at| dirt.covers(at, 0.0)))
-    }
-
     /// The air around a viewer here, which thickens from a region's edge towards its heart.
     pub fn air_at(&self, at: Vec2) -> Air {
         let open = self.authored.mood.air;
@@ -493,18 +573,28 @@ fn all_stands(authored: &ZoneDressing) -> impl Iterator<Item = (&DressedRegion, 
     regions.flat_map(|region| region.stands.iter().map(move |stand| (region, stand)))
 }
 
-/// Everywhere nothing grows: routes, sites, places, and the zone's named lines.
-fn cleared_ground(authored: &ZoneDressing, shape: &ZoneShape) -> Vec<Cleared> {
+/// Everywhere nothing grows: routes, dirt, each part of a site, places, and the zone's named lines.
+fn cleared_ground(authored: &ZoneDressing, shape: &ZoneShape) -> Clearings {
     let legs = shape.route_legs().into_iter().map(|(from, to)| Cleared {
         from,
         to,
         reach: authored.route_clearance,
     });
-    let sites = shape.sites.iter().map(|site| Cleared {
-        from: point(site.at),
-        to: point(site.at),
-        reach: site.width() * 0.5 + authored.site_clearance,
+    let dirt = authored.dirt.iter().flat_map(|dirt| {
+        dirt.legs().map(|(from, to)| Cleared {
+            from,
+            to,
+            reach: dirt.width * 0.5 + authored.dirt_clearance,
+        })
     });
+    let sites = shape.sites.iter().flat_map(|site| &site.parts);
+    let sites = sites
+        .flat_map(|part| part.footprint())
+        .map(|solid| Cleared {
+            from: solid.center,
+            to: solid.center,
+            reach: solid.radius + authored.site_clearance,
+        });
     let places = shape.places.iter().map(|place| Cleared {
         from: point(place.at),
         to: point(place.at),
@@ -517,7 +607,13 @@ fn cleared_ground(authored: &ZoneDressing, shape: &ZoneShape) -> Vec<Cleared> {
             reach: clear.width * 0.5,
         })
     });
-    legs.chain(sites).chain(places).chain(lines).collect()
+    Clearings::new(
+        legs.chain(dirt)
+            .chain(sites)
+            .chain(places)
+            .chain(lines)
+            .collect(),
+    )
 }
 
 /// One random spot in each square of a grid over the region, sized to give the stand's density.
@@ -810,23 +906,28 @@ mod tests {
                     line: [(-150.0, 100.0), (-150.0, 0.0), (0.0, 0.0)])"#,
             );
             let dressing = Dressing::plant(ZoneDressing::parse(&text).unwrap(), &shape());
-            let hut = Vec2::new(-150.0, 0.0);
 
-            when("a stretch it follows is checked", || {
-                test("it's dirt all the way", || {
-                    assert!(dressing.dirt_along(hut, Vec2::ZERO));
-                });
-            });
+            when("spots on and beside it are checked", || {
+                test(
+                    "it reaches half its width, and as far past as asked",
+                    || {
+                        let beside = Vec2::new(-75.0, 3.0);
+                        assert!(dressing.is_dirt(Vec2::new(-75.0, 1.0), 0.0));
+                        assert!(!dressing.is_dirt(beside, 0.0));
+                        assert!(dressing.is_dirt(beside, 1.5));
+                    },
+                );
 
-            when("a stretch it stops partway along is checked", || {
-                test("it isn't dirt all the way", || {
-                    assert!(!dressing.dirt_along(hut, Vec2::new(150.0, 0.0)));
+                test("it stops where its line does", || {
+                    assert!(!dressing.is_dirt(Vec2::new(50.0, 0.0), 0.0));
                 });
             });
 
             when("it's planted", || {
-                test("the dirt moves nothing", || {
-                    assert_eq!(dressing.props(), planted().props());
+                test("nothing grows on it", || {
+                    let mut props = dressing.props().iter();
+                    assert!(props.all(|prop| !dressing.is_dirt(prop.position.xz(), 0.0)));
+                    assert!(dressing.props().len() < planted().props().len());
                 });
             });
         });
@@ -857,7 +958,7 @@ mod tests {
 
                 test("it says how many legs the ground can draw", || {
                     assert!(
-                        error.contains("17 legs of dirt, and the ground can draw 16"),
+                        error.contains("49 legs of dirt, and the ground can draw 48"),
                         "{error}"
                     );
                 });

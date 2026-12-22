@@ -81,13 +81,6 @@ pub fn random(seed: u32, a: u32, b: u32) -> f32 {
     (hash >> 8) as f32 / (1 << 24) as f32
 }
 
-/// Where a cell's own run of random numbers starts, so that no two cells look alike.
-pub fn cell_stream(cell: IVec2) -> u32 {
-    (cell.x as u32)
-        .wrapping_mul(0x9E37_79B1)
-        .wrapping_add((cell.y as u32).wrapping_mul(0x85EB_CA77))
-}
-
 /// A random direction, as radians.
 pub fn random_angle(seed: u32, a: u32, b: u32) -> f32 {
     random(seed, a, b) * TAU

@@ -31,6 +31,7 @@ const FRAMES_TO_SAVE: u32 = 30;
 const GAME_CAMERA_DISTANCE: f32 = 6.5;
 const GAME_CAMERA_PITCH: f32 = 0.15;
 const GAME_CAMERA_FOCUS: f32 = 1.6;
+const GAME_CAMERA_CLEARANCE: f32 = 0.3;
 /// How far from a site its close view stands, so a small scene can be read.
 const SITE_CLOSE_VIEW: f32 = 12.0;
 /// Where the game's cooked art is, from this crate. `just cook` fills it.
@@ -65,16 +66,22 @@ impl View {
     fn in_game(name: String, zone: &Zone, at: Vec2, yaw: f32) -> Self {
         let focus = at.extend(zone.ground_height(at) + GAME_CAMERA_FOCUS).xzy();
         let turn = Quat::from_euler(EulerRot::YXZ, yaw, -GAME_CAMERA_PITCH, 0.0);
+        let mut eye = focus + turn * Vec3::Z * GAME_CAMERA_DISTANCE;
+        // The game's camera never sinks into a hillside.
+        eye.y = eye
+            .y
+            .max(zone.ground_height(eye.xz()) + GAME_CAMERA_CLEARANCE);
         Self {
             name,
-            eye: focus + turn * Vec3::Z * GAME_CAMERA_DISTANCE,
+            eye,
             target: focus,
         }
     }
 }
 
 /// Every view, or only the ones asked for: by part of a name, or as `x,z,x,z` for what a player
-/// standing at the first point sees facing the second.
+/// standing at the first point sees facing the second. A fifth number looks from their own eyes, at
+/// something that high above the second point.
 fn chosen_views(zone: &Zone, wanted: &[String]) -> Vec<View> {
     let all = views(zone);
     if wanted.is_empty() {
@@ -82,12 +89,19 @@ fn chosen_views(zone: &Zone, wanted: &[String]) -> Vec<View> {
     }
     let spot = |name: &String| {
         let numbers: Vec<f32> = name.split(',').filter_map(|n| n.parse().ok()).collect();
-        let &[x, z, to_x, to_z] = numbers.as_slice() else {
+        let &[x, z, to_x, to_z, ref height @ ..] = numbers.as_slice() else {
             return None;
         };
-        let at = Vec2::new(x, z);
-        let yaw = yaw_towards(at, Vec2::new(to_x, to_z));
-        Some(View::in_game(name.replace(',', "_"), zone, at, yaw))
+        let (at, to) = (Vec2::new(x, z), Vec2::new(to_x, to_z));
+        let name = name.replace(',', "_");
+        let Some(height) = height.first() else {
+            return Some(View::in_game(name, zone, at, yaw_towards(at, to)));
+        };
+        Some(View {
+            name,
+            eye: at.extend(zone.ground_height(at) + EYE_HEIGHT).xzy(),
+            target: to.extend(zone.ground_height(to) + height).xzy(),
+        })
     };
     let named = |view: &View| wanted.iter().any(|name| view.name.contains(name.as_str()));
     let spots: Vec<View> = wanted.iter().filter_map(spot).collect();
@@ -241,7 +255,7 @@ fn main() -> AppExit {
                 center,
                 size: width * (1.0 + GROUND_MARGIN),
                 tile_cells: 32,
-                deepest_level: 7,
+                deepest_level: 8,
                 detail: 1.5,
                 skirt_depth: 30.0,
                 view_limit: 12_000.0,
@@ -258,6 +272,7 @@ fn main() -> AppExit {
                     tile_size: 8.0,
                 }),
                 floor_texture: Some("ground/Painted_Forest_Floor_Color.jpg".into()),
+                dry_floor_texture: Some("ground/Painted_Dry_Turf_Color.jpg".into()),
                 dirt_texture: Some("ground/Painted_Dirt_Path_Color.jpg".into()),
                 region_wander: 1.5,
                 dirt_wander: 0.4,
@@ -271,8 +286,8 @@ fn main() -> AppExit {
             turf: TurfConfig {
                 cell_size: 8.0,
                 fade_from: 14.0,
-                fade_to: 52.0,
-                sparse_from: 14.0,
+                fade_to: 46.0,
+                sparse_from: 12.0,
                 sway: 0.14,
                 cells_started_per_frame: 24,
             },

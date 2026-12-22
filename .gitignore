@@ -6,3 +6,4 @@
 /docs/plans/
 /tools/art-bake/target
 /imported_assets
+__pycache__/

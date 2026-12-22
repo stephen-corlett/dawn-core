@@ -4,6 +4,7 @@
 
 use crate::{Dressing, PlacedProp, Stand, StandIn, Zone, terrain};
 use bevy::asset::RenderAssetUsages;
+use bevy::light::NotShadowCaster;
 use bevy::math::ops;
 use bevy::mesh::{Indices, PrimitiveTopology};
 use bevy::prelude::*;
@@ -67,6 +68,8 @@ impl Plugin for DressingPlugin {
                                 Mesh3d(meshes.add(mesh)),
                                 MeshMaterial3d(material.clone()),
                                 Visibility::default(),
+                                // They stand past where a tree's shadow could be told from the next.
+                                NotShadowCaster,
                             ))
                             .id();
                         StandInCell {
@@ -296,10 +299,13 @@ fn stream_cells(
             }
             keep
         });
+        let dressing = streamed.zone.dressing();
+        let air_end = dressing.map_or(f32::MAX, |dressing| dressing.air_at(at).end);
         for cell in &streamed.stand_ins {
-            let near = cell.middle.distance(at) < cell.reach;
+            let away = cell.middle.distance(at);
+            let swallowed = away > air_end + size;
             if let Ok(mut shown) = visibility.get_mut(cell.entity) {
-                shown.set_if_neq(if near {
+                shown.set_if_neq(if away < cell.reach || swallowed {
                     Visibility::Hidden
                 } else {
                     Visibility::Inherited

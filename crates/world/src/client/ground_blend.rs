@@ -35,6 +35,9 @@ pub(super) struct GroundBlend {
     #[texture(103)]
     #[sampler(104)]
     pub dirt: Option<Handle<Image>>,
+    #[texture(105)]
+    #[sampler(106)]
+    pub dry_floor: Option<Handle<Image>>,
 }
 
 impl MaterialExtension for GroundBlend {
@@ -51,6 +54,7 @@ impl GroundBlend {
             layers: Layers::new(zone.dressing(), config),
             floor: load(&config.floor_texture),
             dirt: load(&config.dirt_texture),
+            dry_floor: load(&config.dry_floor_texture),
         }
     }
 }
@@ -58,7 +62,10 @@ impl GroundBlend {
 /// These match the structs in `ground_blend.wesl`.
 #[derive(ShaderType, Clone, Copy, Debug, Default)]
 struct RegionLayer {
+    /// The color, then how dry it is.
     tint: Vec4,
+    /// The corners of a box around it, so that most pixels can skip it.
+    bounds: Vec4,
     first_edge: u32,
     edge_count: u32,
 }
@@ -98,14 +105,19 @@ impl Layers {
             return layers;
         };
         let mut next_edge = 0;
-        for (layer, region) in layers.regions.iter_mut().zip(&dressing.authored().regions) {
+        // The shader lays each region over the last, and the first one listed has to end up on top.
+        let regions = dressing.authored().regions.iter().rev();
+        for (layer, region) in layers.regions.iter_mut().zip(regions) {
             let first_edge = next_edge;
+            let (mut low, mut high) = (Vec2::MAX, Vec2::MIN);
             for (from, to) in outline_edges(&region.outline) {
                 layers.edges[next_edge] = ends(from, to);
+                (low, high) = (low.min(from), high.max(from));
                 next_edge += 1;
             }
             *layer = RegionLayer {
-                tint: linear(region.ground).extend(0.0),
+                tint: linear(region.ground).extend(region.dry),
+                bounds: ends(low, high),
                 first_edge: first_edge as u32,
                 edge_count: (next_edge - first_edge) as u32,
             };
@@ -190,6 +202,7 @@ mod tests {
             route_width: 4.0,
             texture: None,
             floor_texture: None,
+            dry_floor_texture: None,
             dirt_texture: None,
             region_wander: 1.5,
             dirt_wander: 0.4,
@@ -208,16 +221,17 @@ mod tests {
             when("its layers are made", || {
                 test("each region has its own color and outline", || {
                     assert_eq!(layers.region_count, 2);
-                    let [wood, marsh] = [layers.regions[0], layers.regions[1]];
-                    assert_eq!((wood.first_edge, wood.edge_count), (0, 4));
-                    assert_eq!((marsh.first_edge, marsh.edge_count), (4, 3));
+                    let [marsh, wood] = [layers.regions[0], layers.regions[1]];
+                    assert_eq!((marsh.first_edge, marsh.edge_count), (0, 3));
+                    assert_eq!((wood.first_edge, wood.edge_count), (3, 4));
+                    assert_eq!(wood.bounds, Vec4::new(0.0, 0.0, 100.0, 100.0));
                     assert_eq!(wood.tint, Vec4::new(1.0, 0.0, 0.0, 0.0));
                     assert_eq!(marsh.tint, Vec4::new(0.0, 1.0, 0.0, 0.0));
                 });
 
                 test("an outline closes back to its first point", || {
-                    assert_eq!(layers.edges[3], Vec4::new(0.0, 100.0, 0.0, 0.0));
-                    assert_eq!(layers.edges[6], Vec4::new(300.0, 100.0, 200.0, 0.0));
+                    assert_eq!(layers.edges[2], Vec4::new(300.0, 100.0, 200.0, 0.0));
+                    assert_eq!(layers.edges[6], Vec4::new(0.0, 100.0, 0.0, 0.0));
                 });
 
                 test(

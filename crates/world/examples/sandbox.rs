@@ -66,6 +66,7 @@ fn main() {
                 shadow_cascades: 2,
                 shadow_resolution: 1024,
                 saturation: 0.85,
+                contrast: 1.0,
                 glow: 0.1,
             },
             ground: GroundPalette {

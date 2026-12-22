@@ -61,6 +61,15 @@ pub struct Landmark {
     /// the summit, and its height is how far that rises above the land around it.
     #[serde(default)]
     pub natural: bool,
+    /// The glTF file to draw here, relative to the asset folder. With none, it's a grey cone.
+    #[serde(default)]
+    pub model: Option<String>,
+    /// How far it's turned around the vertical, in radians.
+    #[serde(default)]
+    pub turn: f32,
+    /// How wide its foot is, which is all that stops a player, or nothing if that's its full width.
+    #[serde(default)]
+    pub foot: Option<f32>,
 }
 
 /// A named spot in the zone.
@@ -115,6 +124,17 @@ pub struct SitePart {
     /// Whether a player walks over this, as with turned earth. Anything else is solid.
     #[serde(default)]
     pub walkable: bool,
+    /// The glTF file to draw here, relative to the asset folder. Its front faces along +Z before it's
+    /// turned. With none, it's a grey block.
+    #[serde(default)]
+    pub model: Option<String>,
+    /// How much bigger than its file the model is drawn.
+    #[serde(default = "unscaled")]
+    pub scale: f32,
+}
+
+fn unscaled() -> f32 {
+    1.0
 }
 
 /// A way through the zone, from one named place or landmark to another.
@@ -381,7 +401,6 @@ impl Site {
 }
 
 impl SitePart {
-    /// The circles that cover its ground: one, or a row along its longer side.
     /// Whether a point is under it.
     pub fn covers(&self, at: Vec2) -> bool {
         let (sin, cos) = ops::sin_cos(self.turn);
@@ -391,6 +410,7 @@ impl SitePart {
         across <= self.width * 0.5 && along <= self.depth * 0.5
     }
 
+    /// The circles that cover its ground: one, or a row along its longer side.
     pub fn footprint(&self) -> Vec<Solid> {
         let (sin, cos) = ops::sin_cos(self.turn);
         let (long, short, along) = if self.width >= self.depth {
@@ -820,6 +840,8 @@ mod tests {
                 height: 1.0,
                 turn: 0.0,
                 walkable: false,
+                model: None,
+                scale: 1.0,
             };
 
             when("its footprint is worked out", || {

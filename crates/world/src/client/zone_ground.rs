@@ -45,7 +45,7 @@ pub struct ZoneGroundConfig {
     pub open_color: Color,
     /// The color of land players can't enter.
     pub blocked_color: Color,
-    /// The color of the zone's routes, drawn on the ground as straight legs where no dirt is.
+    /// The color of a blockout's routes, drawn on the ground as straight legs.
     pub route_color: Color,
     /// How wide a route is. Far tiles are coarser, and draw it at least a cell wide.
     pub route_width: f32,
@@ -55,6 +55,8 @@ pub struct ZoneGroundConfig {
     /// The color texture of a dressed region's floor, tinted by the region. It shares the size of
     /// `texture`. With none, the floor is the region's flat color.
     pub floor_texture: Option<String>,
+    /// The same for a floor that's dry. A region mixes the two.
+    pub dry_floor_texture: Option<String>,
     /// The color texture of bare dirt, in the same way.
     pub dirt_texture: Option<String>,
     /// How far a region's edge strays from its outline, so that it looks natural.
@@ -166,12 +168,11 @@ fn tile_mesh(zone: &Zone, config: &ZoneGroundConfig, tile: Tile) -> Mesh {
     let open: LinearRgba = config.open_color.into();
     let blocked: LinearRgba = config.blocked_color.into();
     let route: LinearRgba = config.route_color.into();
-    let legs: Vec<(Vec2, Vec2)> = zone
-        .shape()
-        .route_legs()
-        .into_iter()
-        .filter(|&(from, to)| !zone.dressing().is_some_and(|d| d.dirt_along(from, to)))
-        .collect();
+    // Dressing lays real paths, so only a blockout has its routes drawn.
+    let legs = match zone.dressing() {
+        Some(_) => Vec::new(),
+        None => zone.shape().route_legs(),
+    };
     let route_reach = (config.route_width * 0.5).max(cell);
     let marked = |at: Vec2| {
         legs.iter()
@@ -442,6 +443,7 @@ mod tests {
             route_width: 4.0,
             texture: None,
             floor_texture: None,
+            dry_floor_texture: None,
             dirt_texture: None,
             region_wander: 1.0,
             dirt_wander: 0.5,
@@ -813,15 +815,11 @@ mod tests {
                 });
 
                 test(
-                    "a stretch of road that's dirt isn't painted under it",
+                    "no route is painted, because dressing lays its own paths",
                     || {
-                        assert_ne!(color_at(-200.0, 0.0), route);
+                        assert!(colors.iter().all(|color| *color != route));
                     },
                 );
-
-                test("a stretch with no dirt is still painted", || {
-                    assert_eq!(color_at(-100.0, 200.0), route);
-                });
             });
         });
 

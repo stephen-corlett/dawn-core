@@ -1,4 +1,4 @@
-//! Stands a zone's landmarks on its ground, as plain grey shapes until they have art.
+//! Stands a zone's landmarks on its ground. One with no art yet is a plain grey cone.
 
 use crate::Zone;
 use bevy::prelude::*;
@@ -19,6 +19,7 @@ impl Plugin for LandmarksPlugin {
         app.add_systems(
             Startup,
             move |mut commands: Commands,
+                  assets: Res<AssetServer>,
                   mut meshes: ResMut<Assets<Mesh>>,
                   mut materials: ResMut<Assets<StandardMaterial>>| {
                 let material = materials.add(StandardMaterial {
@@ -29,6 +30,15 @@ impl Plugin for LandmarksPlugin {
                 for sight in zone.shape().landmarks.iter().filter(|sight| !sight.natural) {
                     let at = Vec2::new(sight.at.0, sight.at.1);
                     let ground = zone.ground_height(at);
+                    if let Some(model) = &sight.model {
+                        let scene = GltfAssetLabel::Scene(0).from_asset(model.clone());
+                        commands.spawn((
+                            WorldAssetRoot(assets.load(scene)),
+                            Transform::from_xyz(at.x, ground, at.y)
+                                .with_rotation(Quat::from_rotation_y(sight.turn)),
+                        ));
+                        continue;
+                    }
                     commands.spawn((
                         Mesh3d(meshes.add(Cone::new(sight.width * 0.5, sight.height))),
                         MeshMaterial3d(material.clone()),

@@ -1,0 +1,48 @@
+{
+  "model": "sd_xl_base_1.0.safetensors",
+  "negative": "photo, photograph, photorealistic, realistic, 3d render, noise, grain, blurry, text, watermark, signature, logo, perspective, horizon, sky, cast shadow, vignette, frame, border, ink, cartoon, comic, vector art, sticker, cel shading, mobile game, people, windows, doors, nails, bright colors, orange, saturated",
+  "textures": {
+    "Weathered_Planks": {
+      "seed": 11,
+      "steps": 32,
+      "cfg": 5.5,
+      "prompt": "digital painting of old weathered grey brown wooden boards standing side by side, vertical planks with thin dark gaps, worn wood, soft blended brushwork, visible brush dabs, gentle painted highlights on the edges, muted colors, even diffuse light, painterly texture for a 2004 fantasy mmorpg, uniform surface filling the frame"
+    },
+    "Dark_Oak": {
+      "seed": 12,
+      "steps": 32,
+      "cfg": 5.5,
+      "prompt": "digital painting of rough hewn dark oak timber surface, long vertical wood fibres and small splits, warm dark brown, soft blended brushwork, visible brush dabs, gentle painted highlights on the edges, muted colors, even diffuse light, painterly texture for a 2004 fantasy mmorpg, uniform surface filling the frame"
+    },
+    "Old_Thatch": {
+      "seed": 13,
+      "steps": 32,
+      "cfg": 5.5,
+      "prompt": "digital painting of an old straw thatch roof surface, long combed straw running down from top to bottom, layered, weathered grey gold and brown, soft blended brushwork, visible brush dabs, gentle painted highlights on the edges, muted colors, even diffuse light, painterly texture for a 2004 fantasy mmorpg, uniform surface filling the frame"
+    },
+    "Lime_Daub": {
+      "seed": 12,
+      "steps": 32,
+      "cfg": 5.5,
+      "prompt": "digital painting of old lime plaster wall, cream and pale ochre, faint stains and hairline cracks, slightly uneven, soft blended brushwork, visible brush dabs, gentle painted highlights on the edges, muted colors, even diffuse light, painterly texture for a 2004 fantasy mmorpg, uniform surface filling the frame"
+    },
+    "Rubble_Stone": {
+      "seed": 13,
+      "steps": 32,
+      "cfg": 5.5,
+      "prompt": "digital painting of a rubble stone wall, irregular grey brown field stones set in pale mortar, simple rounded shapes, soft blended brushwork, visible brush dabs, gentle painted highlights on the edges, muted colors, even diffuse light, painterly texture for a 2004 fantasy mmorpg, uniform surface filling the frame"
+    },
+    "Sackcloth": {
+      "seed": 12,
+      "steps": 32,
+      "cfg": 5.5,
+      "prompt": "digital painting of coarse brown sackcloth fabric, simple woven threads, folds, dull tan, soft blended brushwork, visible brush dabs, gentle painted highlights on the edges, muted colors, even diffuse light, painterly texture for a 2004 fantasy mmorpg, uniform surface filling the frame"
+    },
+    "Tilled_Soil": {
+      "seed": 11,
+      "steps": 32,
+      "cfg": 5.5,
+      "prompt": "digital painting of tilled dark brown field soil seen from directly above, small crumbled clods evenly scattered, no large shapes, soft blended brushwork, visible brush dabs, gentle painted highlights on the edges, muted colors, even diffuse light, painterly texture for a 2004 fantasy mmorpg, uniform surface filling the frame"
+    }
+  }
+}
