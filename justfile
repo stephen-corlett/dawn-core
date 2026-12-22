@@ -27,8 +27,8 @@ sandbox name: cook
     cargo run -p {{name}} --example {{name}}_sandbox --all-features --features sandbox_kit/dev
 
 # Capture a zone from above and from a player's eye, for example: just zone-view crates/world/assets/zones/sample.ron ../shots
-zone-view shape folder: cook
-    cargo run -p world --example zone_view --all-features -- {{shape}} {{folder}}
+zone-view shape folder *views: cook
+    cargo run -p world --example zone_view --all-features -- {{shape}} {{folder}} {{views}}
 
 # Measure a zone against the world bible, for example: just zone-check crates/world/assets/zones/sample.ron
 zone-check shape:

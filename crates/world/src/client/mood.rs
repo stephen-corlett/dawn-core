@@ -11,7 +11,7 @@ use bevy::light::{
 use bevy::pbr::{AtmosphereSettings, ScreenSpaceAmbientOcclusion};
 use bevy::post_process::bloom::Bloom;
 use bevy::prelude::*;
-use bevy::render::view::{ColorGrading, ColorGradingGlobal};
+use bevy::render::view::{ColorGrading, ColorGradingGlobal, ColorGradingSection};
 
 /// The first shadow cascade stays this close to the camera, to keep nearby shadows sharp.
 const NEAREST_SHADOW_CASCADE: f32 = 10.0;
@@ -44,6 +44,8 @@ pub struct Mood {
     pub shadow_resolution: usize,
     /// How colorful the image is, where 1 leaves it unchanged.
     pub saturation: f32,
+    /// How far apart light and dark are, where 1 leaves the image unchanged.
+    pub contrast: f32,
     /// How much bright areas glow.
     pub glow: f32,
 }
@@ -64,6 +66,7 @@ impl From<&ZoneMood> for Mood {
             shadow_cascades: mood.shadow_cascades,
             shadow_resolution: mood.shadow_resolution,
             saturation: mood.saturation,
+            contrast: mood.contrast,
             glow: mood.glow,
         }
     }
@@ -112,6 +115,10 @@ fn spawn_sun(mut commands: Commands, mood: Res<Mood>) {
 }
 
 fn grade_camera(trigger: On<Add<Camera3d>>, mood: Res<Mood>, mut commands: Commands) {
+    let contrast = ColorGradingSection {
+        contrast: mood.contrast,
+        ..default()
+    };
     commands.entity(trigger.entity).insert((
         Hdr,
         Exposure {
@@ -135,7 +142,9 @@ fn grade_camera(trigger: On<Add<Camera3d>>, mood: Res<Mood>, mut commands: Comma
                 post_saturation: mood.saturation,
                 ..default()
             },
-            ..default()
+            shadows: contrast,
+            midtones: contrast,
+            highlights: contrast,
         },
         Bloom {
             intensity: mood.glow,
@@ -167,6 +176,7 @@ mod tests {
         shadow_cascades: 2,
         shadow_resolution: 1024,
         saturation: 0.8,
+        contrast: 1.1,
         glow: 0.1,
     };
 
@@ -196,6 +206,7 @@ mod tests {
                 shadow_cascades: 3,
                 shadow_resolution: 512,
                 saturation: 0.5,
+                contrast: 1.2,
                 glow: 0.2,
             };
 
@@ -218,6 +229,7 @@ mod tests {
                             shadow_cascades: 3,
                             shadow_resolution: 512,
                             saturation: 0.5,
+                            contrast: 1.2,
                             glow: 0.2,
                         }
                     );
@@ -275,6 +287,7 @@ mod tests {
                 test("it gets the mood's color grading", || {
                     let grading = app.world().get::<ColorGrading>(camera).unwrap();
                     assert_eq!(grading.global.post_saturation, MOOD.saturation);
+                    assert_eq!(grading.midtones.contrast, MOOD.contrast);
                 });
 
                 test("it gets the mood's glow", || {

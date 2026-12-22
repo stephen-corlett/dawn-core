@@ -9,8 +9,8 @@ use bevy::prelude::*;
 use core::f32::consts::PI;
 use std::sync::Arc;
 use world::client::{
-    DressingConfig, GroundPalette, GroundTexture, Mood, PlaceLabelConfig, WorldClientPlugin,
-    ZoneClientPlugin, ZoneGroundConfig,
+    DressingConfig, FoliageConfig, GroundPalette, GroundTexture, Mood, PlaceLabelConfig,
+    TurfConfig, WorldClientPlugin, ZoneClientPlugin, ZoneGroundConfig,
 };
 use world::{Forest, Zone};
 
@@ -35,6 +35,7 @@ const FOREST_MOOD: Mood = Mood {
     shadow_cascades: 2,
     shadow_resolution: 2048,
     saturation: 0.78,
+    contrast: 1.0,
     glow: 0.08,
 };
 
@@ -83,6 +84,19 @@ pub fn zone_plugin(zone: Arc<Zone>) -> ZoneClientPlugin {
             refresh_distance: 8.0,
             cells_spawned_per_frame: 6,
             linger: 30.0,
+        },
+        turf: TurfConfig {
+            cell_size: 8.0,
+            fade_from: 14.0,
+            fade_to: 52.0,
+            sparse_from: 14.0,
+            sway: 0.14,
+            cells_started_per_frame: 24,
+        },
+        foliage: FoliageConfig {
+            textures: ["Leaf", "Leaves", "Grass"].map(String::from).to_vec(),
+            sway: 1.0,
+            glow: 0.35,
         },
         landmark_color: Color::srgb(0.75, 0.73, 0.7),
         site_color: Color::srgb(0.68, 0.66, 0.62),

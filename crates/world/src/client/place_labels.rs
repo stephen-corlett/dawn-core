@@ -1,5 +1,5 @@
 //! Floats the name of each of a zone's places and sites over its spot, so a blockout can be walked
-//! before it has anything else to recognize them by.
+//! before it has anything else to recognize them by. A dressed zone has no names in the air.
 
 use crate::Zone;
 use bevy::camera::CameraUpdateSystems;
@@ -28,6 +28,9 @@ pub(super) struct PlaceLabelsPlugin {
 
 impl Plugin for PlaceLabelsPlugin {
     fn build(&self, app: &mut App) {
+        if self.zone.dressing().is_some() {
+            return;
+        }
         let zone = self.zone.clone();
         let config = self.config;
         app.add_systems(Startup, move |mut commands: Commands| {

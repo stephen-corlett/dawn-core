@@ -2,18 +2,19 @@
 //! go as it moves, and everything past them is a cheap stand-in, or nothing if it's too small to
 //! miss. The air also follows the camera here, thick in a wood and thin above it.
 
-use crate::{Dressing, PlacedProp, Stand, StandIn, Zone};
+use crate::{Dressing, PlacedProp, Stand, StandIn, Zone, terrain};
 use bevy::asset::RenderAssetUsages;
+use bevy::math::ops;
 use bevy::mesh::{Indices, PrimitiveTopology};
 use bevy::prelude::*;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-/// How many sides a stand-in has. Five reads as round from any distance it's drawn at.
+/// How many sides each lump of a stand-in has. Five reads as round from any distance it's drawn at.
 const STAND_IN_SIDES: u32 = 5;
-/// The rings a stand-in is built from, as a share of its height and of its width. The crown starts
-/// a quarter of the way up, widest low down, like an oak's.
-const STAND_IN_RINGS: [(f32, f32); 4] = [(0.0, 0.08), (0.25, 0.08), (0.45, 1.0), (0.8, 0.7)];
+/// How many lumps make up its crown.
+const STAND_IN_LUMPS: u32 = 5;
+const STAND_IN_TRUNK: Color = Color::srgb(0.22, 0.16, 0.12);
 const STAND_IN_ROUGHNESS: f32 = 1.0;
 
 /// How dressing is streamed. These are tuning, so the game supplies them.
@@ -154,54 +155,108 @@ fn stand_in_cells(dressing: &Dressing, stands: &[Stand], size: f32) -> HashMap<I
         .collect()
 }
 
+/// A trunk, and a crown of a few overlapping lumps. Each tree's lumps come from where it stands, so a
+/// far wood has an uneven top with light and shade in it.
 fn stand_in_mesh(trees: &[(Vec3, f32, StandIn)]) -> Mesh {
-    let mut positions: Vec<[f32; 3]> = Vec::new();
-    let mut normals: Vec<[f32; 3]> = Vec::new();
-    let mut colors: Vec<[f32; 4]> = Vec::new();
-    let mut indices: Vec<u32> = Vec::new();
-    let sides = STAND_IN_SIDES;
+    let mut shape = StandInShape::default();
     for &(at, scale, stand_in) in trees {
-        let (height, radius) = (stand_in.height * scale, stand_in.width * scale * 0.5);
+        let (height, reach) = (stand_in.height * scale, stand_in.width * scale * 0.5);
+        let spot = (at.xz() * 4.0).as_ivec2();
+        let random = |draw: u32| terrain::random(draw, spot.x as u32, spot.y as u32);
         let color = Color::srgb(stand_in.color.0, stand_in.color.1, stand_in.color.2);
-        let color = LinearRgba::from(color).to_f32_array();
-        let first = positions.len() as u32;
-        for (rise, width) in STAND_IN_RINGS {
-            for side in 0..sides {
-                let angle = side as f32 / sides as f32 * core::f32::consts::TAU;
-                let out = Vec2::from_angle(angle);
-                let ring = out * radius * width;
-                positions.push((at + Vec3::new(ring.x, height * rise, ring.y)).to_array());
-                normals.push(Vec3::new(out.x, 0.5, out.y).normalize().to_array());
-                colors.push(color);
-            }
-        }
-        let top = positions.len() as u32;
-        positions.push((at + Vec3::Y * height).to_array());
-        normals.push(Vec3::Y.to_array());
-        colors.push(color);
-
-        let rings = STAND_IN_RINGS.len() as u32;
-        for ring in 0..rings - 1 {
-            for side in 0..sides {
-                let next = (side + 1) % sides;
-                let (low, low_next) = (first + ring * sides + side, first + ring * sides + next);
-                let (high, high_next) = (low + sides, low_next + sides);
-                indices.extend([low, high, low_next, low_next, high, high_next]);
-            }
-        }
-        for side in 0..sides {
-            let last = first + (rings - 1) * sides;
-            indices.extend([last + side, top, last + (side + 1) % sides]);
+        let color = LinearRgba::from(color) * (0.8 + 0.4 * random(1));
+        let trunk = LinearRgba::from(STAND_IN_TRUNK);
+        shape.trunk(at, height * 0.5, (reach * 0.09).max(0.15), trunk);
+        for lump in 0..STAND_IN_LUMPS {
+            let turn = (lump as f32 + random(10 + lump)) * 2.4;
+            let rise = 0.42 + 0.42 * lump as f32 / (STAND_IN_LUMPS - 1) as f32;
+            // The crown is widest low down, and gathers in towards its top.
+            let out = reach * (0.95 - rise) * (0.5 + 0.5 * random(20 + lump));
+            let radius = reach * (0.42 + 0.22 * random(30 + lump));
+            let middle = Vec3::new(ops::cos(turn) * out, height * rise, ops::sin(turn) * out);
+            shape.lump(at + middle, radius, height * 0.17, color, 0.55 + 0.5 * rise);
         }
     }
-    Mesh::new(
-        PrimitiveTopology::TriangleList,
-        RenderAssetUsages::RENDER_WORLD,
-    )
-    .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, positions)
-    .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals)
-    .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, colors)
-    .with_inserted_indices(Indices::U32(indices))
+    shape.mesh()
+}
+
+#[derive(Default)]
+struct StandInShape {
+    positions: Vec<[f32; 3]>,
+    normals: Vec<[f32; 3]>,
+    colors: Vec<[f32; 4]>,
+    indices: Vec<u32>,
+}
+
+impl StandInShape {
+    fn push(&mut self, at: Vec3, normal: Vec3, color: LinearRgba) {
+        self.positions.push(at.to_array());
+        self.normals.push(normal.to_array());
+        self.colors.push([color.red, color.green, color.blue, 1.0]);
+    }
+
+    fn trunk(&mut self, at: Vec3, height: f32, radius: f32, color: LinearRgba) {
+        let first = self.positions.len() as u32;
+        for (rise, share) in [(0.0, 1.2), (1.0, 0.7)] {
+            for side in 0..3 {
+                let out = Vec2::from_angle(side as f32 / 3.0 * core::f32::consts::TAU);
+                let out = Vec3::new(out.x, 0.0, out.y);
+                self.push(
+                    at + out * radius * share + Vec3::Y * height * rise,
+                    out,
+                    color,
+                );
+            }
+        }
+        for side in 0..3 {
+            let next = (side + 1) % 3;
+            let corners = [side, side + 3, next, next, side + 3, next + 3];
+            self.indices.extend(corners.map(|corner| first + corner));
+        }
+    }
+
+    /// A squashed ball, darker underneath where the light doesn't reach.
+    fn lump(&mut self, at: Vec3, radius: f32, tall: f32, color: LinearRgba, light: f32) {
+        let first = self.positions.len() as u32;
+        let size = Vec3::new(radius, tall, radius);
+        self.push(
+            at - Vec3::Y * tall * 0.8,
+            Vec3::NEG_Y,
+            color * (light * 0.45),
+        );
+        for (height, share, shade) in [(-0.3_f32, 0.95, 0.62), (0.45, 0.85, 1.0)] {
+            for side in 0..STAND_IN_SIDES {
+                let turn = (side as f32 + height) / STAND_IN_SIDES as f32;
+                let out = Vec2::from_angle(turn * core::f32::consts::TAU) * share;
+                let out = Vec3::new(out.x, height, out.y);
+                self.push(at + out * size, out.normalize(), color * (light * shade));
+            }
+        }
+        self.push(at + Vec3::Y * tall, Vec3::Y, color * (light * 1.1));
+        let sides = STAND_IN_SIDES;
+        for side in 0..sides {
+            let next = (side + 1) % sides;
+            let (low, low_next) = (1 + side, 1 + next);
+            let (high, high_next) = (low + sides, low_next + sides);
+            let top = 1 + sides * 2;
+            let corners = [
+                0, low, low_next, low, high, low_next, low_next, high, high_next, high, top,
+                high_next,
+            ];
+            self.indices.extend(corners.map(|corner| first + corner));
+        }
+    }
+
+    fn mesh(self) -> Mesh {
+        Mesh::new(
+            PrimitiveTopology::TriangleList,
+            RenderAssetUsages::RENDER_WORLD,
+        )
+        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, self.positions)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, self.normals)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, self.colors)
+        .with_inserted_indices(Indices::U32(self.indices))
+    }
 }
 
 fn stream_cells(
@@ -543,8 +598,8 @@ mod tests {
                 };
                 let indices = mesh.indices().unwrap();
 
-                test("each has its rings and a tip", || {
-                    let each = STAND_IN_RINGS.len() as u32 * STAND_IN_SIDES + 1;
+                test("each has a trunk and its lumps", || {
+                    let each = 6 + STAND_IN_LUMPS * (STAND_IN_SIDES * 2 + 2);
                     assert_eq!(positions.len() as u32, each * 2);
                 });
 
@@ -554,13 +609,21 @@ mod tests {
                     assert!(indices.iter().all(|index| index < positions.len()));
                 });
 
+                test("no two trees have the same crown", || {
+                    let half = positions.len() / 2;
+                    let crown = |from: usize, at: Vec3, scale: f32| {
+                        (Vec3::from(positions[from + 6]) - at) / scale
+                    };
+                    assert_ne!(crown(0, trees[0].0, 1.0), crown(half, trees[1].0, 2.0));
+                });
+
                 test("each stands at its tree, scaled with it", || {
                     let top = |vertices: &[[f32; 3]]| {
                         vertices.iter().map(|v| v[1]).fold(f32::MIN, f32::max)
                     };
                     let half = positions.len() / 2;
-                    assert_eq!(top(&positions[..half]), 10.0);
-                    assert_eq!(top(&positions[half..]), 25.0);
+                    assert!((top(&positions[..half]) - 10.0).abs() < 0.5);
+                    assert!((top(&positions[half..]) - 25.0).abs() < 1.0);
                 });
             });
         });

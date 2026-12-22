@@ -382,6 +382,15 @@ impl Site {
 
 impl SitePart {
     /// The circles that cover its ground: one, or a row along its longer side.
+    /// Whether a point is under it.
+    pub fn covers(&self, at: Vec2) -> bool {
+        let (sin, cos) = ops::sin_cos(self.turn);
+        let offset = at - point(self.at);
+        let across = offset.dot(Vec2::new(cos, -sin)).abs();
+        let along = offset.dot(Vec2::new(sin, cos)).abs();
+        across <= self.width * 0.5 && along <= self.depth * 0.5
+    }
+
     pub fn footprint(&self) -> Vec<Solid> {
         let (sin, cos) = ops::sin_cos(self.turn);
         let (long, short, along) = if self.width >= self.depth {

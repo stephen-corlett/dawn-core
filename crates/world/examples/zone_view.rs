@@ -1,6 +1,7 @@
 //! Captures a zone's shape from above and from a player's eye, and reports the frame rate of each
 //! view. This is `zone-view` in docs/zone-pipeline.md. Run it with
-//! `just zone-view <shape file> <folder>`, and keep the folder outside the repository.
+//! `just zone-view <shape file> <folder>`, and keep the folder outside the repository. Name views
+//! after the folder to capture only those.
 
 use bevy::asset::AssetMode;
 use bevy::gilrs::GilrsPlugin;
@@ -12,7 +13,8 @@ use movement::WalkSurface;
 use std::path::PathBuf;
 use std::sync::Arc;
 use world::client::{
-    DressingConfig, GroundTexture, Mood, PlaceLabelConfig, ZoneClientPlugin, ZoneGroundConfig,
+    DressingConfig, FoliageConfig, GroundTexture, Mood, PlaceLabelConfig, TurfConfig,
+    ZoneClientPlugin, ZoneGroundConfig,
 };
 use world::{Zone, load_zone, yaw_towards};
 
@@ -47,6 +49,7 @@ const BLOCKOUT_MOOD: Mood = Mood {
     shadow_cascades: 3,
     shadow_resolution: 2048,
     saturation: 0.78,
+    contrast: 1.0,
     glow: 0.08,
 };
 
@@ -68,6 +71,27 @@ impl View {
             target: focus,
         }
     }
+}
+
+/// Every view, or only the ones asked for: by part of a name, or as `x,z,x,z` for what a player
+/// standing at the first point sees facing the second.
+fn chosen_views(zone: &Zone, wanted: &[String]) -> Vec<View> {
+    let all = views(zone);
+    if wanted.is_empty() {
+        return all;
+    }
+    let spot = |name: &String| {
+        let numbers: Vec<f32> = name.split(',').filter_map(|n| n.parse().ok()).collect();
+        let &[x, z, to_x, to_z] = numbers.as_slice() else {
+            return None;
+        };
+        let at = Vec2::new(x, z);
+        let yaw = yaw_towards(at, Vec2::new(to_x, to_z));
+        Some(View::in_game(name.replace(',', "_"), zone, at, yaw))
+    };
+    let named = |view: &View| wanted.iter().any(|name| view.name.contains(name.as_str()));
+    let spots: Vec<View> = wanted.iter().filter_map(spot).collect();
+    all.into_iter().filter(named).chain(spots).collect()
 }
 
 fn views(zone: &Zone) -> Vec<View> {
@@ -167,9 +191,10 @@ struct Tour {
 fn main() -> AppExit {
     let mut args = std::env::args().skip(1);
     let (Some(shape), Some(folder)) = (args.next(), args.next()) else {
-        eprintln!("usage: zone_view <shape file> <folder>");
+        eprintln!("usage: zone_view <shape file> <folder> [view...]");
         return AppExit::error();
     };
+    let wanted: Vec<String> = args.collect();
     let zone = load_zone(&shape).expect("the zone is valid");
     let (center, width) = zone.shape().extent();
     let dressed = zone.dressing().is_some();
@@ -203,7 +228,7 @@ fn main() -> AppExit {
         // Bevy slows an unfocused window to 60 frames a second, which reads as a false frame rate.
         .insert_resource(WinitSettings::continuous())
         .insert_resource(Tour {
-            views: views(&zone),
+            views: chosen_views(&zone, &wanted),
             folder: folder.into(),
             current: 0,
             started: 0.0,
@@ -242,6 +267,19 @@ fn main() -> AppExit {
                 refresh_distance: 8.0,
                 cells_spawned_per_frame: 64,
                 linger: 30.0,
+            },
+            turf: TurfConfig {
+                cell_size: 8.0,
+                fade_from: 14.0,
+                fade_to: 52.0,
+                sparse_from: 14.0,
+                sway: 0.14,
+                cells_started_per_frame: 24,
+            },
+            foliage: FoliageConfig {
+                textures: ["Leaf", "Leaves", "Grass"].map(String::from).to_vec(),
+                sway: 1.0,
+                glow: 0.35,
             },
             landmark_color: Color::srgb(0.75, 0.73, 0.7),
             site_color: Color::srgb(0.68, 0.66, 0.62),

@@ -35,6 +35,9 @@ pub struct ZoneDressing {
     pub site_clearance: f32,
     /// How far from a place nothing grows.
     pub place_clearance: f32,
+    /// The painted sky, or nothing to leave the plain atmosphere.
+    #[serde(default)]
+    pub sky: Option<Sky>,
     pub regions: Vec<DressedRegion>,
     /// Lines left open, such as sight lines and side tracks.
     #[serde(default)]
@@ -66,8 +69,48 @@ pub struct ZoneMood {
     pub shadow_resolution: usize,
     /// How colorful the image is, where 1 leaves it unchanged.
     pub saturation: f32,
+    /// How far apart light and dark are, where 1 leaves the image unchanged.
+    #[serde(default = "unchanged")]
+    pub contrast: f32,
     /// How much bright areas glow.
     pub glow: f32,
+}
+
+fn unchanged() -> f32 {
+    1.0
+}
+
+/// A zone's sky, painted over the atmosphere. Its horizon takes the color of the air.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Sky {
+    /// The color straight up.
+    pub zenith: Rgb,
+    /// The color of a cloud where the sun reaches it.
+    pub cloud_light: Rgb,
+    /// The color of a cloud's far side.
+    pub cloud_shade: Rgb,
+    /// How much of the sky is cloud, from 0 to 1.
+    pub cloud_cover: f32,
+    /// The color around the sun, in the sky and in the air.
+    pub sun_glow: Rgb,
+    /// How strongly the sun lights the air in front of it, where 0 leaves the air one color.
+    pub sun_in_air: f32,
+    /// How tightly that light gathers around the sun. A higher number is tighter.
+    pub sun_spread: f32,
+}
+
+/// Short grass over a region's floor. It's only drawn, so it never stops or hides a player.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Turf {
+    pub per_square_meter: f32,
+    /// How tall most blades are.
+    pub height: f32,
+    pub width: f32,
+    /// The color of a blade where it leaves the ground, and at its tip.
+    pub root: Rgb,
+    pub tip: Rgb,
 }
 
 /// The fog around a viewer.
@@ -110,6 +153,8 @@ pub struct DressedRegion {
     pub outline: Vec<Point>,
     /// The color of its floor, which tints the floor's texture if it has one.
     pub ground: Rgb,
+    #[serde(default)]
+    pub turf: Option<Turf>,
     /// The air deep inside the region, or nothing to keep the zone's own.
     #[serde(default)]
     pub air: Option<Air>,
@@ -185,9 +230,11 @@ impl Dirt {
         line_legs(&self.line)
     }
 
-    fn covers(&self, at: Vec2) -> bool {
+    /// Whether a point is on the dirt, or this close to it.
+    fn covers(&self, at: Vec2, margin: f32) -> bool {
+        let reach = self.width * 0.5 + margin;
         self.legs()
-            .any(|(from, to)| at.distance(nearest_on(from, to, at)) <= self.width * 0.5)
+            .any(|(from, to)| at.distance(nearest_on(from, to, at)) <= reach)
     }
 }
 
@@ -408,11 +455,19 @@ impl Dressing {
         regions.find(|region| region.contains(at))
     }
 
+    /// Whether a point is on bare dirt, or this close to it.
+    pub fn is_dirt(&self, at: Vec2, margin: f32) -> bool {
+        self.authored
+            .dirt
+            .iter()
+            .any(|dirt| dirt.covers(at, margin))
+    }
+
     /// Whether bare dirt runs the whole way along a straight stretch.
     pub fn dirt_along(&self, from: Vec2, to: Vec2) -> bool {
         let spots = [from, from.midpoint(to), to];
         let mut dirt = self.authored.dirt.iter();
-        dirt.any(|dirt| spots.iter().all(|&at| dirt.covers(at)))
+        dirt.any(|dirt| spots.iter().all(|&at| dirt.covers(at, 0.0)))
     }
 
     /// The air around a viewer here, which thickens from a region's edge towards its heart.

@@ -47,6 +47,14 @@ impl Zone {
         &self.shape
     }
 
+    /// Whether something solid at a site stands on a point.
+    pub fn is_built_on(&self, at: Vec2) -> bool {
+        let parts = self.shape.sites.iter().flat_map(|site| &site.parts);
+        parts
+            .filter(|part| !part.walkable)
+            .any(|part| part.covers(at))
+    }
+
     /// What's planted here, if this isn't a blockout.
     pub fn dressing(&self) -> Option<&Dressing> {
         self.dressing.as_ref()

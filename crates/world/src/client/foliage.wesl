@@ -1,0 +1,35 @@
+// Moves leaves in the wind. `foliage_prepass.wesl` has to move them the same way.
+
+import bevy_pbr::render::{
+    forward_io::{Vertex, VertexOutput, decompress_vertex},
+    mesh_functions,
+    mesh_view_bindings::globals,
+    view_transformations::position_world_to_clip,
+};
+import world::client::wind;
+
+@group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> reach: vec4<f32>;
+
+@vertex
+fn vertex(packed: Vertex) -> VertexOutput {
+    var out: VertexOutput;
+    let vertex = decompress_vertex(packed, packed.instance_index);
+    let world_from_local = mesh_functions::get_world_from_local(packed.instance_index);
+    let still = mesh_functions::mesh_position_local_to_world(world_from_local, vec4(vertex.position, 1.0));
+    let at = wind::sway(still.xyz, world_from_local[3].xyz, reach.x, globals.time);
+    out.world_position = vec4(at, 1.0);
+    out.position = position_world_to_clip(at);
+@if(VERTEX_NORMALS)
+    out.world_normal = mesh_functions::mesh_normal_local_to_world(vertex.normal, packed.instance_index);
+@if(VERTEX_UVS_A)
+    out.uv = vertex.uv;
+@if(VERTEX_UVS_B)
+    out.uv_b = vertex.uv_b;
+@if(VERTEX_TANGENTS)
+    out.world_tangent = mesh_functions::mesh_tangent_local_to_world(world_from_local, vertex.tangent, packed.instance_index);
+@if(VERTEX_COLORS)
+    out.color = vertex.color;
+@if(VERTEX_OUTPUT_INSTANCE_INDEX)
+    out.instance_index = packed.instance_index;
+    return out;
+}

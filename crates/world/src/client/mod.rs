@@ -1,6 +1,7 @@
 //! Draws the world: the ground, everything growing on it, and its mood.
 
 mod dressing;
+mod foliage;
 mod ground;
 mod ground_blend;
 mod landmarks;
@@ -8,16 +9,21 @@ mod mood;
 mod place_labels;
 mod props;
 mod sites;
+mod sky;
+mod turf;
 mod zone_ground;
 
 pub use dressing::DressingConfig;
+pub use foliage::FoliageConfig;
 pub use ground::{GroundPalette, GroundTexture};
 pub use mood::Mood;
 pub use place_labels::PlaceLabelConfig;
+pub use turf::TurfConfig;
 pub use zone_ground::ZoneGroundConfig;
 
 use crate::{Forest, Zone};
 use bevy::prelude::*;
+use bevy::shader::load_shader_library;
 use std::sync::Arc;
 
 /// Draws a zone: its ground out to the horizon, its mood, and whatever it's dressed with so far.
@@ -26,6 +32,8 @@ pub struct ZoneClientPlugin {
     pub zone: Arc<Zone>,
     pub ground: ZoneGroundConfig,
     pub dressing: DressingConfig,
+    pub turf: TurfConfig,
+    pub foliage: FoliageConfig,
     pub landmark_color: Color,
     pub site_color: Color,
     pub place_labels: PlaceLabelConfig,
@@ -57,7 +65,25 @@ impl Plugin for ZoneClientPlugin {
             },
             mood::MoodPlugin { mood: self.mood },
         ));
+        app.add_plugins((
+            sky::SkyPlugin {
+                zone: self.zone.clone(),
+                view_limit: self.ground.view_limit,
+            },
+            turf::TurfPlugin {
+                zone: self.zone.clone(),
+                config: self.turf,
+            },
+            foliage::FoliagePlugin {
+                config: self.foliage.clone(),
+            },
+        ));
     }
+}
+
+/// Loads the breeze that everything growing shares. Doing it twice is harmless.
+fn embed_wind(app: &mut App) {
+    load_shader_library!(app, "wind.wesl");
 }
 
 pub struct WorldClientPlugin {
@@ -125,6 +151,7 @@ mod tests {
                 shadow_cascades: 2,
                 shadow_resolution: 1024,
                 saturation: 0.8,
+                contrast: 1.0,
                 glow: 0.1,
             },
             ground: GroundPalette {
@@ -175,6 +202,7 @@ mod tests {
             app.init_asset::<StandardMaterial>();
             app.init_asset::<ScatteringMedium>();
             app.init_asset::<WorldAsset>();
+            app.init_asset::<bevy::shader::Shader>();
             app.add_plugins(ZoneClientPlugin {
                 zone: Arc::new(Zone::new(ZoneShape::parse(shape).unwrap(), Vec::new())),
                 ground: ZoneGroundConfig {
@@ -202,6 +230,19 @@ mod tests {
                     refresh_distance: 8.0,
                     cells_spawned_per_frame: 8,
                     linger: 20.0,
+                },
+                turf: TurfConfig {
+                    cell_size: 8.0,
+                    fade_from: 10.0,
+                    fade_to: 20.0,
+                    sparse_from: 12.0,
+                    sway: 0.1,
+                    cells_started_per_frame: 4,
+                },
+                foliage: FoliageConfig {
+                    textures: vec!["Leaves".into()],
+                    sway: 1.0,
+                    glow: 0.4,
                 },
                 landmark_color: Color::WHITE,
                 site_color: Color::WHITE,
