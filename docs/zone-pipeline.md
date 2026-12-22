@@ -44,6 +44,22 @@ across sources, not as how any studio works today.
 - **Hand-crafted worlds use procedural fill.** Horizon Zero Dawn places all its nature procedurally,
   from artist-written rules and paintable maps, around hand-made content ([Guerrilla][guerrilla]).
 
+### Classic starting zones
+
+We measured all six World of Warcraft Classic starting zones from [pfQuest][pfquest]'s public tables of
+creature and quest positions, and read each zone's [wiki page][classic-wiki]. The distances are ours, and
+take running speed as 7 yards, or 6.4 m, a second from memory. One zone's hub didn't resolve, so hub
+distances cover five.
+
+- **The hub is central.** It's 0.4 to 1.3 km from where a player starts, 1 to 3.5 minutes. Most places are
+  400 to 1,000 m from the hub, in every direction, and few are past 1,500 m.
+- **Places are spaced, not packed.** From one place to its nearest neighbor is about 320 to 490 m. Wildlife
+  fills the ground between, so the gap between creatures is about 10 to 24 m.
+- **Each enemy family holds several places.** They get harder farther out, and end at a named foe.
+- **Each family is a local problem.** Troggs and trolls in Dun Morogh, furbolgs and harpies in Teldrassil,
+  quilboar in Durotar and Mulgore, and the Scarlet Crusade in Tirisfal Glades each have a reason to be there.
+- **Mostly ordinary.** Beasts and people carry the first levels, with a few small fantastical creatures.
+
 ## Which order
 
 Three questions decide the process.
@@ -255,7 +271,7 @@ docs/world/zones/<zone>.md  Why everything is where it is.
 | Far ground: `ZoneClientPlugin` in `world` | Done. Tile changes haven't been judged in motion. | Gate 3 |
 | A zone in the game: `just dev-zone <shape>` | Done. The forest stays the default, and a blockout's fog passes its shadows. | Gate 3 |
 | `zone-view`: `just zone-view <shape> <folder> [views]` | Done. Name views to capture only those. `x,z,to_x,to_z` is a player's view from a spot, and a fifth number looks that high above the target. `walk,x,z,to_x,to_z` saves frames along a walk, for finding things that appear suddenly. | Gates 3 to 6 |
-| `zone-check`: `just zone-check <shape>` | Done. It counts landmarks, sites, and vignettes, and fails a site that crowds a place, cuts a sight line, or can't be reached, and says where each route's longest gap starts. | Gates 3 and 4 |
+| `zone-check`: `just zone-check <shape>` | Done. It counts landmarks, sites, and vignettes, and fails a site that crowds a place, cuts a sight line, or can't be reached, and says where each route's longest gap starts. It also finds the longest walk with no site, sign, or smoke ahead, and the open ground with none in view. | Gates 3 and 4 |
 | Forest stand-ins past the near trees | Done. They fade in, which frames from walks have checked. A person hasn't judged it in motion. | Gate 5 |
 | Dressing separated from shape: `dressing.ron`, `Dressing` in `world` | Done | Gate 5 |
 | A mood per zone | Done, one per zone with blending only for fog | Gate 5 |
@@ -293,3 +309,5 @@ Build in that order.
 [worch]: https://slidetodoc.com/level-design-workshop-what-happened-here-environmental-storytelling/
 [burgess]: https://gamedeveloper.com/design/skyrim-s-modular-approach-to-level-design
 [guerrilla]: https://www.guerrilla-games.com/read/gpu-based-procedural-placement-in-horizon-zero-dawn
+[pfquest]: https://github.com/shagu/pfQuest
+[classic-wiki]: https://warcraft.wiki.gg/wiki/Elwynn_Forest_(Classic)

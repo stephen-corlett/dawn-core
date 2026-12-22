@@ -17,7 +17,7 @@ mod terrain;
 mod zone;
 
 pub use check::{
-    CheckRules, PlaceReport, RouteReport, Sighting, SiteReport, ZoneReport, check_zone,
+    CheckRules, EmptySpot, PlaceReport, RouteReport, Sighting, SiteReport, ZoneReport, check_zone,
 };
 pub use dressing::{
     Air, Dirt, DressedRegion, Dressing, KeepClear, Rgb, Sky, Smoke, Stand, StandIn, Turf,

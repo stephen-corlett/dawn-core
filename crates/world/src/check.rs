@@ -3,7 +3,7 @@
 //! place is good. See docs/zone-pipeline.md.
 
 use crate::shape::nearest_on;
-use crate::{Landmark, Site, SiteKind, Solid, Zone};
+use crate::{Landmark, Site, SiteKind, Smoke, Solid, Zone};
 use bevy::prelude::*;
 use movement::WalkSurface;
 
@@ -29,6 +29,8 @@ pub struct CheckRules {
     pub place_clearance: f32,
     /// How far a viewer inside a wood sees between the trunks before the wood closes in.
     pub wood_sight: f32,
+    /// How far to either side of the way they're walking a player notices things, in radians.
+    pub glance: f32,
 }
 
 /// What a zone measures.
@@ -39,6 +41,20 @@ pub struct ZoneReport {
     pub sites: Vec<SiteReport>,
     /// How much of the zone's footprint players can't enter, from 0 to 1.
     pub blocked_share: f32,
+    /// How much of the ground players can enter shows a site or smoke in some direction, from 0 to
+    /// 1. Landmarks don't count, because one seen from everywhere says nothing about where to go.
+    pub storied_share: f32,
+    /// The spots with no site or smoke in view, one for each stretch of ground, deepest first.
+    pub empty_spots: Vec<EmptySpot>,
+}
+
+/// Ground where nothing with a story is in view.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct EmptySpot {
+    /// The point deepest inside it.
+    pub at: Vec2,
+    /// How far the walk is from there to somewhere that does have something in view, in meters.
+    pub depth: f32,
 }
 
 /// What one route measures.
@@ -53,6 +69,10 @@ pub struct RouteReport {
     pub longest_gap_from: Vec2,
     /// The longest walk with no new site coming into view, in seconds. Vignettes don't count.
     pub longest_site_gap_secs: f32,
+    /// The longest walk with no site or smoke ahead, new or not, in seconds.
+    pub longest_empty_secs: f32,
+    /// Where that walk starts.
+    pub longest_empty_from: Vec2,
     /// Blocked land it runs across, by the two stops on either side.
     pub crosses_blocked: Vec<(String, String)>,
 }
@@ -132,6 +152,41 @@ impl<'a> From<&'a Site> for Sight<'a> {
     }
 }
 
+impl<'a> From<&'a Smoke> for Sight<'a> {
+    fn from(smoke: &'a Smoke) -> Self {
+        Self {
+            name: &smoke.name,
+            kind: None,
+            at: Vec2::new(smoke.at.0, smoke.at.1),
+            height: smoke.from + smoke.height,
+            width: smoke.width,
+            natural: false,
+        }
+    }
+}
+
+/// Everything that tells a player something is happening somewhere: sites, signs, and smoke.
+fn stories(zone: &Zone) -> impl Iterator<Item = Sight<'_>> {
+    let smoke = zone.dressing().map(|dressing| &dressing.authored().smoke);
+    let sites = zone.shape().sites.iter().map(Sight::from);
+    sites.chain(smoke.into_iter().flatten().map(Sight::from))
+}
+
+/// Whether anything with a story reads from a point. With a way to face, only what's ahead counts.
+fn shows_a_story(zone: &Zone, rules: &CheckRules, from: Vec2, facing: Option<Vec2>) -> bool {
+    let sites: Vec<&Site> = zone.shape().sites.iter().collect();
+    stories(zone)
+        .filter(|sight| {
+            facing.is_none_or(|way| way.angle_to(sight.at - from).abs() <= rules.glance)
+        })
+        // Its full height is the most that could show, so this skips most of the slow checks.
+        .filter(|sight| {
+            sight.height * rules.pixels_per_meter >= rules.readable_pixels * from.distance(sight.at)
+        })
+        .filter_map(|sight| sighting(zone, rules, from, &sight, &sites))
+        .any(|sighting| sighting.pixels >= rules.readable_pixels)
+}
+
 fn all_sights(zone: &Zone) -> impl Iterator<Item = Sight<'_>> {
     let shape = zone.shape();
     let landmarks = shape.landmarks.iter().map(Sight::from);
@@ -170,7 +225,10 @@ impl ZoneReport {
 
 /// Measures a zone.
 pub fn check_zone(zone: &Zone, rules: &CheckRules) -> ZoneReport {
+    let (storied_share, empty_spots) = storied_ground(zone, rules);
     ZoneReport {
+        storied_share,
+        empty_spots,
         routes: zone
             .shape()
             .routes
@@ -215,6 +273,10 @@ fn route_report(zone: &Zone, rules: &CheckRules, name: &str, stops: &[String]) -
         ..Gap::default()
     };
     let mut sites = Gap::default();
+    let mut stories = Gap {
+        last_at: start,
+        ..Gap::default()
+    };
     for pair in stops.windows(2) {
         let (from, to) = (at(&pair[0]), at(&pair[1]));
         let length = from.distance(to);
@@ -224,6 +286,9 @@ fn route_report(zone: &Zone, rules: &CheckRules, name: &str, stops: &[String]) -
             let walked = meters + length * step as f32 / steps as f32;
             let here = from.lerp(to, step as f32 / steps as f32);
             crossed |= shape.is_blocked(here);
+            if shows_a_story(zone, rules, here, Some(to - from)) {
+                stories.beat(walked, here);
+            }
             for sighting in sightings(zone, rules, here, None) {
                 if !seen.contains(&sighting.sight) {
                     seen.push(sighting.sight);
@@ -241,6 +306,7 @@ fn route_report(zone: &Zone, rules: &CheckRules, name: &str, stops: &[String]) -
     }
     notices.beat(meters, end);
     sites.beat(meters, end);
+    stories.beat(meters, end);
 
     RouteReport {
         name: name.to_string(),
@@ -249,6 +315,8 @@ fn route_report(zone: &Zone, rules: &CheckRules, name: &str, stops: &[String]) -
         longest_gap_secs: notices.longest / rules.speed,
         longest_gap_from: notices.longest_from,
         longest_site_gap_secs: sites.longest / rules.speed,
+        longest_empty_secs: stories.longest / rules.speed,
+        longest_empty_from: stories.longest_from,
         crosses_blocked,
     }
 }
@@ -398,19 +466,123 @@ fn highest_site(zone: &Zone, from: Vec2, sight: &Sight, eye: f32, sites: &[&Site
         .fold(f32::MIN, f32::max)
 }
 
-fn blocked_share(zone: &Zone, rules: &CheckRules) -> f32 {
-    let shape = zone.shape();
-    let (middle, width) = shape.extent();
-    let across = (width / rules.area_step).ceil() as u32;
-    if across == 0 {
-        return 0.0;
+/// Points spread evenly over everything authored in the zone, in rows.
+struct Footprint {
+    low: Vec2,
+    step: f32,
+    across: usize,
+}
+
+impl Footprint {
+    fn of(zone: &Zone, rules: &CheckRules) -> Self {
+        let (middle, width) = zone.shape().extent();
+        Self {
+            low: middle - Vec2::splat(width * 0.5),
+            step: rules.area_step,
+            across: (width / rules.area_step).ceil() as usize,
+        }
     }
-    let low = middle - Vec2::splat(width * 0.5);
-    let blocked = (0..across)
-        .flat_map(|x| (0..across).map(move |z| Vec2::new(x as f32 + 0.5, z as f32 + 0.5)))
-        .filter(|cell| shape.is_blocked(low + cell * rules.area_step))
-        .count();
-    blocked as f32 / (across * across) as f32
+
+    fn len(&self) -> usize {
+        self.across * self.across
+    }
+
+    fn at(&self, cell: usize) -> Vec2 {
+        let (row, column) = (cell / self.across, cell % self.across);
+        self.low + (Vec2::new(column as f32, row as f32) + 0.5) * self.step
+    }
+
+    /// The cell a point is in, or nothing if it's outside.
+    fn cell(&self, at: Vec2) -> Option<usize> {
+        let spot = ((at - self.low) / self.step).floor();
+        let inside = spot.min_element() >= 0.0 && spot.max_element() < self.across as f32;
+        inside.then(|| spot.y as usize * self.across + spot.x as usize)
+    }
+
+    fn beside(&self, cell: usize) -> impl Iterator<Item = usize> + use<> {
+        let (across, row, column) = (self.across, cell / self.across, cell % self.across);
+        [
+            (row > 0).then(|| cell - across),
+            (row + 1 < across).then(|| cell + across),
+            (column > 0).then(|| cell - 1),
+            (column + 1 < across).then(|| cell + 1),
+        ]
+        .into_iter()
+        .flatten()
+    }
+
+    /// Every open cell that joins up with the given ones, nearest first, with how many steps away
+    /// it is.
+    fn spread(&self, from: Vec<usize>, open: impl Fn(usize) -> bool) -> Vec<(usize, usize)> {
+        let mut seen = vec![false; self.len()];
+        let mut found = Vec::new();
+        for cell in from {
+            if !std::mem::replace(&mut seen[cell], true) {
+                found.push((cell, 0));
+            }
+        }
+        let mut next = 0;
+        while let Some(&(here, steps)) = found.get(next) {
+            for cell in self.beside(here) {
+                if open(cell) && !std::mem::replace(&mut seen[cell], true) {
+                    found.push((cell, steps + 1));
+                }
+            }
+            next += 1;
+        }
+        found
+    }
+}
+
+fn blocked_share(zone: &Zone, rules: &CheckRules) -> f32 {
+    let ground = Footprint::of(zone, rules);
+    let blocked = (0..ground.len()).filter(|cell| zone.shape().is_blocked(ground.at(*cell)));
+    blocked.count() as f32 / ground.len().max(1) as f32
+}
+
+/// How much of the ground players can reach shows a story, and where the rest is. Reachable ground
+/// is what joins up with the zone's places without crossing blocked land, because the country past a
+/// zone's edges isn't blocked where nobody can get to it.
+fn storied_ground(zone: &Zone, rules: &CheckRules) -> (f32, Vec<EmptySpot>) {
+    let ground = Footprint::of(zone, rules);
+    let places = zone.shape().places.iter();
+    let starts = places.filter_map(|place| ground.cell(Vec2::new(place.at.0, place.at.1)));
+    let reachable = ground.spread(starts.collect(), |cell| {
+        !zone.shape().is_blocked(ground.at(cell))
+    });
+    let (storied, empty): (Vec<usize>, Vec<usize>) = reachable
+        .iter()
+        .map(|(cell, _)| *cell)
+        .partition(|cell| shows_a_story(zone, rules, ground.at(*cell), None));
+
+    let mut is_empty = vec![false; ground.len()];
+    for cell in &empty {
+        is_empty[*cell] = true;
+    }
+    let share = storied.len() as f32 / reachable.len().max(1) as f32;
+    let mut depths = vec![f32::INFINITY; ground.len()];
+    for (cell, steps) in ground.spread(storied, |cell| is_empty[cell]) {
+        depths[cell] = steps as f32 * ground.step;
+    }
+
+    let mut spots = Vec::new();
+    for cell in empty {
+        if !is_empty[cell] {
+            continue;
+        }
+        let stretch = ground.spread(vec![cell], |cell| is_empty[cell]);
+        let deepest = stretch.iter().map(|(cell, _)| *cell);
+        let deepest = deepest.max_by(|a, b| depths[*a].total_cmp(&depths[*b]));
+        spots.extend(deepest.map(|cell| EmptySpot {
+            at: ground.at(cell),
+            depth: depths[cell],
+        }));
+        for (cell, _) in stretch {
+            is_empty[cell] = false;
+        }
+    }
+    spots.sort_by(|a, b| b.depth.total_cmp(&a.depth));
+    (share, spots)
 }
 
 #[cfg(test)]
@@ -429,6 +601,7 @@ mod tests {
         area_step: 10.0,
         place_clearance: 8.0,
         wood_sight: 85.0,
+        glance: 1.05,
     };
 
     /// Flat land, with a wall of hill between the south and the tower behind it.
@@ -678,6 +851,43 @@ mod tests {
                     assert!(sees(&report, "the gate", "the hut"));
                     assert!(report.dead_ends().next().is_none());
                 });
+            });
+        });
+
+        given("a hut beside the start of a route", || {
+            let zone = zone_with_sites(&site("the hut", "Waymark", (20.0, 500.0), 3.0));
+
+            when("the route is measured", || {
+                let report = check_zone(&zone, &RULES);
+                let walk = &report.routes[0];
+
+                test("nothing is ahead once a player has walked past it", || {
+                    // The tower is ahead the whole way, but landmarks don't count.
+                    let from = walk.longest_empty_from.y;
+                    assert!((500.0..=550.0).contains(&from), "{walk:?}");
+                    assert_eq!(walk.longest_empty_secs, from / RULES.speed);
+                });
+            });
+
+            when("the ground is measured", || {
+                let report = check_zone(&zone, &RULES);
+
+                test("only the ground near it has a story", || {
+                    assert!((0.0..0.5).contains(&report.storied_share), "{report:?}");
+                    assert!(report.storied_share > 0.0);
+                });
+
+                test(
+                    "the emptiest spot is far from it, and none is on blocked land",
+                    || {
+                        let worst = report.empty_spots[0];
+                        assert!(worst.at.distance(Vec2::new(20.0, 500.0)) > 250.0);
+                        let mut depths = report.empty_spots.windows(2);
+                        assert!(depths.all(|pair| pair[0].depth >= pair[1].depth));
+                        let blocked = |spot: &EmptySpot| zone.shape().is_blocked(spot.at);
+                        assert!(!report.empty_spots.iter().any(blocked));
+                    },
+                );
             });
         });
 

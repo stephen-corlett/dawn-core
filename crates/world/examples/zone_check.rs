@@ -21,9 +21,16 @@ const RULES: CheckRules = CheckRules {
     // "Forest is enclosed" in the bible, which is about how far the forest's own fog lets a player
     // see.
     wood_sight: 85.0,
+    // Just past the edges of the screen, which shows about 45 degrees either way.
+    glance: 1.05,
 };
 const LONGEST_NOTICE_GAP_SECS: f32 = 90.0;
 const LONGEST_SITE_GAP_SECS: f32 = 300.0;
+/// "Always a next thing" in the bible, with room for a bend in the road or a dip in the ground.
+const LONGEST_EMPTY_SECS: f32 = 20.0;
+const STORIED_SHARE: f32 = 0.9;
+/// How many of the emptiest spots are worth printing.
+const SPOTS_TO_PRINT: usize = 6;
 const BLOCKED_SHARE: std::ops::RangeInclusive<f32> = 0.4..=0.6;
 /// The most a zone of about 25 minutes holds. These are ceilings, and not targets to fill.
 const MOST_SITES: usize = 16;
@@ -68,6 +75,13 @@ fn print_report(report: &ZoneReport) {
             route.longest_site_gap_secs,
             miss(route.longest_site_gap_secs > LONGEST_SITE_GAP_SECS),
         );
+        println!(
+            "    nothing ahead for {:.0} s from {:.0}, {:.0}{}",
+            route.longest_empty_secs,
+            route.longest_empty_from.x,
+            route.longest_empty_from.y,
+            miss(route.longest_empty_secs > LONGEST_EMPTY_SECS),
+        );
         for (from, to) in &route.crosses_blocked {
             println!("    crosses blocked land between {from} and {to}");
         }
@@ -89,9 +103,10 @@ fn print_report(report: &ZoneReport) {
     let count = |kind| report.sites.iter().filter(|s| s.kind == kind).count();
     let (sites, vignettes) = (count(SiteKind::Site), count(SiteKind::Vignette));
     println!(
-        "Sites: {sites}{}, vignettes: {vignettes}{}",
+        "Sites: {sites}{}, vignettes: {vignettes}{}, waymarks: {}",
         miss(sites > MOST_SITES),
         miss(vignettes > MOST_VIGNETTES),
+        count(SiteKind::Waymark),
     );
     for site in &report.sites {
         println!(
@@ -107,6 +122,18 @@ fn print_report(report: &ZoneReport) {
         if site.on_blocked {
             println!("    stands on blocked land");
         }
+    }
+
+    println!(
+        "Open ground with a site, sign, or smoke in view: {:.1}%{}",
+        report.storied_share * 100.0,
+        miss(report.storied_share < STORIED_SHARE)
+    );
+    for spot in report.empty_spots.iter().take(SPOTS_TO_PRINT) {
+        println!(
+            "  nothing in view around {:.0}, {:.0}, {:.0} m deep",
+            spot.at.x, spot.at.y, spot.depth
+        );
     }
 
     let share = report.blocked_share;

@@ -105,6 +105,8 @@ pub enum SiteKind {
     Site,
     /// A small scene that a player reads in passing, with no text.
     Vignette,
+    /// A sign or a mark that only points at somewhere else.
+    Waymark,
 }
 
 /// One grey block of a site, standing on the ground wherever it's put.
