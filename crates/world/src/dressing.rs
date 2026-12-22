@@ -36,6 +36,10 @@ pub struct ZoneDressing {
     pub dirt_clearance: f32,
     /// How far past each part of a site nothing grows.
     pub site_clearance: f32,
+    /// How wide a lane stays open from where each site is first seen, so that no tree hides its
+    /// lure. Low plants still grow in it.
+    #[serde(default)]
+    pub lure_clearance: f32,
     /// How far from a place nothing grows.
     pub place_clearance: f32,
     /// The painted sky, or nothing to leave the plain atmosphere.
@@ -478,6 +482,7 @@ impl Spacing {
 impl Dressing {
     pub fn plant(authored: ZoneDressing, shape: &ZoneShape) -> Self {
         let cleared = cleared_ground(&authored, shape);
+        let lures = lure_lanes(&authored, shape);
         let mut spacing = Spacing {
             bucket_size: all_stands(&authored)
                 .map(|(_, stand)| stand.spacing)
@@ -488,7 +493,10 @@ impl Dressing {
         for (index, (region, stand)) in all_stands(&authored).enumerate() {
             let seed = authored.seed;
             for (spot, at) in stand_spots(seed, index as u32, region, stand) {
-                let open = authored.grows_in(region, at) && !cleared.covers(at);
+                let tall = stand.solid_radius > 0.0;
+                let open = authored.grows_in(region, at)
+                    && !cleared.covers(at)
+                    && !(tall && lures.covers(at));
                 let spaced = stand.spacing > 0.0;
                 if !open || (spaced && !spacing.has_room(at, stand.spacing)) {
                     continue;
@@ -614,6 +622,16 @@ fn cleared_ground(authored: &ZoneDressing, shape: &ZoneShape) -> Clearings {
             .chain(lines)
             .collect(),
     )
+}
+
+/// The ground between each site and where a player first sees it.
+fn lure_lanes(authored: &ZoneDressing, shape: &ZoneShape) -> Clearings {
+    let lanes = shape.sites.iter().map(|site| Cleared {
+        from: point(site.seen_from),
+        to: point(site.at),
+        reach: authored.lure_clearance * 0.5,
+    });
+    Clearings::new(lanes.collect())
 }
 
 /// One random spot in each square of a grid over the region, sized to give the stand's density.
@@ -896,6 +914,68 @@ mod tests {
     fn with_dirt(dirt: &str) -> String {
         let end = DRESSING.rfind(')').unwrap();
         format!("{} dirt: [{dirt}], )", &DRESSING[..end])
+    }
+
+    #[spec]
+    fn keeping_lures_in_sight() {
+        given("a site that's first seen across a wood", || {
+            let text = DRESSING.replace(
+                "site_clearance: 4.0,",
+                "site_clearance: 4.0, lure_clearance: 20.0,",
+            );
+            let dressing = Dressing::plant(ZoneDressing::parse(&text).unwrap(), &shape());
+            let (from, to) = (Vec2::new(0.0, 50.0), Vec2::new(0.0, 100.0));
+            let in_lane = |prop: &&PlacedProp| {
+                let at = prop.position.xz();
+                at.distance(nearest_on(from, to, at)) < 10.0
+            };
+            let stands: Vec<&Stand> = dressing.stands().collect();
+            let tall = |prop: &&PlacedProp| stands[prop.planting].solid_radius > 0.0;
+
+            when("it's planted", || {
+                test("no tree stands in the way", || {
+                    assert_eq!(
+                        dressing.props().iter().filter(in_lane).filter(tall).count(),
+                        0
+                    );
+                });
+
+                test("ferns still grow there", || {
+                    assert!(dressing.props().iter().filter(in_lane).count() > 0);
+                });
+            });
+        });
+    }
+
+    #[spec]
+    fn overlapping_regions() {
+        given(
+            "a wood with a glade listed before it, planted only near the glade",
+            || {
+                let glade = r#"DressedRegion(name: "the glade", why: "Deer keep it open",
+                outline: [(-150.0, -150.0), (-50.0, -150.0), (-50.0, -50.0), (-150.0, -50.0)],
+                ground: (0.3, 0.4, 0.2), stands: []),"#;
+                let text = DRESSING
+                    .replacen("regions: [", &format!("regions: [{glade}"), 1)
+                    .replace("canopy: 15.0,", "canopy: 15.0, band: Some(30.0),");
+                let dressing = Dressing::plant(ZoneDressing::parse(&text).unwrap(), &shape());
+                let authored = dressing.authored();
+
+                when("it's planted", || {
+                    test("the glade stays open, because it's listed first", || {
+                        let inside =
+                            |prop: &PlacedProp| authored.regions[0].contains(prop.position.xz());
+                        assert!(!dressing.props().iter().any(inside));
+                    });
+
+                    test("the wood only grows within its band", || {
+                        let far = |prop: &PlacedProp| authored.regions[0].depth(prop.position.xz());
+                        assert!(!dressing.props().is_empty());
+                        assert!(dressing.props().iter().all(|prop| far(prop) < 30.0));
+                    });
+                });
+            },
+        );
     }
 
     #[spec]
