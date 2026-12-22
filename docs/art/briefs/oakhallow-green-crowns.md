@@ -7,7 +7,7 @@ See [the art pipeline](../../art-pipeline.md).
 Green crowns for the twisted trees and bushes in Oakhallow's Back wood, on new copies of the models
 with a new green leaf texture, so the default forest and its signed-off images don't change. Models:
 TwistedTree_1 to 5 and Bush_Common in assets/nature. Context: request 1 and the "Red crowns" notes in
-docs/world/zones/oakhallow.md, gate log entry "Gate 5: zone-dressing, back wood, plan". Seen from 5 m
+docs/world/zones/oakhallow-history.md, gate log entry "Gate 5: zone-dressing, back wood, plan". Seen from 5 m
 to the fog. It replaces red that fights the brief's muted greens. Recipe lives in tools/art-bake.
 
 ## Purpose

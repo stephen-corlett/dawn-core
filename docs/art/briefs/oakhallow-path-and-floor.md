@@ -4,7 +4,7 @@ See [the art pipeline](../../art-pipeline.md).
 
 ## Request
 
-Request 18 in [the zone brief](../../world/zones/oakhallow.md): "Dirt path and forest floor", so that
+Request 18 in [the zone's history](../../world/zones/oakhallow-history.md): "Dirt path and forest floor", so that
 "the path reads as man-made, and the floor as grassy, pebbly, and weedy". Forest biome, "two tiling
 ground textures, about 8 m a tile", seen from "underfoot to the fog".
 

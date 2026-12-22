@@ -1,9 +1,10 @@
 # World atlas
 
-**Status:** One zone, Oakhallow, is built and waits for a person to walk it, at gate 7 of [the zone pipeline](../zone-pipeline.md).
+**Status:** One zone, Oakhallow, is built and waits for a person to walk it when finished, as
+[the zone pipeline](../zone-pipeline.md) says.
 
-The atlas is how zones fit together. Update it at gate 1 of each new zone, and only with a person's
-decision.
+The atlas is how zones fit together. Update it when a new zone's premise is accepted, and only
+with a person's decision.
 
 ## Zones
 

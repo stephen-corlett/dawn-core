@@ -1,6 +1,7 @@
 # Art brief: <name>
 
-Copy this to `docs/art/briefs/<name>.md`. See [the art pipeline](../art-pipeline.md).
+Copy this to `docs/art/briefs/<name>.md`. See [the art pipeline](../art-pipeline.md). Keep it to a page,
+and edit it in place as things change.
 
 ## Request
 
@@ -21,14 +22,8 @@ What this asset does in the game, where a player sees it, and from how close.
 
 ## Decisions
 
-Choices a person made, and why. Only a person adds to this list.
+Choices a person made, and why. Only a person's choices go here.
 
-## Gate log
+## Status
 
-Add one entry per job, and never edit an old one.
-
-### Gate <number>: <job>, <date>
-
-- **Result:** Passed, needs decision, failed, or blocked
-- **Evidence:** Paths to images and logs, and the measurements
-- **Notes:** What changed, what's unverified, and what a person has to decide
+What's done, what missed a target, and what's unchecked.
