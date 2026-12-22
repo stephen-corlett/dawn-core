@@ -1,12 +1,12 @@
 # Zone brief: <name>
 
 Copy this to `docs/world/zones/<name>.md`. See `docs/zone-pipeline.md`. Paths here aren't links, so
-that they still work once copied. Keep it short, because a brief that needs reading twice won't be
-followed.
+that they still work once copied. Keep it short, and edit it in place, because a brief that needs reading
+twice won't be followed.
 
 ## Premise
 
-Gate 1. Keep this to a page.
+Keep this to a page.
 
 - **Request:** What was asked for, in the requester's own words.
 - **Theme:** What life is like here, in a line, such as a struggle the people share. A theme isn't a
@@ -20,7 +20,7 @@ Gate 1. Keep this to a page.
 
 ## Skeleton
 
-Gate 2. Each entry has a position, and a reason it's there.
+Each entry has a position, and a reason it's there.
 
 - **Way in and way out:** Where players arrive and leave.
 - **Tentpole:** The zone's one unmistakable sight.
@@ -33,22 +33,19 @@ Gate 2. Each entry has a position, and a reason it's there.
 
 ## Sites
 
-Gate 4. One row per site or vignette.
+One row per site or vignette.
 
 | Name | Region | Kind | Lures from | Reward | Story it shows | Quest it starts |
 |---|---|---|---|---|---|---|
 
 ## Quests
 
-Gate 4. Only the hook: where it starts, and which existing places it uses. Rewards, spawns, and
+Only the hook: where it starts, and which existing places it uses. Rewards, spawns, and
 anything else clients must never see stay out of this file, because the repository is public.
 
 ## Dressing
 
-Gate 5.
-
-- **Kits:** Which ones, and which are new. Each new kit or asset gets an art brief.
-- **Art briefs:** Links to each one in `docs/art/briefs/`.
+- **Kits:** Which ones, and which are new. Each new kit gets an art brief in `docs/art/briefs/`.
 
 ## Targets
 
@@ -64,14 +61,8 @@ Copied from `docs/world/bible.md`, plus any change a person has agreed for this 
 
 ## Decisions
 
-Choices a person made, and why. Only a person adds to this list.
+Choices a person made, and why. Only a person's choices go here.
 
-## Gate log
+## Status
 
-Add one entry per job, and never edit an old one.
-
-### Gate <number>: <job>, <region if any>, <date>
-
-- **Result:** Passed, needs decision, failed, or blocked
-- **Evidence:** Paths to maps, views, and walk reports, and the measurements
-- **Notes:** What changed, what's unverified, and what a person has to decide
+What's done, what missed a target, and what's unchecked.

@@ -29,6 +29,51 @@ where code belongs.
 - Don't weaken a check or raise a limit to get a change through. Fix the design,
   or ask a human to approve a rule change.
 
+## Use the game development skills
+
+For game work, open the matching skill below before you start, and use it for technique. They come from
+[awesome-gamedev-agent-skills](https://github.com/gamedev-skills/awesome-gamedev-agent-skills), and
+each person installs them for themselves, so they aren't in this repository. If you don't have them,
+carry on with the docs here.
+
+| Task | Skill | Read first |
+|---|---|---|
+| Any Bevy code | `bevy-ecs` | [docs/architecture.md](docs/architecture.md) |
+| Zones, layouts, and landmarks | `level-design` | [docs/zone-pipeline.md](docs/zone-pipeline.md) and [docs/world/bible.md](docs/world/bible.md) |
+| Models and textures | `create-game-assets` | [docs/art-pipeline.md](docs/art-pipeline.md), [docs/art/bible.md](docs/art/bible.md), and [docs/assets.md](docs/assets.md) |
+| Light, fog, color, and effects | `game-visuals`, and `shader-programming` for shaders | [docs/art-pipeline.md](docs/art-pipeline.md) and [docs/art/bible.md](docs/art/bible.md) |
+| Terrain noise and scatter | `procedural-gen` | [docs/zone-pipeline.md](docs/zone-pipeline.md) |
+| Enemies and NPCs | `game-ai`, and `ai-behavior-trees-utility-ai` for behavior trees | The zone's brief in `docs/world/zones/` |
+| Stats, combat, items, and quests | `rpg` | "Finding quests" in [docs/world/bible.md](docs/world/bible.md) |
+| Conversations | `dialogue-systems` | The zone's brief |
+| Movement and collision | `physics-tuning` | [docs/architecture.md](docs/architecture.md) |
+| Controls and camera | `input-systems` and `camera-systems` | [docs/architecture.md](docs/architecture.md) |
+| Hits, impact, and feedback | `game-feel` | [docs/art/bible.md](docs/art/bible.md) |
+| HUD and menus | `game-ui-ux` | [docs/art/bible.md](docs/art/bible.md) |
+| Sound and music | `audio-design` | [docs/assets.md](docs/assets.md) |
+| Saving characters | `save-systems` | [docs/architecture.md](docs/architecture.md) |
+| Frame rate | `performance-optimization` | "Technical spec" in [docs/art-pipeline.md](docs/art-pipeline.md) |
+
+For anything else, `router` picks a skill. Only use `game-loop`, `prototype-fast`, or `game-docs` when a
+person asks for them, because they bring a whole process of their own.
+
+The skills don't know this game. Where they disagree with this file or the docs, follow the docs:
+
+- **A person decides:** They pick the direction for art and accept the result. For a zone, they accept the
+  premise, the grey layout, and the finished zone. Don't pass these points for them, even when a skill
+  says to choose for yourself.
+- **Examples:** Many are written for Godot or Unity. Take the idea, and write it for the Bevy version in
+  `Cargo.toml`.
+- **Commands and tests:** Use the `just` commands and `#[spec]`, not plain `cargo test` and `#[test]`.
+- **Authority:** The server decides outcomes such as hits, loot, and saved progress. AI goes in a game
+  module's `src/server/`.
+- **Numbers:** Treat suggested values as starting points, and inject them as configuration. Loot tables and
+  spawn rates are data the server loads, and never go in this public repository.
+- **Try-outs:** Try a mechanic in a module's sandbox and a layout in a grey zone, not in a separate
+  prototype project.
+- **Records:** Record assets in `assets/SOURCES.md`, and designs in the existing docs. Don't start a
+  separate manifest or design document.
+
 ## Commits
 
 Follow [CONTRIBUTING.md](CONTRIBUTING.md), including its Conventional Commits format.
@@ -56,31 +101,23 @@ used:
 | `just dev-zone <shape>` | Walk a zone in the real game, instead of the forest |
 | `just zone-view <shape> <folder>` | Capture a zone from above and from each named place |
 | `just zone-check <shape>` | Measure a zone's routes, sight lines, and blocked land |
+| `just fmt` | Format all code |
 | `just test` | Run every test |
 | `just coverage` | Fail if tests cover under 90% of changed lines, and list the gaps |
 | `just upgrade-status` | Show whether a newer Bevy is published and our dependencies support it |
 
 Run `just check`, `just test`, and `just coverage` before you call work finished. If
 coverage reports lines, add tests at the suggested level unless a different level
-fits the behavior better.
+fits the behavior better. For a change that only touches documentation, skip all three
+and check its links instead.
 
 ## Upgrading Bevy
 
 Follow [.agents/skills/upgrade-bevy/SKILL.md](.agents/skills/upgrade-bevy/SKILL.md) to
-upgrade Bevy or lightyear. Skills live in `.agents/skills/`, the location shared across
-agents. Claude Code doesn't list that folder, so each skill also has a short pointer
-in `.claude/skills/`, the same way `CLAUDE.md` points to this file.
-
-## Adding art
-
-Follow [docs/art-pipeline.md](docs/art-pipeline.md) to add or improve art. The `art-integration`
-skill runs the whole process, and asks a person for each art decision.
-
-## Designing zones
-
-Follow [docs/zone-pipeline.md](docs/zone-pipeline.md) to design or build a zone, against
-[docs/world/bible.md](docs/world/bible.md). The `zone-design` skill runs the whole process, and asks
-a person for each design decision.
+upgrade Bevy or lightyear, instead of a general skill. It's the only skill kept here,
+because it's specific to this project. It lives in `.agents/skills/`, the location shared
+across agents. Claude Code doesn't list that folder, so it also has a short pointer in
+`.claude/skills/`, the same way `CLAUDE.md` points to this file.
 
 ## Testing
 

@@ -44,7 +44,7 @@ uses in [the atlas](world/atlas.md), so kits can be shared and a zone's download
 
 - **Layout:** Each kit has `assets/kits/<kit>/`, and its generated art has a recipe in
   `tools/art-bake/<kit>.json`.
-- **New kits:** A new kit is a new asset class, so it starts with a calibration batch in
+- **New kits:** A new kit starts with three models that a person accepts before the rest, as in
   [the art pipeline](art-pipeline.md). Reuse a kit if one fits, because a look is more consistent and
   LFS bandwidth is limited.
 - **Today's art:** `assets/nature/` and `assets/ground/` predate kits. Move them when a second biome
