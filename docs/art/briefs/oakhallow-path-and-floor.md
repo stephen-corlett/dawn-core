@@ -211,7 +211,7 @@ Add one entry per job, and never edit an old one.
 - **Result:** Needs decision
 - **Evidence:** Nothing was built, run, or rendered for this entry, because the machine was in use.
   - **Captures:** 56 views of today's zone from an interrupted `just zone-view`, in
-    `C:\Users\scorl\AppData\Local\Temp\claude\525b04d42617ca4d\b9d558fe-effd-4812-83c8-8aa07ac779c5\scratchpad\ground\before`.
+    `<scratch>\ground\before`.
   - **Scripts:** `measure.py`, `pick.py`, `tint.py`, and `make-review-zone.js`, in the `ground` folder
     above that one.
   - **On-screen colors:** Averages from `as_spawned.png`. `pick.py` places the path by the camera's
@@ -284,7 +284,7 @@ For a person to decide:
   `ground_blend.wesl`. The path and yard are `dirt` entries in Oakhallow's `dressing.ron`. Both surfaces
   show flat colors, because neither has a texture yet. The 40 m circles are gone from every place.
 - **Evidence:** `just zone-view` on small copies of the zone with markers. The final code and colors are in
-  `C:\Users\scorl\AppData\Local\Temp\claude\525b04d42617ca4d\b9d558fe-effd-4812-83c8-8aa07ac779c5\scratchpad\ground\quick`,
+  `<scratch>\ground\quick`,
   and an earlier color and edge, seen from more places, are in `close` beside it.
 - **On screen:** The path was 1.5 to 1.7 from the floor before. In flat colors:
 
@@ -331,7 +331,7 @@ For a person to decide:
 
 - **Result:** Needs decision
 - **Evidence:** 158 images made with local SDXL, cut to three of each. Shown in the real zone's air and light
-  in `C:\Users\scorl\AppData\Local\Temp\claude\525b04d42617ca4d\b9d558fe-effd-4812-83c8-8aa07ac779c5\scratchpad\ground\cand`.
+  in `<scratch>\ground\cand`.
   - **Sheets:** `pair_A.png` to `pair_D.png`, with every view in the folders `A2` to `D2`.
   - **Textures:** `picks.png` shows each one repeated, then up close. The full images are in `r5`.
   - **Recipe:** Prompts, seeds, and settings are under `dirt_path` and `forest_floor` in

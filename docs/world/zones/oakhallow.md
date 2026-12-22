@@ -822,9 +822,9 @@ person agrees.
 
 - **Result:** Needs decision. No layout is chosen, so the Skeleton section stays empty.
 - **Evidence:** Three map images, outside the repository:
-  - `C:\Users\scorl\AppData\Local\Temp\claude\D--Dev-ProjectDawnCore\b9d558fe-effd-4812-83c8-8aa07ac779c5\scratchpad\oakhallow\out\layout-1-bowl.png`
-  - `C:\Users\scorl\AppData\Local\Temp\claude\D--Dev-ProjectDawnCore\b9d558fe-effd-4812-83c8-8aa07ac779c5\scratchpad\oakhallow\out\layout-2-bent-valley.png`
-  - `C:\Users\scorl\AppData\Local\Temp\claude\D--Dev-ProjectDawnCore\b9d558fe-effd-4812-83c8-8aa07ac779c5\scratchpad\oakhallow\out\layout-3-hand.png`
+  - `<scratch>\oakhallow\out\layout-1-bowl.png`
+  - `<scratch>\oakhallow\out\layout-2-bent-valley.png`
+  - `<scratch>\oakhallow\out\layout-3-hand.png`
 - **How it was measured:** `model.js` and `layouts.js`, in the `oakhallow` folder above `out`, build
   rough terrain from each layout's strokes on a 20 m grid. Route lengths include a winding factor of
   1 to 1.25 on each leg, and times use 6.4 m/s. Sight lines are rays from a 1.7 m eye over 15 m trees,
@@ -1099,7 +1099,7 @@ Nothing here changes a target.
   - Map: [oakhallow-skeleton.png](oakhallow-skeleton.png). It shows the layout after this round's
     fixes, so it differs from the round-one map a person chose from.
   - The model, outside the repository, with round one's files left unchanged:
-    `C:\Users\scorl\AppData\Local\Temp\claude\D--Dev-ProjectDawnCore\b9d558fe-effd-4812-83c8-8aa07ac779c5\scratchpad\oakhallow\round2`.
+    `<scratch>\oakhallow\round2`.
     `model.final.js` and `layouts.js` build `out`, and `final.log` holds the numbers.
 - **How it was measured:** As in round one, except for hills. Round one stood an assumed height on top
   of the knoll (40 m) and the rise (20 m), and didn't list either. A hill now counts only the part of
@@ -1206,7 +1206,7 @@ solids, and the game needs a walkable slope rule.
 - **Evidence:**
   - Map: [oakhallow-skeleton.png](oakhallow-skeleton.png).
   - The model, outside the repository, with earlier rounds' files left unchanged:
-    `C:\Users\scorl\AppData\Local\Temp\claude\D--Dev-ProjectDawnCore\b9d558fe-effd-4812-83c8-8aa07ac779c5\scratchpad\oakhallow\round3`.
+    `<scratch>\oakhallow\round3`.
     `patch.js` builds `model.js` and `layouts.js` from round two. `final.log` holds the numbers,
     `fence-probe.js` the fence positions, and `regionfix.log` the region lines.
 - **How it was measured:** As in round two, plus the palisade, which blocks rays as a 5 m fence on
@@ -1319,7 +1319,7 @@ No choice is needed.
   - `just zone-check assets/zones/oakhallow/shape.ron` runs, and exits with a failure for the dead ends
     below.
   - Captures, outside the repository:
-    `C:\Users\scorl\AppData\Local\Temp\claude\D--Dev-ProjectDawnCore\b9d558fe-effd-4812-83c8-8aa07ac779c5\scratchpad\oakhallow\gate3\final2`.
+    `<scratch>\oakhallow\gate3\final2`.
     `just zone-view` remakes all 31 from the shape. All 31 views were opened. The last change only
     moved the knoll, so the 15 views that show it were opened again on the final shape.
   - The probe, in the `gate3` folder above `final2`: `probe.js` reads the shape and answers what
@@ -1550,7 +1550,7 @@ closed. That doesn't show that nothing traps a player. A walk should check:
     a place, no site cutting a sight line, no site on blocked land, and no dead ends.
   - Captures, outside the repository, 73 views at 544 to 596 frames per second, with no trees,
     characters, or network:
-    `C:\Users\scorl\AppData\Local\Temp\claude\D--Dev-ProjectDawnCore\b9d558fe-effd-4812-83c8-8aa07ac779c5\scratchpad\oakhallow\gate4\final`.
+    `<scratch>\oakhallow\gate4\final`.
   - The real server and client loaded this shape and spawned a player, with no warnings.
 - **How it was measured:** `zone-check` now counts sites and vignettes. Each part of a site is checked
   as a solid on the ground: a place must have 8 m clear around it, which is past the real camera's 6.5
@@ -1656,11 +1656,11 @@ Nothing was changed to pass one.
   choices are below. The art pipeline and a person pass this gate.
 - **Evidence:** All outside the repository.
   - The first dressing, at a29cf89, 73 views:
-    `C:\Users\scorl\AppData\Local\Temp\claude\D--Dev-ProjectDawnCore\b9d558fe-effd-4812-83c8-8aa07ac779c5\scratchpad\oakhallow\gate5\second`.
+    `<scratch>\oakhallow\gate5\second`.
   - Warm air alone, 73 views, with the same planting:
-    `C:\Users\scorl\AppData\Local\Temp\claude\D--Dev-ProjectDawnCore\b9d558fe-effd-4812-83c8-8aa07ac779c5\scratchpad\oakhallow\gate5\plan\straw`.
+    `<scratch>\oakhallow\gate5\plan\straw`.
   - A trial of the rest, 73 views:
-    `C:\Users\scorl\AppData\Local\Temp\claude\D--Dev-ProjectDawnCore\b9d558fe-effd-4812-83c8-8aa07ac779c5\scratchpad\oakhallow\gate5\plan\trial`.
+    `<scratch>\oakhallow\gate5\plan\trial`.
   - Each trial folder has its dressing, `log.txt`, and `fps.txt`. `plan\contrast.ps1` measured the
     contrast below, and `plan\make-trial.js` built the trial's dressing.
 - **Notes:** No shape, dressing, or code changed, because no new art has passed the art pipeline. The
@@ -1775,7 +1775,7 @@ Warm air doesn't finish the job:
   knoll, and the landing. The last 1 km, from the narrows to the gate, was never walked, and 12 of the
   28 sites were passed without being noticed.
 - **Evidence:** 142 captures at fb43221, the last 5 taken after reading the plan, outside the repository, in
-  `C:\Users\scorl\AppData\Local\Temp\claude\525b04d42617ca4d\b9d558fe-effd-4812-83c8-8aa07ac779c5\scratchpad\walk`.
+  `<scratch>\walk`.
   Files are named `x_z_tox_toz.png`, by where I stood and what I faced. `route.png` is the route on a map.
 - **Coordinates:** x east, z as the game has it, so north is -z. The Skeleton's y is -z.
 - **How blind it was:** I hadn't opened this brief, the data, or a map before step 5. Commit titles in my

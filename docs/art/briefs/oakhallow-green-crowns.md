@@ -71,7 +71,7 @@ The leaf colors, measured from opaque pixels:
     zone views for how they sit on the wood's floor.
   - **The before images:** `just zone-view` captured 73 views under straw air on 2026-11-02, from the
     same `dressing.ron` and `shape.ron` as today's commit, byte for byte. They're in
-    `C:\Users\scorl\AppData\Local\Temp\claude\D--Dev-ProjectDawnCore\b9d558fe-effd-4812-83c8-8aa07ac779c5\scratchpad\oakhallow\gate5\plan\straw`,
+    `<scratch>\oakhallow\gate5\plan\straw`,
     with `fps.txt`. A rerun with only the six model paths and the five stand-in colors changed gives
     the after.
 - **Size in the world:** Unchanged, because these are the same shapes. The zone plants them with these
@@ -274,7 +274,7 @@ For a person to decide:
     g1 `0.2, 0.26, 0.15`, g2 `0.19, 0.23, 0.15`, g3 `0.16, 0.2, 0.12`, and g4 `0.23, 0.27, 0.19`. They're
     unchecked across the 160 m switch.
   - Candidates, captures, and side-by-side sheets are outside the repository, in
-    `C:\Users\scorl\AppData\Local\Temp\claude\D--Dev-ProjectDawnCore\b9d558fe-effd-4812-83c8-8aa07ac779c5\scratchpad\green-crowns`,
+    `<scratch>\green-crowns`,
     under `candidates`, `lookdev`, and `sheets`.
 
 For a person to decide:
@@ -315,7 +315,7 @@ For a person to decide:
     normal map is the kit's, as in the originals.
   - `just check` and `just test` pass, 484 tests. `just coverage` wasn't run, because no code changed.
   - The run's logs, hashes, and captures are outside the repository, in
-    `C:\Users\scorl\AppData\Local\Temp\claude\D--Dev-ProjectDawnCore\b9d558fe-effd-4812-83c8-8aa07ac779c5\scratchpad\green-crowns\final`.
+    `<scratch>\green-crowns\final`.
   - Nothing is committed.
 
 ### Gate 4: art-cook, 2026-11-03
@@ -350,7 +350,7 @@ For a person to decide:
   - No other asset had a finding. Nothing in `assets/` or the working tree changed, and no fix or
     recipe was needed.
   - The cook's log, the captures, and the comparison are outside the repository, in
-    `C:\Users\scorl\AppData\Local\Temp\claude\D--Dev-ProjectDawnCore\b9d558fe-effd-4812-83c8-8aa07ac779c5\scratchpad\green-crowns`,
+    `<scratch>\green-crowns`,
     as `cook.log` and under `gate4`.
   - Nothing is committed.
 
@@ -416,7 +416,7 @@ For a person to decide:
     and its log has no warning.
   - The captures, logs, measuring scripts, side-by-side sheets, and the planting lists are outside the
     repository, in
-    `C:\Users\scorl\AppData\Local\Temp\claude\D--Dev-ProjectDawnCore\b9d558fe-effd-4812-83c8-8aa07ac779c5\scratchpad\green-crowns\gate5`.
+    `<scratch>\green-crowns\gate5`.
     The after is `a`.
   - Nothing is committed.
 
@@ -483,7 +483,7 @@ For a person to decide:
 - **Notes:**
   - Nothing in the repository changed except this entry. Nothing is committed.
   - The captures, logs, measurements, crops, and scripts are outside the repository, in
-    `C:\Users\scorl\AppData\Local\Temp\claude\D--Dev-ProjectDawnCore\b9d558fe-effd-4812-83c8-8aa07ac779c5\scratchpad\green-crowns\review`:
+    `<scratch>\green-crowns\review`:
     `lookdev-before` and `lookdev-after` with `lookdev-diff.txt`, `zone-before-1` and `-2` and
     `zone-after-1` and `-2`, each with a log and `-fps.txt`, `zone-diff-1.txt`, `crowns-20m.txt`,
     `crops\first_fell_west_after.png`, `dev-zone.log`, and `beforezone`, the before's zone files.
@@ -518,5 +518,5 @@ For a person to decide:
 - **Notes:**
   - Nothing in the repository changed except this entry. Nothing is committed.
   - The evidence is the earlier entry's, in
-    `C:\Users\scorl\AppData\Local\Temp\claude\D--Dev-ProjectDawnCore\b9d558fe-effd-4812-83c8-8aa07ac779c5\scratchpad\green-crowns\review`.
+    `<scratch>\green-crowns\review`.
   - Passing here doesn't finish the asset. A person signs off at gate 6, on a walk of the back wood.
