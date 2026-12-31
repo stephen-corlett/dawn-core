@@ -1,8 +1,9 @@
+use background_window::BackgroundWindowPlugin;
 use bevy::gilrs::GilrsPlugin;
 use bevy::prelude::*;
 use clap::Parser;
 use client::config::ClientConfig;
-use client::look::{avatar_plugin, world_plugin, zone_plugin};
+use client::look::{avatar_plugin, camera_obstacles, stir_plants, world_plugin, zone_plugin};
 use client::network::ClientNetworkPlugin;
 use client::{cooked_assets, movement_plugin};
 use core::net::SocketAddr;
@@ -54,6 +55,7 @@ fn main() -> ExitCode {
             // Nothing uses gamepads yet, and this stops keyboards that claim to be one.
             .disable::<GilrsPlugin>(),
     );
+    app.add_plugins(BackgroundWindowPlugin::from_process());
     app.add_plugins(ClientPlugins {
         tick_duration: tick_duration(),
     });
@@ -72,7 +74,11 @@ fn main() -> ExitCode {
     ));
     match ground {
         Ground::Forest(forest) => app.add_plugins(world_plugin(forest)),
-        Ground::Zone(zone) => app.add_plugins(zone_plugin(zone)),
+        Ground::Zone(zone) => {
+            app.insert_resource(camera_obstacles(&zone));
+            app.add_systems(Update, stir_plants);
+            app.add_plugins(zone_plugin(zone))
+        }
     };
     app.run();
     ExitCode::SUCCESS

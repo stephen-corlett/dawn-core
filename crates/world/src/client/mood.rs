@@ -1,8 +1,10 @@
 //! The light and air of the world. Any camera that appears takes on this mood.
 
-use crate::ZoneMood;
-use bevy::anti_alias::smaa::Smaa;
+use crate::{Bounce, ZoneMood};
+use bevy::anti_alias::contrast_adaptive_sharpening::ContrastAdaptiveSharpening;
+use bevy::anti_alias::taa::TemporalAntiAliasing;
 use bevy::camera::{Exposure, Hdr};
+use bevy::core_pipeline::tonemapping::Tonemapping;
 use bevy::light::atmosphere::ScatteringMedium;
 use bevy::light::{
     Atmosphere, AtmosphereEnvironmentMapLight, CascadeShadowConfigBuilder,
@@ -30,6 +32,8 @@ pub struct Mood {
     pub exposure_ev100: f32,
     /// How strongly the sky lights the world, where 1 matches the visible sky.
     pub sky_light: f32,
+    /// What sunlit land throws back into the shade.
+    pub bounce: Bounce,
     pub fog_color: Color,
     /// The distance fog starts at.
     pub fog_start: f32,
@@ -48,6 +52,11 @@ pub struct Mood {
     pub contrast: f32,
     /// How much bright areas glow.
     pub glow: f32,
+    /// How much the picture is sharpened to win back what smoothing over several frames softens,
+    /// from 0, which leaves it off, to 1.
+    pub sharpening: f32,
+    /// How light becomes what a screen can show.
+    pub tones: Tonemapping,
 }
 
 impl From<&ZoneMood> for Mood {
@@ -59,6 +68,7 @@ impl From<&ZoneMood> for Mood {
             sun_position: mood.sun_position.into(),
             exposure_ev100: mood.exposure_ev100,
             sky_light: mood.sky_light,
+            bounce: mood.bounce,
             fog_color: color(mood.air.color),
             fog_start: mood.air.start,
             fog_end: mood.air.end,
@@ -68,6 +78,9 @@ impl From<&ZoneMood> for Mood {
             saturation: mood.saturation,
             contrast: mood.contrast,
             glow: mood.glow,
+            sharpening: mood.sharpening,
+            // The softer default keeps blacks gray and highlights dull, which reads as haze over a zone.
+            tones: Tonemapping::AcesFitted,
         }
     }
 }
@@ -79,7 +92,7 @@ pub(super) struct MoodPlugin {
 impl Plugin for MoodPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(self.mood);
-        // The sky lights the world now, so flat ambient light would only wash it out.
+        // Each camera brings its zone's bounced light instead.
         app.insert_resource(GlobalAmbientLight::NONE);
         app.insert_resource(DirectionalLightShadowMap {
             size: self.mood.shadow_resolution,
@@ -114,6 +127,16 @@ fn spawn_sun(mut commands: Commands, mood: Res<Mood>) {
     ));
 }
 
+/// Bounced light, as the renderer takes it.
+pub(super) fn bounced(bounce: Bounce) -> AmbientLight {
+    let (red, green, blue) = bounce.color;
+    AmbientLight {
+        color: Color::srgb(red, green, blue),
+        brightness: bounce.strength,
+        ..default()
+    }
+}
+
 fn grade_camera(trigger: On<Add<Camera3d>>, mood: Res<Mood>, mut commands: Commands) {
     let contrast = ColorGradingSection {
         contrast: mood.contrast,
@@ -129,6 +152,7 @@ fn grade_camera(trigger: On<Add<Camera3d>>, mood: Res<Mood>, mut commands: Comma
             intensity: mood.sky_light,
             ..default()
         },
+        bounced(mood.bounce),
         DistanceFog {
             color: mood.fog_color,
             falloff: FogFalloff::Linear {
@@ -137,6 +161,7 @@ fn grade_camera(trigger: On<Add<Camera3d>>, mood: Res<Mood>, mut commands: Comma
             },
             ..default()
         },
+        mood.tones,
         ColorGrading {
             global: ColorGradingGlobal {
                 post_saturation: mood.saturation,
@@ -150,10 +175,17 @@ fn grade_camera(trigger: On<Add<Camera3d>>, mood: Res<Mood>, mut commands: Comma
             intensity: mood.glow,
             ..Bloom::NATURAL
         },
-        // Contact shadows can't run with multisampling, so edges smooth another way.
+        // Contact shadows can't run with multisampling, so edges smooth another way: over several
+        // frames, which keeps fine leaves apart where smoothing one frame closes them into lumps.
         Msaa::Off,
         ScreenSpaceAmbientOcclusion::default(),
-        Smaa::default(),
+        TemporalAntiAliasing::default(),
+        ContrastAdaptiveSharpening {
+            // At no strength it would still sharpen a little.
+            enabled: mood.sharpening > 0.0,
+            sharpening_strength: mood.sharpening,
+            ..default()
+        },
     ));
 }
 
@@ -162,6 +194,13 @@ mod tests {
     use super::*;
     use crate::Air;
     use bdd::spec;
+    use bevy::anti_alias::smaa::Smaa;
+    use bevy::core_pipeline::prepass::MotionVectorPrepass;
+
+    const BOUNCE: Bounce = Bounce {
+        color: (0.8, 0.6, 0.4),
+        strength: 200.0,
+    };
 
     const MOOD: Mood = Mood {
         sun_color: Color::srgb(1.0, 0.8, 0.6),
@@ -169,6 +208,7 @@ mod tests {
         sun_position: Vec3::new(30.0, 20.0, 10.0),
         exposure_ev100: 13.0,
         sky_light: 1.5,
+        bounce: BOUNCE,
         fog_color: Color::srgb(0.2, 0.3, 0.3),
         fog_start: 10.0,
         fog_end: 80.0,
@@ -178,6 +218,8 @@ mod tests {
         saturation: 0.8,
         contrast: 1.1,
         glow: 0.1,
+        sharpening: 0.4,
+        tones: Tonemapping::AgX,
     };
 
     fn mood_app() -> App {
@@ -197,6 +239,7 @@ mod tests {
                 sun_position: (1.0, 2.0, 3.0),
                 exposure_ev100: 12.0,
                 sky_light: 2.0,
+                bounce: BOUNCE,
                 air: Air {
                     color: (0.0, 0.5, 1.0),
                     start: 30.0,
@@ -208,6 +251,7 @@ mod tests {
                 saturation: 0.5,
                 contrast: 1.2,
                 glow: 0.2,
+                sharpening: 0.5,
             };
 
             when("it's turned into a mood", || {
@@ -222,6 +266,7 @@ mod tests {
                             sun_position: Vec3::new(1.0, 2.0, 3.0),
                             exposure_ev100: 12.0,
                             sky_light: 2.0,
+                            bounce: BOUNCE,
                             fog_color: Color::srgb(0.0, 0.5, 1.0),
                             fog_start: 30.0,
                             fog_end: 400.0,
@@ -231,6 +276,8 @@ mod tests {
                             saturation: 0.5,
                             contrast: 1.2,
                             glow: 0.2,
+                            sharpening: 0.5,
+                            tones: Tonemapping::AcesFitted,
                         }
                     );
                 });
@@ -290,6 +337,11 @@ mod tests {
                     assert_eq!(grading.midtones.contrast, MOOD.contrast);
                 });
 
+                test("it gets the mood's tones", || {
+                    let mapping = app.world().get::<Tonemapping>(camera);
+                    assert_eq!(mapping, Some(&MOOD.tones));
+                });
+
                 test("it gets the mood's glow", || {
                     let bloom = app.world().get::<Bloom>(camera).unwrap();
                     assert_eq!(bloom.intensity, MOOD.glow);
@@ -301,10 +353,30 @@ mod tests {
                     assert_eq!(app.world().get::<Msaa>(camera), Some(&Msaa::Off));
                 });
 
+                test("its edges are smoothed over several frames", || {
+                    let camera = app.world().entity(camera);
+                    assert!(camera.contains::<TemporalAntiAliasing>());
+                    assert!(camera.contains::<MotionVectorPrepass>());
+                    assert!(!camera.contains::<Smaa>());
+                });
+
+                test("it gets the mood's sharpening", || {
+                    let camera = app.world().entity(camera);
+                    let sharpening = camera.get::<ContrastAdaptiveSharpening>().unwrap();
+                    assert!(sharpening.enabled);
+                    assert_eq!(sharpening.sharpening_strength, MOOD.sharpening);
+                });
+
                 test("it sees the sky and is lit by it", || {
                     assert!(app.world().get::<AtmosphereSettings>(camera).is_some());
                     let sky = app.world().get::<AtmosphereEnvironmentMapLight>(camera);
                     assert_eq!(sky.unwrap().intensity, MOOD.sky_light);
+                });
+
+                test("it's lit by what the land throws back", || {
+                    let bounce = app.world().get::<AmbientLight>(camera).unwrap();
+                    assert_eq!(bounce.color, Color::srgb(0.8, 0.6, 0.4));
+                    assert_eq!(bounce.brightness, 200.0);
                 });
 
                 test("it gets the mood's exposure", || {

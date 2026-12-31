@@ -144,6 +144,8 @@ mod tests {
         jump_speed: 7.0,
         gravity: 18.0,
         ground_snap: 0.4,
+        step_height: 0.4,
+        step_speed: 2.4,
         body_radius: 0.4,
         world_half_extent: 10.0,
     };

@@ -3,9 +3,8 @@
 //! place is good. See docs/zone-pipeline.md.
 
 use crate::shape::nearest_on;
-use crate::{Landmark, Site, SiteKind, Smoke, Solid, Zone};
+use crate::{Block, Landmark, Site, SiteKind, Smoke, SmokeSource, Solid, Zone};
 use bevy::prelude::*;
-use movement::WalkSurface;
 
 /// What a zone is measured with. The targets come from docs/world/bible.md, through the caller.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -152,16 +151,25 @@ impl<'a> From<&'a Site> for Sight<'a> {
     }
 }
 
-impl<'a> From<&'a Smoke> for Sight<'a> {
-    fn from(smoke: &'a Smoke) -> Self {
-        Self {
+impl<'a> Sight<'a> {
+    /// A column of smoke. Models aren't read here, so a chimney's is taken to start at the top of its site.
+    fn of_smoke(smoke: &'a Smoke, zone: &Zone) -> Option<Self> {
+        let (at, from) = match &smoke.rises {
+            SmokeSource::Ground { at, from } => (*at, *from),
+            SmokeSource::Chimney { site } => {
+                let mut sites = zone.shape().sites.iter();
+                let site = sites.find(|other| other.name == *site)?;
+                (site.at, site.height())
+            }
+        };
+        Some(Self {
             name: &smoke.name,
             kind: None,
-            at: Vec2::new(smoke.at.0, smoke.at.1),
-            height: smoke.from + smoke.height,
+            at: Vec2::new(at.0, at.1),
+            height: from + smoke.height,
             width: smoke.width,
             natural: false,
-        }
+        })
     }
 }
 
@@ -169,7 +177,8 @@ impl<'a> From<&'a Smoke> for Sight<'a> {
 fn stories(zone: &Zone) -> impl Iterator<Item = Sight<'_>> {
     let smoke = zone.dressing().map(|dressing| &dressing.authored().smoke);
     let sites = zone.shape().sites.iter().map(Sight::from);
-    sites.chain(smoke.into_iter().flatten().map(Sight::from))
+    let smoke = smoke.into_iter().flatten();
+    sites.chain(smoke.filter_map(|smoke| Sight::of_smoke(smoke, zone)))
 }
 
 /// Whether anything with a story reads from a point. With a way to face, only what's ahead counts.
@@ -325,11 +334,15 @@ fn route_report(zone: &Zone, rules: &CheckRules, name: &str, stops: &[String]) -
 fn site_report(zone: &Zone, rules: &CheckRules, site: &Site) -> SiteReport {
     let shape = zone.shape();
     let footprint: Vec<Solid> = site.parts.iter().flat_map(|p| p.footprint()).collect();
+    let blocks: Vec<Block> = site.parts.iter().flat_map(|p| p.blocks()).collect();
     let crowded = |at: Vec2| {
         let gap = |solid: &Solid| at.distance(solid.center) - solid.radius;
         footprint
             .iter()
             .any(|solid| gap(solid) < rules.place_clearance)
+            || blocks
+                .iter()
+                .any(|block| block.distance(at) < rules.place_clearance)
     };
     let places = || {
         let places = shape.places.iter();
@@ -354,7 +367,11 @@ fn site_report(zone: &Zone, rules: &CheckRules, site: &Site) -> SiteReport {
                     .map(move |sight| (place.clone(), sight.name.to_string()))
             })
             .collect(),
-        on_blocked: footprint.iter().any(|solid| shape.is_blocked(solid.center)),
+        on_blocked: footprint.iter().any(|solid| shape.is_blocked(solid.center))
+            || blocks
+                .iter()
+                .flat_map(Block::corners)
+                .any(|corner| shape.is_blocked(corner)),
     }
 }
 
@@ -393,8 +410,8 @@ fn sighting(
     if meters < 1.0 {
         return None;
     }
-    let eye = zone.ground_height(from) + rules.eye_height;
-    let ground = zone.ground_height(sight.at);
+    let eye = zone.terrain_height(from) + rules.eye_height;
+    let ground = zone.terrain_height(sight.at);
     let (base, top) = if sight.natural {
         (ground - sight.height, ground)
     } else {
@@ -438,7 +455,7 @@ fn highest_slope(zone: &Zone, rules: &CheckRules, from: Vec2, sight: &Sight, eye
             } else {
                 0.0
             };
-            (zone.ground_height(at) + canopy - eye) / (meters * share)
+            (zone.terrain_height(at) + canopy - eye) / (meters * share)
         })
         .fold(f32::MIN, f32::max)
 }
@@ -461,7 +478,7 @@ fn highest_site(zone: &Zone, from: Vec2, sight: &Sight, eye: f32, sites: &[&Site
             let along = from.distance(crossing);
             let on_line = crossing.distance(solid.center) <= solid.radius;
             (on_line && along > 0.0 && along < reach)
-                .then(|| (zone.ground_height(solid.center) + height - eye) / along)
+                .then(|| (zone.terrain_height(solid.center) + height - eye) / along)
         })
         .fold(f32::MIN, f32::max)
 }
@@ -590,6 +607,7 @@ mod tests {
     use super::*;
     use crate::ZoneShape;
     use bdd::spec;
+    use movement::WalkSurface;
 
     const RULES: CheckRules = CheckRules {
         eye_height: 1.6,
@@ -1006,6 +1024,76 @@ mod tests {
             ],
         )
     "#;
+
+    #[spec]
+    fn boxes_count_as_built() {
+        given(
+            "a small hut whose step reaches out onto a place and a crag",
+            || {
+                let site = r#"sites: [Site(name: "the holding", why: "Home", kind: Site,
+                at: (480.0, 950.0), seen_from: (0.0, 600.0), parts: [
+                    SitePart(what: "the hut", at: (480.0, 950.0), width: 2.0, depth: 2.0,
+                        height: 3.0, boxes: [Step(at: (15.0, 0.0), size: (12.0, 2.0), height: 0.2)])])],
+                places: [Place(name: "the porch", why: "A rest", at: (502.0, 950.0)), "#;
+                let shape = WOODED_SHAPE.replace("places: [", site);
+                let zone = Zone::new(ZoneShape::parse(&shape).unwrap(), Vec::new());
+                let rules = CheckRules {
+                    place_clearance: 5.0,
+                    ..RULES
+                };
+
+                when("the site is measured", || {
+                    let report = site_report(&zone, &rules, &zone.shape().sites[0]);
+
+                    test(
+                        "the step crowds the place and stands on blocked land",
+                        || {
+                            assert_eq!(report.crowds, ["the porch"]);
+                            assert!(report.on_blocked);
+                        },
+                    );
+                });
+            },
+        );
+    }
+
+    #[spec]
+    fn smoke_over_a_house() {
+        given(
+            "a house whose chimney smokes, and a fire on open ground",
+            || {
+                let site = r#"sites: [Site(name: "the holding", why: "Home", kind: Site,
+                at: (30.0, 600.0), seen_from: (0.0, 600.0), parts: [
+                    SitePart(what: "the house", at: (30.0, 600.0), width: 9.0, depth: 6.0,
+                        height: 7.0, model: Some("house.gltf"))])], places: ["#;
+                let smoke = r#"smoke: [
+                Smoke(name: "the hearth", why: "Supper", rises: Chimney(site: "the holding"),
+                    height: 11.0, width: 2.0, color: (1.0, 1.0, 1.0)),
+                Smoke(name: "the fire", why: "Charcoal", rises: Ground(at: (5.0, 9.0), from: 1.0),
+                    height: 11.0, width: 2.0, color: (1.0, 1.0, 1.0)),
+            ], regions: ["#;
+                let shape = WOODED_SHAPE.replace("places: [", site);
+                let zone = Zone::dressed(
+                    ZoneShape::parse(&shape).unwrap(),
+                    crate::ZoneDressing::parse(&WOOD.replace("regions: [", smoke)).unwrap(),
+                );
+
+                when("what tells a story is listed", || {
+                    let column = |name| stories(&zone).find(|sight| sight.name == name).unwrap();
+
+                    test("the hearth's smoke stands on the house", || {
+                        let hearth = column("the hearth");
+                        assert_eq!((hearth.at, hearth.height), (Vec2::new(30.0, 600.0), 18.0));
+                    });
+
+                    test("the fire's smoke stands where it was put", || {
+                        let fire = column("the fire");
+                        assert_eq!((fire.at, fire.height), (Vec2::new(5.0, 9.0), 12.0));
+                    });
+                });
+            },
+        );
+    }
 
     #[spec]
     fn seeing_through_a_wood() {

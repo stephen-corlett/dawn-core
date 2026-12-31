@@ -49,6 +49,10 @@ pub struct MovementConfig {
     /// How far below a walking player the ground can drop in one tick before they
     /// fall instead of following it down.
     pub ground_snap: f32,
+    /// The highest a low solid's top can be above a player's feet for them to walk onto it.
+    pub step_height: f32,
+    /// How fast feet rise onto a low solid, and drop off it again, in world units per second.
+    pub step_speed: f32,
     /// How far a player's body keeps from anything solid.
     pub body_radius: f32,
     /// Movement stays inside a square this far from the world origin.

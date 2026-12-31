@@ -5,7 +5,7 @@ use super::AvatarSystems;
 use super::appearance::Avatar;
 use bevy::math::ops;
 use bevy::prelude::*;
-use movement::{Dodge, MovementConfig, PlayerPosition, Sneaking, Surface};
+use movement::{Dodge, MovementConfig, PlayerPosition, Sneaking, Surface, VerticalSpeed};
 
 /// How a body follows its simulated position. Higher smoothing values follow more tightly.
 #[derive(Resource, Clone, Copy, Debug, PartialEq)]
@@ -25,10 +25,18 @@ pub(super) struct Stride {
     /// Speed across the ground, in world units per second.
     pub speed: f32,
     pub airborne: bool,
+    /// Off the ground, or about to be, because of a jump rather than a step off something.
+    pub jumped: bool,
     pub rolling: bool,
     pub rolling_out: bool,
     pub recovering: bool,
     pub sneaking: bool,
+    /// The highest it has been since it last stood.
+    pub highest: f32,
+    /// How fast it was falling when it last touched down, in world units per second.
+    pub impact: f32,
+    /// Seconds since it last touched down.
+    pub since_landing: f32,
 }
 
 pub(super) struct MotionPlugin {
@@ -52,6 +60,7 @@ fn move_bodies(
             &PlayerPosition,
             &Dodge,
             &Sneaking,
+            Option<&VerticalSpeed>,
             &mut Transform,
             &mut Stride,
         ),
@@ -62,7 +71,7 @@ fn move_bodies(
     if delta_secs <= 0.0 {
         return;
     }
-    for (position, dodge, sneaking, mut transform, mut stride) in &mut bodies {
+    for (position, dodge, sneaking, vertical, mut transform, mut stride) in &mut bodies {
         let before = transform.translation;
         transform
             .translation
@@ -72,8 +81,27 @@ fn move_bodies(
         stride
             .speed
             .smooth_nudge(&velocity.length(), config.speed_smoothing, delta_secs);
-        let ground = surface.0.ground_height(position.0.xz());
-        stride.airborne = position.0.y - ground > config.airborne_height;
+        let footing = surface.0.footing(
+            position.0.xz(),
+            movement.body_radius,
+            position.0.y,
+            movement.step_height,
+        );
+        // Feet still easing down off something low aren't falling.
+        let above = position.0.y - footing;
+        let resting = vertical.is_some_and(|speed| speed.0 == 0.0);
+        let was_airborne = stride.airborne;
+        stride.airborne =
+            above > config.airborne_height && !(resting && above <= movement.step_height);
+        // Only a jump ever sends a body up. It's remembered until the body rests again, because
+        // another player jumping up onto something can first look airborne on the way down.
+        match vertical.map(|speed| speed.0) {
+            Some(speed) if speed > 0.0 => stride.jumped = true,
+            Some(0.0) if !stride.airborne => stride.jumped = false,
+            _ => {}
+        }
+        stride.since_landing += delta_secs;
+        note_landing(&mut stride, was_airborne, position.0.y, footing, &movement);
         stride.rolling = dodge.is_rolling();
         stride.rolling_out = dodge.is_rolling_out(&movement);
         stride.recovering = dodge.is_recovering();
@@ -85,6 +113,27 @@ fn move_bodies(
                 .smooth_nudge(&facing, config.turn_smoothing, delta_secs);
         }
     }
+}
+
+/// Records how hard a body came down, from how far it fell. Its speed can't say: the tick that
+/// touches down zeroes it, and another player's arrives ahead of their position.
+fn note_landing(
+    stride: &mut Stride,
+    was_airborne: bool,
+    feet: f32,
+    footing: f32,
+    movement: &MovementConfig,
+) {
+    if stride.airborne {
+        stride.highest = stride.highest.max(feet);
+        return;
+    }
+    if was_airborne {
+        let fallen = (stride.highest - footing).max(0.0);
+        stride.impact = (2.0 * movement.gravity * fallen).sqrt();
+        stride.since_landing = 0.0;
+    }
+    stride.highest = feet;
 }
 
 /// The rotation that faces along a velocity on the XZ plane, if it's fast enough to
@@ -140,6 +189,8 @@ mod tests {
             jump_speed: 7.0,
             gravity: 18.0,
             ground_snap: 0.4,
+            step_height: 0.4,
+            step_speed: 2.4,
             body_radius: 0.4,
             world_half_extent: 30.0,
         });
@@ -282,6 +333,19 @@ mod tests {
             });
         });
 
+        given("a body easing down off something low", || {
+            let mut app = motion_app(Plateau);
+            let body = spawn_body(&mut app, Vec3::new(0.0, 3.3, 0.0));
+
+            when("one frame runs", || {
+                run_frames(&mut app, 1);
+
+                test("it isn't shown falling", || {
+                    assert!(!app.world().get::<Stride>(body).unwrap().airborne);
+                });
+            });
+        });
+
         given("a body above the ground", || {
             let mut app = motion_app(Plateau);
             let body = spawn_body(&mut app, Vec3::new(0.0, 4.0, 0.0));
@@ -291,6 +355,96 @@ mod tests {
 
                 test("it counts as airborne", || {
                     assert!(app.world().get::<Stride>(body).unwrap().airborne);
+                });
+            });
+        });
+
+        given("a body that has jumped", || {
+            let mut app = motion_app(Plateau);
+            let body = spawn_body(&mut app, Vec3::new(0.0, 4.0, 0.0));
+            app.world_mut().entity_mut(body).insert(VerticalSpeed(5.0));
+            run_frames(&mut app, 1);
+            let jumped = |app: &App| app.world().get::<Stride>(body).unwrap().jumped;
+
+            when("it's on the way up", || {
+                test("it counts as jumping", || {
+                    assert!(jumped(&app));
+                });
+            });
+
+            when("it's on the way down", || {
+                app.world_mut().entity_mut(body).insert(VerticalSpeed(-1.0));
+                run_frames(&mut app, 1);
+
+                test("it still counts as jumping", || {
+                    assert!(jumped(&app));
+                });
+            });
+
+            when("it comes to rest on the ground", || {
+                app.world_mut()
+                    .entity_mut(body)
+                    .insert((PlayerPosition(Vec3::new(0.0, 3.0, 0.0)), VerticalSpeed(0.0)));
+                run_frames(&mut app, 120);
+
+                test("the jump is over", || {
+                    assert!(!jumped(&app));
+                });
+            });
+        });
+
+        given("a body that has stepped off something", || {
+            let mut app = motion_app(Plateau);
+            let body = spawn_body(&mut app, Vec3::new(0.0, 4.0, 0.0));
+            app.world_mut().entity_mut(body).insert(VerticalSpeed(-1.0));
+
+            when("a frame runs", || {
+                run_frames(&mut app, 1);
+
+                test("it isn't taken for a jump", || {
+                    let stride = app.world().get::<Stride>(body).unwrap();
+                    assert!(stride.airborne && !stride.jumped);
+                });
+            });
+        });
+
+        given("a body a meter above the ground", || {
+            let mut app = motion_app(Plateau);
+            let body = spawn_body(&mut app, Vec3::new(0.0, 4.0, 0.0));
+            run_frames(&mut app, 1);
+            let stride = |app: &App| *app.world().get::<Stride>(body).unwrap();
+
+            when("it's still in the air", || {
+                test("nothing has landed", || {
+                    assert_eq!(stride(&app).impact, 0.0);
+                });
+            });
+
+            when("it reaches the ground", || {
+                app.world_mut().get_mut::<PlayerPosition>(body).unwrap().0.y = 3.0;
+                run_frames(&mut app, 60);
+                let landed = stride(&app);
+
+                test("it knows how fast it was falling", || {
+                    assert!((landed.impact - 6.0).abs() < 0.001, "{}", landed.impact);
+                });
+
+                test("it counts the time since", || {
+                    assert!(landed.since_landing > 0.3 && landed.since_landing < 1.0);
+                });
+            });
+        });
+
+        given("a body standing still on the ground", || {
+            let mut app = motion_app(Plateau);
+            let body = spawn_body(&mut app, Vec3::new(0.0, 3.0, 0.0));
+            app.world_mut().entity_mut(body).insert(VerticalSpeed(0.0));
+
+            when("frames run", || {
+                run_frames(&mut app, 10);
+
+                test("it has no landing to show", || {
+                    assert_eq!(app.world().get::<Stride>(body).unwrap().impact, 0.0);
                 });
             });
         });

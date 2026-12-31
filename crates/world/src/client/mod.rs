@@ -1,5 +1,7 @@
 //! Draws the world: the ground, everything growing on it, and its mood.
 
+mod blockers;
+mod depth;
 mod dressing;
 mod foliage;
 mod ground;
@@ -8,23 +10,31 @@ mod landmarks;
 mod mood;
 mod place_labels;
 mod props;
+mod ready;
 mod simpler;
 mod sites;
 mod sky;
 mod smoke;
+mod sprays;
 mod stand_ins;
+mod stir;
 mod turf;
 mod zone_ground;
 
+pub use blockers::CameraBlockers;
 pub use dressing::DressingConfig;
-pub use foliage::FoliageConfig;
+pub use foliage::{FoliageConfig, FrondConfig};
 pub use ground::{GroundPalette, GroundTexture};
 pub use mood::Mood;
 pub use place_labels::PlaceLabelConfig;
+pub use ready::WorldShown;
+pub use stir::{PlantStirrer, WindConfig};
 pub use turf::TurfConfig;
-pub use zone_ground::ZoneGroundConfig;
+pub use zone_ground::{CartRuts, GroundSurface, ZoneGroundConfig};
 
 use crate::{Forest, Zone};
+use bevy::gltf::DefaultGltfImageSampler;
+use bevy::image::ImageSamplerDescriptor;
 use bevy::prelude::*;
 use bevy::shader::load_shader_library;
 use std::sync::Arc;
@@ -37,6 +47,7 @@ pub struct ZoneClientPlugin {
     pub dressing: DressingConfig,
     pub turf: TurfConfig,
     pub foliage: FoliageConfig,
+    pub wind: WindConfig,
     pub landmark_color: Color,
     pub site_color: Color,
     pub place_labels: PlaceLabelConfig,
@@ -45,6 +56,7 @@ pub struct ZoneClientPlugin {
 
 impl Plugin for ZoneClientPlugin {
     fn build(&self, app: &mut App) {
+        sharpen_models(app);
         app.add_plugins((
             zone_ground::ZoneGroundPlugin {
                 zone: self.zone.clone(),
@@ -67,6 +79,8 @@ impl Plugin for ZoneClientPlugin {
                 config: self.place_labels,
             },
             mood::MoodPlugin { mood: self.mood },
+            ready::ReadyPlugin,
+            stir::StirPlugin { config: self.wind },
         ));
         app.add_plugins((
             sky::SkyPlugin {
@@ -87,9 +101,38 @@ impl Plugin for ZoneClientPlugin {
     }
 }
 
+/// Keeps a model's textures sharp where they're seen at a slant, such as on a roof or along a wall. It has to
+/// happen before any model loads.
+fn sharpen_models(app: &mut App) {
+    if let Some(default) = app.world().get_resource::<DefaultGltfImageSampler>() {
+        default.set(&ImageSamplerDescriptor {
+            anisotropy_clamp: ground::TEXTURE_ANISOTROPY,
+            ..ImageSamplerDescriptor::linear()
+        });
+    }
+}
+
 /// Loads the breeze that everything growing shares. Doing it twice is harmless.
 fn embed_wind(app: &mut App) {
     load_shader_library!(app, "wind.wesl");
+}
+
+/// Whether a material's shader is one that's been embedded. A path that isn't only fails once the material is drawn.
+#[cfg(test)]
+fn is_embedded(app: &App, shader: bevy::shader::ShaderRef) -> bool {
+    let bevy::shader::ShaderRef::Path(path) = shader else {
+        return false;
+    };
+    let source = app
+        .world()
+        .resource::<AssetServer>()
+        .get_source(path.source());
+    bevy::tasks::block_on(source.unwrap().reader().read(path.path())).is_ok()
+}
+
+/// Loads the colors and bumps that the ground and its turf share. Doing it twice is harmless.
+fn embed_lawn(app: &mut App) {
+    load_shader_library!(app, "lawn.wesl");
 }
 
 pub struct WorldClientPlugin {
@@ -101,6 +144,7 @@ pub struct WorldClientPlugin {
 
 impl Plugin for WorldClientPlugin {
     fn build(&self, app: &mut App) {
+        sharpen_models(app);
         app.add_plugins((
             ground::GroundPlugin {
                 forest: self.forest.clone(),
@@ -111,6 +155,7 @@ impl Plugin for WorldClientPlugin {
                 forest: self.forest.clone(),
             },
             mood::MoodPlugin { mood: self.mood },
+            ready::ReadyPlugin,
         ));
     }
 }
@@ -120,6 +165,7 @@ mod tests {
     use super::*;
     use crate::{Planting, WorldConfig, ZoneShape};
     use bdd::spec;
+    use bevy::core_pipeline::tonemapping::Tonemapping;
     use bevy::light::atmosphere::ScatteringMedium;
 
     fn plugin() -> WorldClientPlugin {
@@ -150,6 +196,7 @@ mod tests {
                 sun_position: Vec3::new(30.0, 20.0, 10.0),
                 exposure_ev100: 14.0,
                 sky_light: 1.0,
+                bounce: crate::Bounce::NONE,
                 fog_color: Color::BLACK,
                 fog_start: 10.0,
                 fog_end: 80.0,
@@ -159,6 +206,8 @@ mod tests {
                 saturation: 0.8,
                 contrast: 1.0,
                 glow: 0.1,
+                sharpening: 0.0,
+                tones: Tonemapping::TonyMcMapface,
             },
             ground: GroundPalette {
                 moss: Color::BLACK,
@@ -229,6 +278,9 @@ mod tests {
                     floor_texture: None,
                     dry_floor_texture: None,
                     dirt_texture: None,
+                    litter_texture: None,
+                    turf_texture: None,
+                    ruts: None,
                     region_wander: 1.0,
                     dirt_wander: 0.5,
                     turf_from: 10.0,
@@ -258,6 +310,22 @@ mod tests {
                     textures: vec!["Leaves".into()],
                     sway: 1.0,
                     glow: 0.4,
+                    gaps: 0.0,
+                    wood: Vec::new(),
+                    tufts: Vec::new(),
+                    fronds: FrondConfig {
+                        textures: Vec::new(),
+                        glow: 0.4,
+                    },
+                },
+                wind: WindConfig {
+                    lean: 0.05,
+                    flutter: 0.04,
+                    gust_every: 9.0,
+                    gust_speed: 9.0,
+                    part_radius: 0.8,
+                    part_push: 0.4,
+                    spring_secs: 1.0,
                 },
                 landmark_color: Color::WHITE,
                 site_color: Color::WHITE,
@@ -277,6 +345,28 @@ mod tests {
                 test("the zone has a sun", || {
                     assert_eq!(suns.iter(app.world()).count(), 1);
                 });
+            });
+        });
+    }
+
+    #[spec]
+    fn a_models_textures_stay_sharp_at_a_slant() {
+        given("an app that loads models", || {
+            let mut app = App::new();
+            app.insert_resource(DefaultGltfImageSampler::new(
+                &ImageSamplerDescriptor::linear(),
+            ));
+
+            when("the world's drawing is set up", || {
+                sharpen_models(&mut app);
+                let sampler = app.world().resource::<DefaultGltfImageSampler>().get();
+
+                test(
+                    "model textures are filtered as finely as the ground's",
+                    || {
+                        assert_eq!(sampler.anisotropy_clamp, ground::TEXTURE_ANISOTROPY);
+                    },
+                );
             });
         });
     }

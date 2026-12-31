@@ -4,7 +4,7 @@
 //! because scatter never carries what matters. See docs/zone-pipeline.md.
 
 use crate::shape::{Point, inside_outline, nearest_on, outline_edges, point};
-use crate::{PlacedProp, Solid, ZoneShape, terrain};
+use crate::{Block, PlacedProp, Solid, ZoneShape, terrain};
 use bevy::math::ops;
 use bevy::prelude::*;
 use serde::Deserialize;
@@ -73,6 +73,9 @@ pub struct ZoneMood {
     pub exposure_ev100: f32,
     /// How strongly the sky lights the world, where 1 matches the visible sky.
     pub sky_light: f32,
+    /// What sunlit land throws back into the shade. The game doesn't work it out, so it's given here.
+    #[serde(default = "no_bounce")]
+    pub bounce: Bounce,
     pub air: Air,
     /// How far shadows reach from the camera.
     pub shadow_distance: f32,
@@ -87,6 +90,14 @@ pub struct ZoneMood {
     pub contrast: f32,
     /// How much bright areas glow.
     pub glow: f32,
+    /// How much the picture is sharpened to win back what smoothing over several frames softens,
+    /// from 0, which leaves it off, to 1.
+    #[serde(default)]
+    pub sharpening: f32,
+}
+
+fn no_bounce() -> Bounce {
+    Bounce::NONE
 }
 
 fn unchanged() -> f32 {
@@ -124,6 +135,40 @@ pub struct Turf {
     /// The color of a blade where it leaves the ground, and at its tip.
     pub root: Rgb,
     pub tip: Rgb,
+    /// How much it gathers into clumps with bare floor between, from an even lawn at 0 to 1.
+    #[serde(default)]
+    pub clumps: f32,
+}
+
+/// Light that reaches the shade from sunlit ground and leaves, equally from every side. Without it, only the
+/// blue sky lights the shade.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Bounce {
+    pub color: Rgb,
+    /// How bright it is, in candelas per square meter.
+    pub strength: f32,
+}
+
+impl Bounce {
+    pub const NONE: Self = Self {
+        color: (1.0, 1.0, 1.0),
+        strength: 0.0,
+    };
+
+    /// The bounced light partway to another.
+    pub fn towards(self, other: Self, share: f32) -> Self {
+        Self {
+            color: color_towards(self.color, other.color, share),
+            strength: self.strength + (other.strength - self.strength) * share,
+        }
+    }
+}
+
+fn color_towards(from: Rgb, to: Rgb, share: f32) -> Rgb {
+    // Unlike adding a share of the difference, this gives exactly `to` at a share of 1.
+    let mix = |a: f32, b: f32| a * (1.0 - share) + b * share;
+    (mix(from.0, to.0), mix(from.1, to.1), mix(from.2, to.2))
 }
 
 /// The fog around a viewer.
@@ -141,16 +186,39 @@ impl Air {
     /// The air partway to another. The distances blend by ratio, because a share of the way from
     /// 100 m to 9 km should feel the same all along it.
     pub fn towards(self, other: Self, share: f32) -> Self {
-        let mix = |a: f32, b: f32| a + (b - a) * share;
         let ratio = |a: f32, b: f32| ops::powf(a, 1.0 - share) * ops::powf(b, share);
         Self {
-            color: (
-                mix(self.color.0, other.color.0),
-                mix(self.color.1, other.color.1),
-                mix(self.color.2, other.color.2),
-            ),
+            color: color_towards(self.color, other.color, share),
             start: ratio(self.start, other.start),
             end: ratio(self.end, other.end),
+        }
+    }
+}
+
+/// How bright a place is, and how far apart its light and dark are. A zone has one sun, so this is what
+/// makes the inside of a wood darker than the field beside it.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Light {
+    /// How much light the camera needs, where a higher value makes the image darker.
+    pub exposure_ev100: f32,
+    /// How strongly the sky lights the shade.
+    pub sky_light: f32,
+    pub bounce: Bounce,
+    pub saturation: f32,
+    pub contrast: f32,
+}
+
+impl Light {
+    /// The light partway to another.
+    pub fn towards(self, other: Self, share: f32) -> Self {
+        let mix = |a: f32, b: f32| a + (b - a) * share;
+        Self {
+            exposure_ev100: mix(self.exposure_ev100, other.exposure_ev100),
+            sky_light: mix(self.sky_light, other.sky_light),
+            bounce: self.bounce.towards(other.bounce, share),
+            saturation: mix(self.saturation, other.saturation),
+            contrast: mix(self.contrast, other.contrast),
         }
     }
 }
@@ -169,12 +237,18 @@ pub struct DressedRegion {
     /// How dry its floor is, from green turf at 0 to dead grass at 1.
     #[serde(default)]
     pub dry: f32,
+    /// How much of its floor is hidden by fallen leaves, from 0 to 1.
+    #[serde(default)]
+    pub litter: f32,
     #[serde(default)]
     pub turf: Option<Turf>,
     /// The air deep inside the region, or nothing to keep the zone's own.
     #[serde(default)]
     pub air: Option<Air>,
-    /// How far in from the edge its air takes to arrive.
+    /// The light deep inside the region, or nothing to keep the zone's own.
+    #[serde(default)]
+    pub light: Option<Light>,
+    /// How far in from the edge its air and light take to arrive.
     #[serde(default)]
     pub air_depth: f32,
     /// How high what grows here stands, which is what hides anything behind it. Zero is open land.
@@ -200,14 +274,78 @@ pub struct Stand {
     /// How close the nearest other spaced thing can be. Zero allows any distance.
     #[serde(default)]
     pub spacing: f32,
-    /// The radius players can't walk through. Zero means they walk straight through.
+    /// The radius players can't walk through, as for a trunk or a rock. It also keeps this out of
+    /// sight lanes and small plants out of it. Zero means they walk straight through.
     #[serde(default)]
     pub solid_radius: f32,
+    /// How far a shrub's woody stems, or a brush pile's twigs, reach from its middle, at the model's
+    /// own size. Players can't walk through them, and the leaves past them brush by. Unlike `solid_radius`, it changes
+    /// nothing about what grows where.
+    #[serde(default)]
+    pub stem_radius: Option<f32>,
+    /// Low boxes that players can't walk through but can get over, for piles and fallen wood. Like
+    /// `stem_radius`, they change nothing about what grows where.
+    #[serde(default)]
+    pub solid_boxes: Vec<StandBox>,
+    /// How high the circle of `solid_radius` rises above the plant's foot, at the model's own size,
+    /// for a stump or a rock that players can get over. With none, it blocks at any height. It
+    /// changes nothing about what grows where.
+    #[serde(default)]
+    pub top: Option<f32>,
+    /// More circles with tops of their own: smaller, higher ones within that one for a dome, and
+    /// wider, lower ones where a rock's stone reaches past `solid_radius`.
+    #[serde(default)]
+    pub peaks: Vec<StandRound>,
     /// How far from the camera the real model is drawn.
     pub reach: f32,
     /// What stands for it past that, or nothing if it's too small to miss.
     #[serde(default)]
     pub stand_in: Option<StandIn>,
+}
+
+/// A low box in a stand's model. Players walk over its top if it's low enough, or jump onto it. It
+/// turns and scales with each plant.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct StandBox {
+    /// Its middle, in meters along the model's own X and Z.
+    pub at: Point,
+    /// Its length along its own X and Z.
+    pub size: (f32, f32),
+    /// How far it's turned from the model's own axes, in radians, the way a model is turned.
+    #[serde(default)]
+    pub turn: f32,
+    /// How high its top is above the ground the plant stands on, in meters.
+    pub top: f32,
+}
+
+impl StandBox {
+    /// Where it stands in the world for one plant.
+    fn on(&self, prop: &PlacedProp) -> Block {
+        Block::new(
+            turned(prop, point(self.at)),
+            point(self.size) * prop.scale,
+            prop.yaw + self.turn,
+        )
+    }
+}
+
+/// A round part of a stand's model that players can get over. It turns and scales with each plant.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct StandRound {
+    /// Its middle, in meters along the model's own X and Z.
+    pub at: Point,
+    pub radius: f32,
+    /// How high its top is above the ground the plant stands on, in meters.
+    pub top: f32,
+}
+
+/// Where a point of a plant's model stands in the world.
+fn turned(prop: &PlacedProp, at: Vec2) -> Vec2 {
+    let (sin, cos) = ops::sin_cos(prop.yaw);
+    let at = at * prop.scale;
+    prop.position.xz() + Vec2::new(cos, -sin) * at.x + Vec2::new(sin, cos) * at.y
 }
 
 /// The cheap shape a distant tree is drawn as.
@@ -237,14 +375,23 @@ pub struct Smoke {
     pub name: String,
     /// What's burning.
     pub why: String,
-    pub at: Point,
-    /// How far above the ground it starts.
-    pub from: f32,
+    pub rises: SmokeSource,
     /// How tall the column is.
     pub height: f32,
     /// How wide it is at its top.
     pub width: f32,
     pub color: Rgb,
+}
+
+/// Where a column of smoke starts.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub enum SmokeSource {
+    /// This far above a point on the ground.
+    Ground { at: Point, from: f32 },
+    /// Whatever the models at this site mark as their chimney, so the smoke stays with it when a building is
+    /// moved, turned, or remodeled.
+    Chimney { site: String },
 }
 
 /// Bare earth along a line, such as a path, or around a single point, such as a yard. It only
@@ -259,6 +406,33 @@ pub struct Dirt {
     pub width: f32,
     /// The color of the earth, which tints the dirt's texture if it has one.
     pub color: Rgb,
+    /// How deep wheels have cut into it, from flat at 0 to 1. Grass creeps back over a rutted path, at its
+    /// edges and between the ruts.
+    #[serde(default)]
+    pub ruts: f32,
+    /// How far it strays to either side of its line, in meters, so that a long path isn't straight. It
+    /// always meets the line at the ends of each stretch.
+    #[serde(default)]
+    pub bend: f32,
+}
+
+/// How far from each end of a stretch its bends start.
+const BEND_FROM: f32 = 12.0;
+/// How far along a stretch one bend carries on, for its broad bends and its small ones. These match
+/// `ground_blend.wesl`.
+const BROAD_BEND: f32 = 11.0;
+const SMALL_BEND: f32 = 4.7;
+
+/// The nearest point on a stretch of dirt that strays from its line.
+fn nearest_on_bends(from: Vec2, to: Vec2, bend: f32, at: Vec2) -> Vec2 {
+    let nearest = nearest_on(from, to, at);
+    let Some(way) = (to - from).try_normalize() else {
+        return nearest;
+    };
+    let along = nearest.distance(from);
+    let ends = |gap: f32| terrain::smooth((gap / BEND_FROM).clamp(0.0, 1.0));
+    let sway = ops::sin(along / BROAD_BEND) * 0.65 + ops::sin(along / SMALL_BEND + 1.3) * 0.35;
+    nearest + way.perp() * bend * sway * ends(along) * ends(nearest.distance(to))
 }
 
 impl Dirt {
@@ -269,9 +443,20 @@ impl Dirt {
 
     /// Whether a point is on the dirt, or this close to it.
     fn covers(&self, at: Vec2, margin: f32) -> bool {
-        let reach = self.width * 0.5 + margin;
+        self.off_middle(at) <= self.width * 0.5 + margin
+    }
+
+    /// How far a point is from the line the dirt follows.
+    fn off_middle(&self, at: Vec2) -> f32 {
+        self.to_middle(at).length()
+    }
+
+    /// The way from a point to the line the dirt follows.
+    fn to_middle(&self, at: Vec2) -> Vec2 {
         self.legs()
-            .any(|(from, to)| at.distance(nearest_on(from, to, at)) <= reach)
+            .map(|(from, to)| nearest_on_bends(from, to, self.bend, at) - at)
+            .min_by(|a, b| a.length_squared().total_cmp(&b.length_squared()))
+            .unwrap_or(Vec2::MAX)
     }
 }
 
@@ -304,8 +489,21 @@ impl ZoneDressing {
         let region = self.regions.iter().find(|r| r.name == region)?;
         Some(ZoneMood {
             air: region.air.unwrap_or(self.mood.air),
-            ..self.mood
+            ..self.mood.lit(region.light.unwrap_or(self.mood.light()))
         })
+    }
+
+    /// Smoke that names a site the zone doesn't have, or one with no models to hold a chimney.
+    pub(crate) fn lost_smoke(&self, shape: &ZoneShape) -> Vec<String> {
+        let lost = self.smoke.iter().filter_map(|smoke| {
+            let SmokeSource::Chimney { site } = &smoke.rises else {
+                return None;
+            };
+            let found = shape.sites.iter().find(|other| other.name == *site);
+            let modeled = found.is_some_and(|site| site.parts.iter().any(|p| p.model.is_some()));
+            (!modeled).then(|| format!("{}: no site called {site} has a model", smoke.name))
+        });
+        lost.collect()
     }
 
     fn problems(&self) -> Vec<String> {
@@ -329,7 +527,7 @@ impl ZoneDressing {
             if region.outline.len() < 3 {
                 problems.push(format!("{}: an outline needs three points", region.name));
             }
-            if region.air.is_some() && region.air_depth <= 0.0 {
+            if (region.air.is_some() || region.light.is_some()) && region.air_depth <= 0.0 {
                 problems.push(format!("{}: its air needs a depth", region.name));
             }
             for stand in &region.stands {
@@ -337,6 +535,28 @@ impl ZoneDressing {
                     let model = &stand.model;
                     problems.push(format!(
                         "{}: {model} needs a density and reach",
+                        region.name
+                    ));
+                }
+                let flat = |radius: f32, top: f32| radius <= 0.0 || top <= 0.0;
+                if stand.top.is_some_and(|top| top <= 0.0)
+                    || stand.peaks.iter().any(|peak| flat(peak.radius, peak.top))
+                {
+                    let model = &stand.model;
+                    problems.push(format!("{}: {model} has a top with no size", region.name));
+                }
+                if stand
+                    .solid_boxes
+                    .iter()
+                    .any(|solid| solid.size.0 <= 0.0 || solid.size.1 <= 0.0 || solid.top <= 0.0)
+                {
+                    let model = &stand.model;
+                    problems.push(format!("{}: {model} has a box with no size", region.name));
+                }
+                if stand.stem_radius.is_some_and(|radius| radius <= 0.0) {
+                    let model = &stand.model;
+                    problems.push(format!(
+                        "{}: {model}'s stems need a radius above zero",
                         region.name
                     ));
                 }
@@ -404,6 +624,45 @@ impl DressedRegion {
             .map(|(from, to)| at.distance(nearest_on(from, to, at)))
             .fold(f32::MAX, f32::min)
     }
+
+    /// How much of its own air and light has arrived at a point inside it, from 0 to 1.
+    fn share(&self, at: Vec2) -> f32 {
+        terrain::smooth((self.depth(at) / self.air_depth).clamp(0.0, 1.0))
+    }
+}
+
+impl ZoneMood {
+    pub fn light(&self) -> Light {
+        Light {
+            exposure_ev100: self.exposure_ev100,
+            sky_light: self.sky_light,
+            bounce: self.bounce,
+            saturation: self.saturation,
+            contrast: self.contrast,
+        }
+    }
+
+    fn lit(self, light: Light) -> Self {
+        Self {
+            exposure_ev100: light.exposure_ev100,
+            sky_light: light.sky_light,
+            bounce: light.bounce,
+            saturation: light.saturation,
+            contrast: light.contrast,
+            ..self
+        }
+    }
+}
+
+/// Where a point is on bare dirt.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct OnDirt {
+    /// How far in from the dirt's edge it is, or below zero outside it.
+    pub depth: f32,
+    pub from_middle: f32,
+    /// The way to the line that dirt follows.
+    pub inward: Vec2,
+    pub ruts: f32,
 }
 
 /// A zone's dressing with everything planted. The same dressing and shape always plant the same way.
@@ -549,17 +808,56 @@ impl Dressing {
         all_stands(&self.authored).map(|(_, stand)| stand)
     }
 
-    /// The trunks and rocks a player can reach. Anything on blocked land can't be touched, so it
+    /// The trunks, rocks, and stems a player can reach. Anything on blocked land can't be touched, so it
     /// needn't be checked on every move.
     pub fn solids(&self, shape: &ZoneShape) -> Vec<Solid> {
+        let topped = self.topped_solids(shape).into_iter();
+        topped.map(|(solid, _)| solid).collect()
+    }
+
+    /// [`Dressing::solids`], each with how high its top is in the world.
+    pub fn topped_solids(&self, shape: &ZoneShape) -> Vec<(Solid, f32)> {
         let stands: Vec<&Stand> = self.stands().collect();
         self.props
             .iter()
-            .filter(|prop| stands[prop.planting].solid_radius > 0.0)
             .filter(|prop| !shape.is_blocked(prop.position.xz()))
-            .map(|prop| Solid {
-                center: prop.position.xz(),
-                radius: stands[prop.planting].solid_radius * prop.scale,
+            .flat_map(|prop| {
+                let stand = stands[prop.planting];
+                let height = |top: f32| prop.position.y + top * prop.scale;
+                let radius = stand.solid_radius.max(stand.stem_radius.unwrap_or(0.0));
+                let outline = (radius > 0.0).then(|| {
+                    let solid = Solid {
+                        center: prop.position.xz(),
+                        radius: radius * prop.scale,
+                    };
+                    (solid, stand.top.map_or(f32::INFINITY, height))
+                });
+                let peaks = stand.peaks.iter().map(move |peak| {
+                    let solid = Solid {
+                        center: turned(prop, point(peak.at)),
+                        radius: peak.radius * prop.scale,
+                    };
+                    (solid, height(peak.top))
+                });
+                outline.into_iter().chain(peaks)
+            })
+            .collect()
+    }
+
+    /// The low boxes a player can reach, each with how high its top is in the world. A long one can
+    /// lie off blocked land while its plant's middle is on it, so each box is judged by its own
+    /// middle and corners.
+    pub fn low_solids(&self, shape: &ZoneShape) -> Vec<(Block, f32)> {
+        let stands: Vec<&Stand> = self.stands().collect();
+        self.props
+            .iter()
+            .flat_map(|prop| {
+                let boxes = stands[prop.planting].solid_boxes.iter();
+                boxes.map(move |solid| (solid.on(prop), prop.position.y + solid.top * prop.scale))
+            })
+            .filter(|(block, _)| {
+                let mut points = block.corners().into_iter().chain([block.center]);
+                points.any(|at| !shape.is_blocked(at))
             })
             .collect()
     }
@@ -578,15 +876,42 @@ impl Dressing {
             .any(|dirt| dirt.covers(at, margin))
     }
 
+    /// How far onto bare dirt a point is, or nothing if it's farther than `margin` off it. `ruts` are the ones of
+    /// that dirt, and `from_middle` is how far the point is from the line it follows.
+    pub fn dirt_near(&self, at: Vec2, margin: f32) -> Option<OnDirt> {
+        let on = |dirt: &Dirt| {
+            let inward = dirt.to_middle(at);
+            let from_middle = inward.length();
+            let depth = dirt.width * 0.5 - from_middle;
+            (depth > -margin).then_some(OnDirt {
+                depth,
+                from_middle,
+                inward,
+                ruts: dirt.ruts,
+            })
+        };
+        let all = self.authored.dirt.iter().filter_map(on);
+        all.max_by(|a, b| a.depth.total_cmp(&b.depth))
+    }
+
     /// The air around a viewer here, which thickens from a region's edge towards its heart.
     pub fn air_at(&self, at: Vec2) -> Air {
         let open = self.authored.mood.air;
         let region = self.region_at(at);
         region
             .and_then(|region| Some((region, region.air?)))
-            .map_or(open, |(region, air)| {
-                let share = (region.depth(at) / region.air_depth).clamp(0.0, 1.0);
-                open.towards(air, terrain::smooth(share))
+            .map_or(open, |(region, air)| open.towards(air, region.share(at)))
+    }
+
+    /// The light a viewer sees by here, which changes from a region's edge towards its heart as its air
+    /// does.
+    pub fn light_at(&self, at: Vec2) -> Light {
+        let open = self.authored.mood.light();
+        let region = self.region_at(at);
+        region
+            .and_then(|region| Some((region, region.light?)))
+            .map_or(open, |(region, light)| {
+                open.towards(light, region.share(at))
             })
     }
 
@@ -937,6 +1262,233 @@ mod tests {
     }
 
     #[spec]
+    fn shrubs_with_stems() {
+        given("a wood whose undergrowth has woody stems", || {
+            let text = DRESSING.replace("reach: 50.0)", "reach: 50.0, stem_radius: Some(0.3))");
+            let stemmed = Dressing::plant(ZoneDressing::parse(&text).unwrap(), &shape());
+            let plain = planted();
+            let off_crag = |dressing: &Dressing, planting: usize| -> Vec<PlacedProp> {
+                let props = dressing.props().iter();
+                props
+                    .filter(|prop| prop.planting == planting && prop.position.x < 100.0)
+                    .copied()
+                    .collect()
+            };
+
+            when("it's planted", || {
+                test("everything lands where it did without them", || {
+                    assert_eq!(stemmed.props(), plain.props());
+                });
+            });
+
+            when("its solid things are listed", || {
+                let solids = stemmed.solids(&shape());
+                let shrubs = off_crag(&stemmed, 1);
+
+                test("every shrub is solid as wide as its stems", || {
+                    assert!(!shrubs.is_empty());
+                    for shrub in &shrubs {
+                        let solid = solids.iter().find(|s| s.center == shrub.position.xz());
+                        assert_eq!(solid.map(|s| s.radius), Some(0.3 * shrub.scale));
+                    }
+                    assert_eq!(solids.len(), shrubs.len() + off_crag(&stemmed, 0).len());
+                });
+
+                test("without stems they're walked through", || {
+                    let solids = plain.solids(&shape());
+                    let mut shrubs = off_crag(&plain, 1).into_iter();
+                    assert!(
+                        shrubs.all(|shrub| {
+                            solids.iter().all(|s| s.center != shrub.position.xz())
+                        })
+                    );
+                });
+            });
+        });
+
+        given("stems with no width", || {
+            let problem = |radius: &str| {
+                let with = format!("reach: 50.0, stem_radius: Some({radius}))");
+                ZoneDressing::parse(&DRESSING.replace("reach: 50.0)", &with)).unwrap_err()
+            };
+
+            when("it's read", || {
+                test("zero and less are rejected", || {
+                    for radius in ["0.0", "-1.0"] {
+                        let error = problem(radius);
+                        assert!(
+                            error.contains("fern.gltf's stems need a radius above zero"),
+                            "{error}"
+                        );
+                    }
+                });
+            });
+        });
+    }
+
+    #[spec]
+    fn wood_with_tops() {
+        given("a wood whose oaks are stumps with a peak", || {
+            let plain = "reach: 150.0,";
+            let topped = "reach: 150.0, top: Some(0.6), peaks: \
+                [StandRound(at: (1.0, 0.0), radius: 0.2, top: 0.9)],";
+            assert!(DRESSING.contains(plain));
+            let text = DRESSING.replace(plain, topped);
+            let stumps = Dressing::plant(ZoneDressing::parse(&text).unwrap(), &shape());
+
+            when("it's planted", || {
+                test("everything lands where it did without them", || {
+                    assert_eq!(stumps.props(), planted().props());
+                });
+
+                test(
+                    "each has its circle and a peak that turns and grows with it",
+                    || {
+                        let solids = stumps.topped_solids(&shape());
+                        let at = solids.iter().position(|(_, top)| top.is_finite()).unwrap();
+                        let ((trunk, low), (peak, high)) = (solids[at], solids[at + 1]);
+                        let prop = stumps
+                            .props()
+                            .iter()
+                            .find(|p| p.position.xz() == trunk.center);
+                        let prop = prop.unwrap();
+                        assert_eq!(low, prop.position.y + 0.6 * prop.scale);
+                        assert_eq!(high, prop.position.y + 0.9 * prop.scale);
+                        assert!((peak.center.distance(trunk.center) - prop.scale).abs() < 0.001);
+                        assert_eq!(peak.radius, 0.2 * prop.scale);
+                    },
+                );
+            });
+        });
+
+        given(
+            "a wood whose oaks have a low skirt off their middle",
+            || {
+                let skirted = "reach: 150.0, top: Some(1.0), peaks: \
+                [StandRound(at: (0.4, 0.3), radius: 0.8, top: 0.3)],";
+                let text = DRESSING.replace("reach: 150.0,", skirted);
+                let wood = Dressing::plant(ZoneDressing::parse(&text).unwrap(), &shape());
+
+                when("it's planted", || {
+                    let solids = wood.topped_solids(&shape());
+
+                    test(
+                        "each skirt is wider and lower than its circle, and turns with it",
+                        || {
+                            let mut oaks = wood.props().iter().filter(|prop| prop.planting == 0);
+                            let oak = oaks.find(|prop| prop.position.x < 100.0).unwrap();
+                            let at = solids
+                                .iter()
+                                .position(|(solid, _)| solid.center == oak.position.xz())
+                                .unwrap();
+                            let ((trunk, high), (skirt, low)) = (solids[at], solids[at + 1]);
+                            let offset = Quat::from_rotation_y(oak.yaw) * Vec3::new(0.4, 0.0, 0.3);
+                            let middle = oak.position.xz() + offset.xz() * oak.scale;
+
+                            assert!(skirt.center.distance(middle) < 0.001, "{}", skirt.center);
+                            assert_eq!(skirt.radius, 0.8 * oak.scale);
+                            assert!(skirt.radius > trunk.radius && low < high);
+                        },
+                    );
+                });
+            },
+        );
+
+        given("tops with no size", || {
+            let problem = |top: &str| {
+                let with = format!("reach: 50.0, {top})");
+                ZoneDressing::parse(&DRESSING.replace("reach: 50.0)", &with)).unwrap_err()
+            };
+
+            when("it's read", || {
+                test("they're rejected", || {
+                    for top in [
+                        "top: Some(0.0)",
+                        "peaks: [StandRound(at: (0.0, 0.0), radius: 0.0, top: 1.0)]",
+                        "peaks: [StandRound(at: (0.0, 0.0), radius: 1.0, top: 0.0)]",
+                    ] {
+                        let error = problem(top);
+                        assert!(error.contains("has a top with no size"), "{error}");
+                    }
+                });
+            });
+        });
+    }
+
+    #[spec]
+    fn wood_with_boxes() {
+        given("a wood whose ferns are fallen limbs", || {
+            let boxes = "reach: 50.0, solid_boxes: [StandBox(at: (2.0, 1.0), size: (4.0, 1.0), turn: 0.5, top: 0.5)])";
+            let text = DRESSING.replace("reach: 50.0)", boxes);
+            let boxed = Dressing::plant(ZoneDressing::parse(&text).unwrap(), &shape());
+
+            when("it's planted", || {
+                test("everything lands where it did without them", || {
+                    assert_eq!(boxed.props(), planted().props());
+                });
+            });
+
+            when("its boxes are listed", || {
+                let walls = boxed.low_solids(&shape());
+                let limbs: Vec<_> = boxed
+                    .props()
+                    .iter()
+                    .filter(|prop| prop.planting == 1 && prop.position.x < 90.0)
+                    .collect();
+
+                test("each turns and scales with its plant", || {
+                    assert!(!limbs.is_empty());
+                    for limb in &limbs {
+                        let turned = Quat::from_rotation_y(limb.yaw) * Vec3::new(2.0, 0.0, 1.0);
+                        let middle = limb.position.xz() + turned.xz() * limb.scale;
+                        let wanted =
+                            Block::new(middle, Vec2::new(4.0, 1.0) * limb.scale, limb.yaw + 0.5);
+                        let near = |wall: &Block| wall.center.distance(wanted.center) < 0.001;
+                        let (wall, top) = walls.iter().find(|(wall, _)| near(wall)).unwrap();
+                        assert_eq!(*top, limb.position.y + 0.5 * limb.scale);
+                        for (got, corner) in wall.corners().into_iter().zip(wanted.corners()) {
+                            assert!(got.distance(corner) < 0.001, "{got} {corner}");
+                        }
+                    }
+                });
+
+                test("none lies wholly on blocked land", || {
+                    let shape = shape();
+                    assert!(walls.iter().all(|(wall, _)| {
+                        wall.corners()
+                            .into_iter()
+                            .chain([wall.center])
+                            .any(|at| !shape.is_blocked(at))
+                    }));
+                });
+            });
+        });
+
+        given("boxes with no size", || {
+            let problem = |size: &str| {
+                let with = format!("reach: 50.0, solid_boxes: [StandBox(at: (0.0, 0.0), {size})])");
+                ZoneDressing::parse(&DRESSING.replace("reach: 50.0)", &with)).unwrap_err()
+            };
+
+            when("it's read", || {
+                test("they're rejected", || {
+                    for size in [
+                        "size: (0.0, 1.0), top: 1.0",
+                        "size: (1.0, -1.0), top: 1.0",
+                        "size: (1.0, 1.0), top: 0.0",
+                    ] {
+                        let error = problem(size);
+                        assert!(
+                            error.contains("fern.gltf has a box with no size"),
+                            "{error}"
+                        );
+                    }
+                });
+            });
+        });
+    }
+
+    #[spec]
     fn keeping_lures_in_sight() {
         given("a site that's first seen across a wood", || {
             let text = DRESSING.replace(
@@ -1032,6 +1584,71 @@ mod tests {
             });
         });
 
+        given(
+            "a rutted path that strays from its line, over a yard",
+            || {
+                let text = with_dirt(
+                    r#"Dirt(name: "the path", why: "Carts wore it", width: 4.0, color: (0.4, 0.3, 0.2),
+                    ruts: 0.8, bend: 2.0, line: [(-100.0, 0.0), (100.0, 0.0)]),
+                Dirt(name: "the yard", why: "Pigs wore it", width: 20.0, color: (0.4, 0.3, 0.2),
+                    line: [(100.0, 0.0)])"#,
+                );
+                let dressing = Dressing::plant(ZoneDressing::parse(&text).unwrap(), &shape());
+                let path = &dressing.authored().dirt[0];
+                let ends = [point(path.line[0]), point(path.line[1])];
+                let strays =
+                    |x: f32| nearest_on_bends(ends[0], ends[1], path.bend, Vec2::new(x, 0.0)).y;
+
+                when("the middle of the path is followed", || {
+                    let all: Vec<_> = (-100..=100).map(|x| strays(x as f32)).collect();
+
+                    test("it bends to both sides, and no farther than asked", || {
+                        assert!(all.iter().any(|y| *y > 0.8), "{all:?}");
+                        assert!(all.iter().any(|y| *y < -0.8), "{all:?}");
+                        assert!(all.iter().all(|y| y.abs() <= 2.0), "{all:?}");
+                    });
+
+                    test("it meets its line at both ends", || {
+                        assert_eq!((strays(-100.0), strays(100.0)), (0.0, 0.0));
+                    });
+                });
+
+                when("spots on it are asked about", || {
+                    test(
+                        "a spot in its middle is half its width deep, in its ruts",
+                        || {
+                            let dirt = dressing
+                                .dirt_near(Vec2::new(0.0, strays(0.0)), 0.0)
+                                .unwrap();
+                            assert!(dirt.from_middle < 0.01, "{dirt:?}");
+                            assert!((dirt.depth - 2.0).abs() < 0.01, "{dirt:?}");
+                            assert_eq!(dirt.ruts, 0.8);
+                        },
+                    );
+
+                    test("where it meets the yard, the deeper dirt counts", || {
+                        let dirt = dressing.dirt_near(Vec2::new(100.0, 0.0), 0.0).unwrap();
+                        assert_eq!((dirt.depth, dirt.ruts), (10.0, 0.0));
+                    });
+
+                    test("there's no dirt beside it", || {
+                        assert_eq!(dressing.dirt_near(Vec2::new(0.0, 10.0), 0.0), None);
+                    });
+
+                    test(
+                        "a spot just off it has a depth below zero, and points back to it",
+                        || {
+                            let spot = Vec2::new(0.0, strays(0.0) + 2.5);
+                            assert_eq!(dressing.dirt_near(spot, 0.0), None);
+                            let dirt = dressing.dirt_near(spot, 1.0).unwrap();
+                            assert!(dirt.depth < 0.0 && dirt.depth > -1.0, "{dirt:?}");
+                            assert!(dirt.inward.y < 0.0, "{dirt:?}");
+                        },
+                    );
+                });
+            },
+        );
+
         given("dirt with no width, no line, and no reason", || {
             let problems = |dirt: &str| ZoneDressing::parse(&with_dirt(dirt)).unwrap_err();
 
@@ -1124,6 +1741,42 @@ mod tests {
             when("the light is asked for in a region it doesn't have", || {
                 test("there's none", || {
                     assert_eq!(dressing.authored().mood_in("the marsh"), None);
+                });
+            });
+        });
+
+        given("a wood with light of its own", || {
+            let text = DRESSING.replace(
+                "air_depth: 40.0,",
+                "air_depth: 40.0, light: Some(Light(exposure_ev100: 12.0, sky_light: 3.0, bounce: Bounce(color: (0.8, 0.6, 0.4), strength: 200.0), saturation: 0.6, contrast: 1.2)),",
+            );
+            let dressing = Dressing::plant(ZoneDressing::parse(&text).unwrap(), &shape());
+            let open = dressing.authored().mood.light();
+            let wood = dressing.authored().regions[0].light.unwrap();
+
+            when("a viewer walks in", || {
+                test(
+                    "the light is the zone's outside, and the wood's inside",
+                    || {
+                        assert_eq!(dressing.light_at(Vec2::new(500.0, 0.0)), open);
+                        assert_eq!(dressing.light_at(Vec2::ZERO), wood);
+                    },
+                );
+
+                test("it's halfway between the two at half the depth", || {
+                    let light = dressing.light_at(Vec2::new(-180.0, 0.0));
+                    assert!((light.exposure_ev100 - 13.0).abs() < 0.01, "{light:?}");
+                    assert!((light.sky_light - 2.0).abs() < 0.01, "{light:?}");
+                    assert!((light.saturation - 0.7).abs() < 0.01, "{light:?}");
+                    assert!((light.bounce.strength - 100.0).abs() < 1.0, "{light:?}");
+                    assert!((light.bounce.color.0 - 0.9).abs() < 0.01, "{light:?}");
+                });
+            });
+
+            when("its light is asked for by name", || {
+                test("it's the wood's", || {
+                    let mood = dressing.authored().mood_in("the wood").unwrap();
+                    assert_eq!(mood.light(), wood);
                 });
             });
         });

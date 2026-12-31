@@ -2,24 +2,54 @@
 //! camera. The game modules know how to draw these, and this is what they're told to draw.
 
 use avatar::client::{
-    AnimationConfig, AppearanceConfig, AvatarClientPlugin, CameraConfig, ClipIndices, GaitClip,
-    MotionConfig,
+    AnimationConfig, AppearanceConfig, ArmDrop, AvatarClientPlugin, Bend, CameraConfig,
+    CameraObstacles, CameraSpace, ClipIndices, FlinchConfig, GaitClip, MotionConfig, WornPart,
 };
+use bevy::core_pipeline::tonemapping::Tonemapping;
 use bevy::prelude::*;
 use core::f32::consts::PI;
+use movement::PlayerPosition;
 use std::sync::Arc;
 use world::client::{
-    DressingConfig, FoliageConfig, GroundPalette, GroundTexture, Mood, PlaceLabelConfig,
-    TurfConfig, WorldClientPlugin, ZoneClientPlugin, ZoneGroundConfig,
+    CameraBlockers, CartRuts, DressingConfig, FoliageConfig, FrondConfig, GroundPalette,
+    GroundSurface, GroundTexture, Mood, PlaceLabelConfig, PlantStirrer, TurfConfig, WindConfig,
+    WorldClientPlugin, ZoneClientPlugin, ZoneGroundConfig,
 };
-use world::{Forest, Zone};
+use world::{Bounce, Forest, Zone};
 
-const CHARACTER_PARTS: [&str; 3] = [
-    "characters/Male_Ranger.gltf",
-    "characters/Male_Head.gltf",
-    "characters/Hair_Beard.gltf",
+/// What every character wears, and the body regions each part covers.
+const CHARACTER_PARTS: [(&str, &[&str]); 6] = [
+    ("characters/human_male/man.glb", &[]),
+    (
+        "characters/human_male/shorts.glb",
+        &["body_hips", "body_thighs"],
+    ),
+    (
+        "characters/human_male/shirt.glb",
+        &[
+            "body_chest_and_upper_back",
+            "body_belly_and_lower_back",
+            "body_upper_arms",
+        ],
+    ),
+    // The skin in the shirt's open collar, always worn with it.
+    ("characters/human_male/throat.glb", &[]),
+    (
+        "characters/human_male/trousers.glb",
+        &[
+            "shorts",
+            "body_hips",
+            "body_thighs",
+            "body_knees",
+            "body_calves",
+        ],
+    ),
+    (
+        "characters/human_male/boots.glb",
+        &["body_feet", "trousers_shins"],
+    ),
 ];
-const ANIMATION_LIBRARY: &str = "animations/UAL1_Standard.glb";
+const ANIMATION_LIBRARY: &str = "animations/human_male.glb";
 
 /// The world's mood: late, low sun through a cold, hazy forest.
 const FOREST_MOOD: Mood = Mood {
@@ -28,6 +58,7 @@ const FOREST_MOOD: Mood = Mood {
     sun_position: Vec3::new(45.0, 24.0, 18.0),
     exposure_ev100: 14.0,
     sky_light: 1.8,
+    bounce: Bounce::NONE,
     fog_color: Color::srgb(0.42, 0.5, 0.53),
     fog_start: 10.0,
     fog_end: 85.0,
@@ -37,6 +68,8 @@ const FOREST_MOOD: Mood = Mood {
     saturation: 0.78,
     contrast: 1.0,
     glow: 0.08,
+    sharpening: 0.0,
+    tones: Tonemapping::TonyMcMapface,
 };
 
 /// A zone in blockout: grey land and shapes under the forest's light, with the air thin enough to
@@ -76,7 +109,29 @@ pub fn zone_plugin(zone: Arc<Zone>) -> ZoneClientPlugin {
             texture,
             floor_texture: Some("ground/Painted_Forest_Floor_Color.jpg".into()),
             dry_floor_texture: Some("ground/Painted_Dry_Turf_Color.jpg".into()),
-            dirt_texture: Some("ground/Painted_Dirt_Path_Color.jpg".into()),
+            dirt_texture: Some(GroundSurface {
+                color: "ground/Packed_Mud_Color.jpg".into(),
+                normal: "ground/Packed_Mud_Normal.jpg".into(),
+                packed: "ground/Packed_Mud_ORM.jpg".into(),
+                tile_size: 3.0,
+            }),
+            litter_texture: Some(GroundSurface {
+                color: "ground/Oak_Litter_Color.jpg".into(),
+                normal: "ground/Oak_Litter_Normal.jpg".into(),
+                packed: "ground/Oak_Litter_ORM.jpg".into(),
+                tile_size: 1.6,
+            }),
+            turf_texture: Some(GroundSurface {
+                color: "ground/Cropped_Turf_Color.jpg".into(),
+                normal: "ground/Cropped_Turf_Normal.jpg".into(),
+                packed: "ground/Cropped_Turf_ORM.jpg".into(),
+                tile_size: 1.6,
+            }),
+            ruts: Some(CartRuts {
+                normal: "ground/Cart_Ruts_Normal.jpg".into(),
+                packed: "ground/Cart_Ruts_ORM.jpg".into(),
+                size: Vec2::new(4.8, 9.6),
+            }),
             region_wander: 1.5,
             dirt_wander: 0.4,
             turf_from: 10.0,
@@ -106,6 +161,26 @@ pub fn zone_plugin(zone: Arc<Zone>) -> ZoneClientPlugin {
             textures: ["Leaf", "Leaves", "Grass"].map(String::from).to_vec(),
             sway: 1.0,
             glow: 0.35,
+            gaps: 0.2,
+            wood: ["Bark", "Oak_Bark", "Wood_Oak_Bark"]
+                .map(String::from)
+                .to_vec(),
+            tufts: vec!["grass_tuft".into()],
+            fronds: FrondConfig {
+                textures: ["Leaves_Bracken", "Leaves_Field"]
+                    .map(String::from)
+                    .to_vec(),
+                glow: 0.6,
+            },
+        },
+        wind: WindConfig {
+            lean: 0.055,
+            flutter: 0.04,
+            gust_every: 9.0,
+            gust_speed: 9.0,
+            part_radius: 0.8,
+            part_push: 0.45,
+            spring_secs: 1.0,
         },
         landmark_color: Color::srgb(0.75, 0.73, 0.7),
         site_color: Color::srgb(0.68, 0.66, 0.62),
@@ -141,12 +216,42 @@ pub fn world_plugin(forest: Arc<Forest>) -> WorldClientPlugin {
     }
 }
 
+/// The buildings of a zone, as the camera asks about them.
+struct ZoneCameraSpace(CameraBlockers);
+
+impl CameraSpace for ZoneCameraSpace {
+    fn free(&self, at: Vec3, radius: f32) -> Vec3 {
+        self.0.free(at, radius)
+    }
+
+    fn clear_distance(&self, from: Vec3, to: Vec3, radius: f32) -> f32 {
+        self.0.clear_distance(from, to, radius)
+    }
+}
+
+/// What stops the camera in a zone.
+pub fn camera_obstacles(zone: &Zone) -> CameraObstacles {
+    CameraObstacles(Arc::new(ZoneCameraSpace(CameraBlockers::new(zone))))
+}
+
+/// Has plants give way to every character, the local one and the others alike.
+pub fn stir_plants(mut commands: Commands, new: Query<Entity, Added<PlayerPosition>>) {
+    for character in &new {
+        commands.entity(character).insert(PlantStirrer);
+    }
+}
+
 /// How players look and move, and how the camera frames them. The camera starts at `start_yaw`,
 /// which the world chooses.
 pub fn avatar_plugin(start_yaw: f32) -> AvatarClientPlugin {
     AvatarClientPlugin {
         appearance: AppearanceConfig {
-            parts: CHARACTER_PARTS.map(String::from).to_vec(),
+            parts: CHARACTER_PARTS
+                .map(|(file, covers)| WornPart {
+                    file: file.into(),
+                    covers: covers.iter().map(|&name| name.into()).collect(),
+                })
+                .to_vec(),
             model_yaw: PI,
         },
         motion: MotionConfig {
@@ -159,37 +264,75 @@ pub fn avatar_plugin(start_yaw: f32) -> AvatarClientPlugin {
         animation: AnimationConfig {
             library: ANIMATION_LIBRARY.into(),
             clips: ClipIndices {
-                idle: 9,
-                sneak_idle: 2,
-                sneak: 1,
-                walk: 42,
-                run: 13,
-                roll: 27,
-                jump_start: 16,
-                falling: 15,
-                landing: 14,
+                idle: 0,
+                sneak_idle: 1,
+                sneak: 2,
+                walk: 3,
+                run: 4,
+                roll: 5,
+                jump_start: 6,
+                falling: 7,
+                landing: 8,
             },
             sneak_clip: GaitClip {
-                speed: 0.75,
+                speed: 1.5,
                 slowest_rate: 0.5,
                 fastest_rate: 2.0,
+                step_offset: 0.0,
             },
             walk_clip: GaitClip {
-                speed: 0.97,
+                speed: 1.5,
                 slowest_rate: 0.5,
                 fastest_rate: 2.0,
+                step_offset: 0.0,
             },
             run_clip: GaitClip {
-                speed: 5.36,
+                speed: 6.4,
                 slowest_rate: 0.5,
                 fastest_rate: 1.2,
+                step_offset: 0.18,
             },
             walk_below: 0.5,
-            jump_rate: 2.0,
-            lunge_rate: 1.3,
-            rollout_rate: 0.64,
+            jump_rate: 1.0,
+            lunge_rate: 1.0,
+            rollout_rate: 1.0,
             fade_secs: 0.15,
+            stop_fade_secs: 0.4,
+            jump_fade_secs: 0.06,
+            fall_fade_secs: 0.25,
             moving_speed: 0.3,
+            flinch: FlinchConfig {
+                // A step of up to 0.4 m never leaves the ground. A small hop reaches 3 meters a second,
+                // and a jump on flat ground 7.
+                soft_speed: 2.0,
+                hard_speed: 8.5,
+                in_secs: 0.05,
+                out_secs: 0.25,
+                bends: [
+                    ("spine_01", 0.2),
+                    ("spine_02", 0.2),
+                    ("spine_03", 0.15),
+                    ("neck_01", 0.08),
+                    ("Head", 0.12),
+                ]
+                .map(|(bone, angle)| Bend {
+                    bone: bone.into(),
+                    angle,
+                })
+                .into(),
+                drops: ["l", "r"]
+                    .into_iter()
+                    .flat_map(|side| {
+                        [("upperarm", "lowerarm", 0.6), ("lowerarm", "hand", 0.8)].map(
+                            |(bone, end, share)| ArmDrop {
+                                bone: format!("{bone}_{side}"),
+                                end: format!("{end}_{side}"),
+                                share,
+                            },
+                        )
+                    })
+                    .collect(),
+            },
         },
         camera: CameraConfig {
             orbit_button: MouseButton::Right,
@@ -204,10 +347,18 @@ pub fn avatar_plugin(start_yaw: f32) -> AvatarClientPlugin {
             start_pitch: 0.15,
             min_pitch: -0.3,
             max_pitch: 1.3,
-            focus_height: 1.6,
+            focus_height: 1.65,
             follow_smoothing: 14.0,
             zoom_smoothing: 10.0,
+            // A six meter return takes under a second, and a longer one keeps to this pace.
+            return_rate: 6.0,
+            return_speed: 12.0,
             ground_clearance: 0.3,
+            // A little past the near plane's corners, which also covers a house's corner posts.
+            radius: 0.25,
+            focus_room: 0.5,
+            // Nearer than this, the view is from inside the character's head and shoulders.
+            hide_distance: 1.0,
         },
     }
 }
@@ -222,7 +373,7 @@ mod tests {
 
     /// How far into the roll clip its feet stop travelling. The rest is the body standing
     /// up on the spot, so a moving roll has to hand over to a gait by here.
-    const ROLL_CLIP_TRAVEL_SECS: f32 = 1.0;
+    const ROLL_CLIP_TRAVEL_SECS: f32 = 1.05;
 
     #[spec]
     fn the_games_look() {
@@ -242,7 +393,13 @@ mod tests {
                 });
 
                 test("every part of the character exists", || {
-                    assert!(avatar.appearance.parts.iter().all(|part| exists(part)));
+                    assert!(
+                        avatar
+                            .appearance
+                            .parts
+                            .iter()
+                            .all(|part| exists(&part.file))
+                    );
                 });
 
                 test("the animation library exists", || {
@@ -348,6 +505,58 @@ mod tests {
                 test("it starts within them", || {
                     assert!(distance.contains(&camera.start_distance));
                     assert!((camera.min_pitch..=camera.max_pitch).contains(&camera.start_pitch));
+                });
+            });
+        });
+    }
+
+    #[spec]
+    fn parting_plants() {
+        given("a character that has just appeared", || {
+            let mut app = App::new();
+            app.add_systems(Update, stir_plants);
+            let character = app.world_mut().spawn(PlayerPosition(Vec3::ZERO)).id();
+
+            when("a frame runs", || {
+                app.update();
+
+                test("plants give way to it", || {
+                    assert!(app.world().get::<PlantStirrer>(character).is_some());
+                });
+            });
+        });
+    }
+
+    #[spec]
+    fn blocking_the_camera() {
+        given("a zone with a wall that has a height", || {
+            let shape = r#"ZoneShape(
+                name: "test", seed: 1, base_height: 0.0,
+                detail: Detail(height: 0.0, spacing: 10.0), strokes: [], blocked: [],
+                sites: [Site(name: "a yard", why: "To test", kind: Site, at: (0.0, 0.0), seen_from: (0.0, 50.0), parts: [
+                    SitePart(what: "a wall", at: (0.0, 0.0), width: 8.0, depth: 1.0, height: 3.0,
+                        boxes: [Wall(at: (0.0, 0.0), size: (8.0, 1.0), height: Some(3.0))]),
+                ])],
+            )"#;
+            let zone = Zone::new(world::ZoneShape::parse(shape).unwrap(), Vec::new());
+            let obstacles = camera_obstacles(&zone);
+
+            when("the camera asks how far it can go through it", || {
+                let from = Vec3::new(0.0, 1.0, -3.0);
+                let clear = obstacles
+                    .0
+                    .clear_distance(from, Vec3::new(0.0, 1.0, 3.0), 0.5);
+
+                test("it stops short of the near face", || {
+                    assert!((clear - 2.0).abs() < 0.001, "{clear}");
+                });
+            });
+
+            when("the camera asks for room inside it", || {
+                let free = obstacles.0.free(Vec3::new(0.0, 1.0, -0.4), 0.5);
+
+                test("it's moved out of the near side", || {
+                    assert!(free.z < -0.99, "{free}");
                 });
             });
         });

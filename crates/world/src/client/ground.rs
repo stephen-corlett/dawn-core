@@ -22,7 +22,7 @@ const MOTTLE_WEIGHT: f32 = 0.45;
 const TRAIL_FADE: f32 = 1.0;
 const GROUND_REFLECTANCE: f32 = 0.2;
 /// Keeps a texture sharp when the ground is seen at a low angle.
-const TEXTURE_ANISOTROPY: u16 = 8;
+pub(super) const TEXTURE_ANISOTROPY: u16 = 8;
 
 /// The colors the ground's texture is tinted with.
 #[derive(Clone, Copy, Debug, PartialEq)]

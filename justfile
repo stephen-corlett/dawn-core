@@ -2,6 +2,9 @@ set windows-shell := ["powershell.exe", "-NoLogo", "-NoProfile", "-Command"]
 
 export DAWN_ENV := "development"
 
+# Set BLENDER to where Blender is, if it isn't on your path.
+blender := (if os() == "windows" { "& " } else { "" }) + "'" + env("BLENDER", "blender") + "' -b --python-exit-code 1"
+
 # List the available commands
 default:
     @just --list
@@ -37,6 +40,14 @@ zone-check shape:
 # Turn the source art in assets/ into what the game reads, or with --fresh, cook everything again
 cook *args:
     cargo run -p client --example cook --features cook -- {{args}}
+
+# Send models from a Blender file in art/ to assets/, for example: just send rural_props cart
+send file *models:
+    {{blender}} art/{{file}}.blend -P tools/blender/send.py -- {{models}}
+
+# Photograph what's in a Blender file, for example: just photo rural_props ../shots/props cart
+photo file name *models:
+    {{blender}} art/{{file}}.blend -P tools/blender/photograph.py -- {{name}} {{models}}
 
 # Show art under the game's real mood, for example: just lookdev --capture ../shots
 lookdev *args: cook

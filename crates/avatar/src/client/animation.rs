@@ -1,6 +1,7 @@
 //! Chooses what each body's animation should be, and blends between them.
 
 use super::AvatarSystems;
+use super::flinch::FlinchConfig;
 use super::motion::Stride;
 use bevy::prelude::*;
 use core::time::Duration;
@@ -14,11 +15,19 @@ pub struct GaitClip {
     pub speed: f32,
     pub slowest_rate: f32,
     pub fastest_rate: f32,
+    /// How far this clip is ahead of the step cycle that all gaits share, as a share of a
+    /// cycle. A change of gait carries the step over with it, so that the feet don't slide.
+    pub step_offset: f32,
 }
 
 impl GaitClip {
     fn rate(&self, speed: f32) -> f32 {
         (speed / self.speed).clamp(self.slowest_rate, self.fastest_rate)
+    }
+
+    /// Where to start `next` so that its step carries on from `share` of this clip.
+    fn share_in(&self, share: f32, next: &GaitClip) -> f32 {
+        (share - self.step_offset + next.step_offset).rem_euclid(1.0)
     }
 }
 
@@ -57,8 +66,19 @@ pub struct AnimationConfig {
     pub rollout_rate: f32,
     /// How long one pose takes to blend into the next.
     pub fade_secs: f32,
+    /// How long coming to a stand from a gait takes to blend. Both feet stay down while
+    /// the legs close, so a longer blend than [`Self::fade_secs`] slides them less.
+    pub stop_fade_secs: f32,
+    /// How long it takes to blend into the start of a jump. It's shorter than [`Self::fade_secs`], so
+    /// that the push off the ground still shows.
+    pub jump_fade_secs: f32,
+    /// How long it takes to blend into a fall that no jump led into, such as a step off a ledge. It's
+    /// longer than [`Self::fade_secs`], so that a short drop barely shows it.
+    pub fall_fade_secs: f32,
     /// A body moving slower than this stands idle.
     pub moving_speed: f32,
+    /// How the upper body takes a landing while the legs keep moving.
+    pub flinch: FlinchConfig,
 }
 
 /// What a body is doing, in terms of which clip to show.
@@ -80,6 +100,16 @@ impl Pose {
     fn loops(self) -> bool {
         !matches!(self, Pose::Roll | Pose::JumpStart | Pose::Landing)
     }
+
+    /// The pose's clip, if it's one of the gaits.
+    fn gait(self, config: &AnimationConfig) -> Option<&GaitClip> {
+        match self {
+            Pose::Sneak => Some(&config.sneak_clip),
+            Pose::Walk => Some(&config.walk_clip),
+            Pose::Run => Some(&config.run_clip),
+            _ => None,
+        }
+    }
 }
 
 /// The body that plays animations, holding the pose it's showing. `None` means it
@@ -87,6 +117,28 @@ impl Pose {
 #[derive(Component, Default)]
 pub(super) struct Rig {
     pose: Option<Pose>,
+    /// The pose's clip started at its beginning, rather than carrying a step over.
+    from_start: bool,
+}
+
+impl Rig {
+    /// A rig partway through a jump, for tests elsewhere.
+    #[cfg(test)]
+    pub(super) fn jumping() -> Self {
+        Self {
+            pose: Some(Pose::Falling),
+            from_start: false,
+        }
+    }
+
+    /// Whether a landing may bend the upper body on top of the pose. The landing clip bends it
+    /// already, and a jump or a roll has its own shape.
+    pub(super) fn can_flinch(&self) -> bool {
+        !matches!(
+            self.pose,
+            Some(Pose::Landing | Pose::JumpStart | Pose::Falling | Pose::Roll)
+        )
+    }
 }
 
 /// The shared animation graph, and where each pose's clip sits in it.
@@ -175,8 +227,56 @@ fn load_clips(app: &mut App, config: &AnimationConfig) -> AvatarClips {
     AvatarClips { graph, nodes }
 }
 
+/// How long a playing clip is, once it has loaded.
+fn clip_length(
+    node: AnimationNodeIndex,
+    graph: &AnimationGraph,
+    clips: &Assets<AnimationClip>,
+) -> Option<f32> {
+    let AnimationNodeType::Clip(clip) = &graph.get(node)?.node_type else {
+        return None;
+    };
+    clips.get(clip).map(AnimationClip::duration)
+}
+
+/// How long a change of pose takes to blend, in seconds.
+fn fade_secs(current: Option<Pose>, next: Pose, config: &AnimationConfig) -> f32 {
+    let stopping = current.is_some_and(|pose| pose.gait(config).is_some())
+        && matches!(next, Pose::Idle | Pose::SneakIdle);
+    match next {
+        _ if stopping => config.stop_fade_secs,
+        Pose::JumpStart => config.jump_fade_secs,
+        Pose::Falling if current != Some(Pose::JumpStart) => config.fall_fade_secs,
+        _ => config.fade_secs,
+    }
+}
+
+/// Where a change of gait should start the new clip, in seconds. Any other change starts
+/// at the beginning, and so does one from a gait that was still fading in from its own
+/// beginning, because the body hasn't taken that step yet.
+fn carried_step(
+    rig: &Rig,
+    next: Pose,
+    player: &AnimationPlayer,
+    nodes: &Nodes,
+    config: &AnimationConfig,
+    length: impl Fn(AnimationNodeIndex) -> Option<f32>,
+) -> Option<f32> {
+    let current = rig.pose?;
+    let (from, to) = (current.gait(config)?, next.gait(config)?);
+    let node = nodes.of(current);
+    let active = player.animation(node)?;
+    if rig.from_start && active.elapsed() < config.fade_secs {
+        return None;
+    }
+    let share = active.seek_time() / length(node)?;
+    Some(from.share_in(share, to) * length(nodes.of(next))?)
+}
+
 fn drive_rigs(
     clips: Res<AvatarClips>,
+    graphs: Res<Assets<AnimationGraph>>,
+    lengths: Res<Assets<AnimationClip>>,
     config: Res<AnimationConfig>,
     movement: Res<MovementConfig>,
     strides: Query<&Stride>,
@@ -187,7 +287,6 @@ fn drive_rigs(
         &mut AnimationTransitions,
     )>,
 ) {
-    let fade = Duration::from_secs_f32(config.fade_secs);
     for (parent, mut rig, mut player, mut transitions) in &mut rigs {
         let Ok(stride) = strides.get(parent.parent()) else {
             continue;
@@ -201,7 +300,17 @@ fn drive_rigs(
         let next = next_pose(current, stride, clip_finished, &config, &movement);
 
         if rig.pose != Some(next) {
+            let start = graphs.get(&clips.graph).and_then(|graph| {
+                carried_step(&rig, next, &player, &clips.nodes, &config, |node| {
+                    clip_length(node, graph, &lengths)
+                })
+            });
+            rig.from_start = start.is_none();
+            let fade = Duration::from_secs_f32(fade_secs(rig.pose, next, &config));
             let active = transitions.play(&mut player, clips.nodes.of(next), fade);
+            if let Some(start) = start {
+                active.set_seek_time(start);
+            }
             if next.loops() {
                 active.repeat();
             }
@@ -214,8 +323,11 @@ fn drive_rigs(
 }
 
 /// Decides the next pose. A roll beats everything else, and recovery comes next, so that
-/// being caught off balance never looks like choosing to sneak. Jumps play through start,
-/// falling, and landing in order, and a body that starts moving cuts its landing short.
+/// being caught off balance never looks like choosing to sneak. A body that stands still
+/// after a roll is already upright, so it idles rather than landing a second time. Jumps play through start,
+/// falling, and landing in order. A body that lands on the move goes straight back to its gait, and
+/// a body that starts moving cuts its landing short. A body that leaves the ground without having
+/// jumped falls straight away.
 fn next_pose(
     current: Pose,
     stride: &Stride,
@@ -229,13 +341,14 @@ fn next_pose(
     let on_foot = gait_pose(stride, config, movement);
     let moving = stride.speed >= config.moving_speed;
     if stride.recovering && !stride.airborne {
-        return if moving { Pose::Walk } else { Pose::Landing };
+        return if moving { Pose::Walk } else { Pose::Idle };
     }
     match (current, stride.airborne) {
         (Pose::JumpStart, true) if !clip_finished => Pose::JumpStart,
         (Pose::JumpStart | Pose::Falling, true) => Pose::Falling,
-        (_, true) => Pose::JumpStart,
-        (Pose::JumpStart | Pose::Falling, false) => Pose::Landing,
+        (_, true) if stride.jumped => Pose::JumpStart,
+        (_, true) => Pose::Falling,
+        (Pose::JumpStart | Pose::Falling, false) if !moving => Pose::Landing,
         (Pose::Landing, false) if !clip_finished && !moving => Pose::Landing,
         (_, false) => on_foot,
     }
@@ -256,14 +369,14 @@ fn gait_pose(stride: &Stride, config: &AnimationConfig, movement: &MovementConfi
 }
 
 fn playback_rate(pose: Pose, stride: &Stride, config: &AnimationConfig) -> f32 {
+    if let Some(gait) = pose.gait(config) {
+        return gait.rate(stride.speed);
+    }
     match pose {
-        Pose::Sneak => config.sneak_clip.rate(stride.speed),
-        Pose::Walk => config.walk_clip.rate(stride.speed),
-        Pose::Run => config.run_clip.rate(stride.speed),
         Pose::Roll if stride.rolling_out => config.rollout_rate,
         Pose::Roll => config.lunge_rate,
         Pose::JumpStart | Pose::Landing => config.jump_rate,
-        Pose::Idle | Pose::SneakIdle | Pose::Falling => 1.0,
+        _ => 1.0,
     }
 }
 
@@ -284,13 +397,20 @@ mod tests {
         jump_speed: 7.0,
         gravity: 18.0,
         ground_snap: 0.4,
+        step_height: 0.4,
+        step_speed: 2.4,
         body_radius: 0.4,
         world_half_extent: 30.0,
     };
 
+    /// Off the ground after a jump.
     const IN_AIR: Stride = Stride {
+        highest: 0.0,
+        impact: 0.0,
+        since_landing: 0.0,
         speed: 0.0,
         airborne: true,
+        jumped: true,
         rolling: false,
         rolling_out: false,
         recovering: false,
@@ -315,23 +435,37 @@ mod tests {
                 speed: 1.0,
                 slowest_rate: 0.5,
                 fastest_rate: 2.0,
+                step_offset: 0.0,
             },
             walk_clip: GaitClip {
                 speed: 1.0,
                 slowest_rate: 0.5,
                 fastest_rate: 2.0,
+                step_offset: 0.0,
             },
             run_clip: GaitClip {
                 speed: 6.0,
                 slowest_rate: 0.5,
                 fastest_rate: 1.2,
+                step_offset: 0.2,
             },
             walk_below: 0.5,
             jump_rate: 2.0,
             lunge_rate: 2.5,
             rollout_rate: 1.5,
             fade_secs: 0.1,
+            stop_fade_secs: 0.4,
+            jump_fade_secs: 0.05,
+            fall_fade_secs: 0.2,
             moving_speed: 0.3,
+            flinch: FlinchConfig {
+                soft_speed: 3.0,
+                hard_speed: 8.0,
+                in_secs: 0.05,
+                out_secs: 0.25,
+                bends: vec![],
+                drops: vec![],
+            },
         }
     }
 
@@ -360,8 +494,12 @@ mod tests {
     }
 
     const ROLLING: Stride = Stride {
+        highest: 0.0,
+        impact: 0.0,
+        since_landing: 0.0,
         speed: 7.0,
         airborne: false,
+        jumped: false,
         rolling: true,
         rolling_out: false,
         recovering: false,
@@ -370,6 +508,48 @@ mod tests {
 
     fn next(current: Pose, stride: &Stride, clip_finished: bool) -> Pose {
         next_pose(current, stride, clip_finished, &config(), &MOVEMENT)
+    }
+
+    /// Gives each gait's clip a length, as loading it would.
+    fn load_gaits(app: &mut App) {
+        let nodes = app.world().resource::<AvatarClips>().nodes;
+        let graph = app.world().resource::<AvatarClips>().graph.clone();
+        for (node, seconds) in [(nodes.walk, 1.0), (nodes.run, 0.5), (nodes.sneak, 2.0)] {
+            let graphs = app.world().resource::<Assets<AnimationGraph>>();
+            let AnimationNodeType::Clip(handle) = &graphs.get(&graph).unwrap()[node].node_type
+            else {
+                panic!("a gait's node holds a clip");
+            };
+            let id = handle.id();
+            let mut clip = AnimationClip::default();
+            clip.set_duration(seconds);
+            app.world_mut()
+                .resource_mut::<Assets<AnimationClip>>()
+                .insert(id, clip)
+                .expect("the handle is live");
+        }
+    }
+
+    /// Puts the clip a rig is showing this far through, in seconds, then changes how its
+    /// body moves. Returns where the clip for `shown` then starts.
+    fn change_gait(app: &mut App, rig: Entity, body: Entity, at: f32, stride: Stride) -> f32 {
+        let nodes = app.world().resource::<AvatarClips>().nodes;
+        let pose = pose_of(app, rig).unwrap();
+        let mut player = app.world_mut().get_mut::<AnimationPlayer>(rig).unwrap();
+        player
+            .animation_mut(nodes.of(pose))
+            .unwrap()
+            .set_seek_time(at);
+        *app.world_mut().get_mut::<Stride>(body).unwrap() = stride;
+        app.world_mut().run_schedule(Update);
+        let shown = nodes.of(pose_of(app, rig).unwrap());
+        let player = app.world().get::<AnimationPlayer>(rig).unwrap();
+        player.animation(shown).unwrap().seek_time()
+    }
+
+    /// Treats every clip as faded in, since nothing here lets time pass.
+    fn take_fades_as_done(app: &mut App) {
+        app.world_mut().resource_mut::<AnimationConfig>().fade_secs = 0.0;
     }
 
     fn animation_app() -> App {
@@ -446,11 +626,23 @@ mod tests {
                 });
             });
 
-            when("it leaves the ground", || {
+            when("it jumps", || {
                 let pose = next(Pose::Run, &IN_AIR, false);
 
                 test("it starts a jump", || {
                     assert_eq!(pose, Pose::JumpStart);
+                });
+            });
+
+            when("it leaves the ground without jumping", || {
+                let stride = Stride {
+                    jumped: false,
+                    ..IN_AIR
+                };
+                let pose = next(Pose::Run, &stride, false);
+
+                test("it falls without taking off", || {
+                    assert_eq!(pose, Pose::Falling);
                 });
             });
         });
@@ -529,8 +721,20 @@ mod tests {
             when("it stands still", || {
                 let pose = next(Pose::Roll, &recovering(0.0), false);
 
-                test("it gets its balance back", || {
-                    assert_eq!(pose, Pose::Landing);
+                test("it idles rather than landing again", || {
+                    assert_eq!(pose, Pose::Idle);
+                });
+            });
+
+            when("it stands still with sneaking switched on", || {
+                let stride = Stride {
+                    sneaking: true,
+                    ..recovering(0.0)
+                };
+                let pose = next(Pose::Roll, &stride, false);
+
+                test("it still doesn't crouch", || {
+                    assert_eq!(pose, Pose::Idle);
                 });
             });
 
@@ -554,7 +758,7 @@ mod tests {
                 let pose = next(Pose::Walk, &stride, false);
 
                 test("it starts to fall", || {
-                    assert_eq!(pose, Pose::JumpStart);
+                    assert_eq!(pose, Pose::Falling);
                 });
             });
         });
@@ -617,6 +821,24 @@ mod tests {
 
                 test("it lands", || {
                     assert_eq!(pose, Pose::Landing);
+                });
+            });
+        });
+
+        given("a body touching down on the move", || {
+            when("it was jumping", || {
+                let pose = next(Pose::JumpStart, &on_ground(6.0), false);
+
+                test("it goes straight back to running", || {
+                    assert_eq!(pose, Pose::Run);
+                });
+            });
+
+            when("it was falling at a walk", || {
+                let pose = next(Pose::Falling, &on_ground(2.0), false);
+
+                test("it goes straight back to walking", || {
+                    assert_eq!(pose, Pose::Walk);
                 });
             });
         });
@@ -782,6 +1004,135 @@ mod tests {
                     let run = app.world().resource::<AvatarClips>().nodes.run;
                     let player = app.world().get::<AnimationPlayer>(rig).unwrap();
                     assert_eq!(player.animation(run).unwrap().speed(), 5.0 / 6.0);
+                });
+            });
+        });
+
+        given("the ways a pose can change", || {
+            let config = config();
+
+            when("a body comes to a stand from a gait", || {
+                let fades = [
+                    fade_secs(Some(Pose::Walk), Pose::Idle, &config),
+                    fade_secs(Some(Pose::Sneak), Pose::SneakIdle, &config),
+                ];
+
+                test("it takes its time", || {
+                    assert_eq!(fades, [0.4, 0.4]);
+                });
+            });
+
+            when("a jump starts", || {
+                let fade = fade_secs(Some(Pose::Run), Pose::JumpStart, &config);
+
+                test("it blends quickly enough to show the push off", || {
+                    assert_eq!(fade, 0.05);
+                });
+            });
+
+            when("a body falls without having jumped", || {
+                let fade = fade_secs(Some(Pose::Run), Pose::Falling, &config);
+
+                test("it eases into the fall", || {
+                    assert_eq!(fade, 0.2);
+                });
+            });
+
+            when("anything else changes", || {
+                let fades = [
+                    fade_secs(Some(Pose::Walk), Pose::Run, &config),
+                    fade_secs(Some(Pose::Idle), Pose::Walk, &config),
+                    fade_secs(Some(Pose::Landing), Pose::Idle, &config),
+                    fade_secs(Some(Pose::JumpStart), Pose::Falling, &config),
+                ];
+
+                test("it blends as quickly as usual", || {
+                    assert_eq!(fades, [0.1; 4]);
+                });
+            });
+        });
+
+        given("a rig that has only just set off walking", || {
+            let mut app = animation_app();
+            load_gaits(&mut app);
+            let (body, rig) = spawn_body(&mut app, on_ground(2.0));
+            app.world_mut().run_schedule(Update);
+
+            when("it breaks into a run", || {
+                let start = change_gait(&mut app, rig, body, 0.1, on_ground(6.0));
+
+                test("the run still starts at the beginning", || {
+                    assert_eq!(start, 0.0);
+                });
+            });
+        });
+
+        given("a walking rig a tenth through its step cycle", || {
+            let mut app = animation_app();
+            load_gaits(&mut app);
+            take_fades_as_done(&mut app);
+            let (body, rig) = spawn_body(&mut app, on_ground(2.0));
+            app.world_mut().run_schedule(Update);
+
+            when("it breaks into a run", || {
+                let start = change_gait(&mut app, rig, body, 0.1, on_ground(6.0));
+
+                test("the run starts that far through, plus its offset", || {
+                    assert!((start - 0.3 * 0.5).abs() < 1e-5, "it starts at {start}");
+                });
+            });
+
+            when("it starts to sneak", || {
+                let start = change_gait(&mut app, rig, body, 0.1, sneaking(1.5));
+
+                test("the sneak starts that far through too", || {
+                    assert!((start - 0.1 * 2.0).abs() < 1e-5, "it starts at {start}");
+                });
+            });
+
+            when("it stops", || {
+                let start = change_gait(&mut app, rig, body, 0.1, on_ground(0.0));
+
+                test("idle starts at the beginning", || {
+                    assert_eq!(start, 0.0);
+                });
+            });
+        });
+
+        given(
+            "a running rig just past the start of its step cycle",
+            || {
+                let mut app = animation_app();
+                load_gaits(&mut app);
+                take_fades_as_done(&mut app);
+                let (body, rig) = spawn_body(&mut app, on_ground(6.0));
+                app.world_mut().run_schedule(Update);
+
+                when("it slows to a walk", || {
+                    let start = change_gait(&mut app, rig, body, 0.05, on_ground(2.0));
+
+                    test("the walk starts where the run's offset leaves it", || {
+                        assert!((start - 0.9).abs() < 1e-5, "it starts at {start}");
+                    });
+                });
+            },
+        );
+
+        given("a standing rig, and one that has just landed", || {
+            let mut app = animation_app();
+            load_gaits(&mut app);
+            let (standing, rig) = spawn_body(&mut app, on_ground(0.0));
+            let (landed, other) = spawn_body(&mut app, IN_AIR);
+            app.world_mut().run_schedule(Update);
+            *app.world_mut().get_mut::<Stride>(landed).unwrap() = on_ground(0.0);
+            app.world_mut().run_schedule(Update);
+
+            when("each sets off", || {
+                let from_standing = change_gait(&mut app, rig, standing, 0.4, on_ground(6.0));
+                let from_landing = change_gait(&mut app, other, landed, 0.4, on_ground(6.0));
+
+                test("the run starts at the beginning", || {
+                    assert_eq!((from_standing, from_landing), (0.0, 0.0));
                 });
             });
         });

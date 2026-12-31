@@ -4,10 +4,27 @@
 use super::AvatarSystems;
 use super::appearance::Avatar;
 use bevy::input::mouse::{AccumulatedMouseMotion, AccumulatedMouseScroll};
+use bevy::math::ops;
 use bevy::prelude::*;
 use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
 use lightyear::prelude::*;
 use movement::{MoveHeading, Surface};
+use std::sync::Arc;
+
+/// What the camera can't pass through. The game supplies it, as this module knows nothing about
+/// what stands in the world.
+pub trait CameraSpace: Send + Sync + 'static {
+    /// The nearest point to `at` where a sphere of `radius` is clear of everything.
+    fn free(&self, at: Vec3, radius: f32) -> Vec3;
+
+    /// How far that sphere can travel from `from` toward `to` before it touches something, up to
+    /// the whole way.
+    fn clear_distance(&self, from: Vec3, to: Vec3, radius: f32) -> f32;
+}
+
+/// Without this resource, only the ground stops the camera.
+#[derive(Resource, Clone)]
+pub struct CameraObstacles(pub Arc<dyn CameraSpace>);
 
 /// How the camera handles. The game supplies these, so they can later come from a
 /// player's settings.
@@ -32,8 +49,20 @@ pub struct CameraConfig {
     /// Higher values follow more tightly.
     pub follow_smoothing: f32,
     pub zoom_smoothing: f32,
+    /// How stiff the spring is that takes the camera back out once an obstacle is out of the way.
+    /// Higher values get there sooner.
+    pub return_rate: f32,
+    /// The fastest it goes back out, in meters a second.
+    pub return_speed: f32,
     /// The camera stays this far above the ground.
     pub ground_clearance: f32,
+    /// How far the camera keeps from obstacles. It has to cover the near plane.
+    pub radius: f32,
+    /// How far clear of obstacles the sweep starts, which is at least `radius`. The extra lets the
+    /// camera out from under an eave that the focus is up against.
+    pub focus_room: f32,
+    /// The local player is hidden while the camera is closer to the focus than this.
+    pub hide_distance: f32,
 }
 
 #[derive(Component, Clone, Copy, Debug, PartialEq)]
@@ -46,6 +75,12 @@ struct ThirdPersonCamera {
     current_distance: f32,
     /// The point the camera is looking at. It's `None` until there's a player to find.
     focus: Option<Vec3>,
+    /// How much closer obstacles are holding it than it would otherwise be.
+    pulled_in: f32,
+    /// How fast `pulled_in` is changing on the way back out.
+    pulled_speed: f32,
+    /// How far out from the sweep's start obstacles let it be last frame.
+    reach: f32,
 }
 
 pub(super) struct CameraPlugin {
@@ -69,6 +104,12 @@ impl Plugin for CameraPlugin {
     }
 }
 
+/// The longest step the return's spring takes, so that it moves the same at any frame rate.
+const SPRING_STEP: f32 = 1.0 / 240.0;
+
+/// Held in by less than this, the camera counts as all the way out.
+const SETTLED: f32 = 0.01;
+
 /// Takes over a camera if something else already made one, such as a sandbox.
 fn adopt_camera(
     mut commands: Commands,
@@ -81,6 +122,9 @@ fn adopt_camera(
         distance: config.start_distance,
         current_distance: config.start_distance,
         focus: None,
+        pulled_in: 0.0,
+        pulled_speed: 0.0,
+        reach: f32::INFINITY,
     };
     match cameras.iter().next() {
         Some(existing) => {
@@ -140,10 +184,15 @@ fn follow_local_player(
     time: Res<Time>,
     config: Res<CameraConfig>,
     surface: Res<Surface>,
-    player: Query<&Transform, (With<Predicted>, With<Avatar>, Without<ThirdPersonCamera>)>,
+    obstacles: Option<Res<CameraObstacles>>,
+    mut player: Query<
+        (&Transform, Option<&mut Visibility>),
+        (With<Predicted>, With<Avatar>, Without<ThirdPersonCamera>),
+    >,
     mut cameras: Query<(&mut ThirdPersonCamera, &mut Transform)>,
 ) {
-    let (Ok(player), Ok((mut camera, mut transform))) = (player.single(), cameras.single_mut())
+    let (Ok((player, visibility)), Ok((mut camera, mut transform))) =
+        (player.single_mut(), cameras.single_mut())
     else {
         return;
     };
@@ -158,16 +207,106 @@ fn follow_local_player(
         .current_distance
         .smooth_nudge(&distance, config.zoom_smoothing, delta_secs);
 
-    let mut position = orbit_position(focus, camera.yaw, camera.pitch, camera.current_distance);
-    let ground = surface.0.ground_height(position.xz());
-    position.y = position.y.max(ground + config.ground_clearance);
-    *transform = Transform::from_translation(position).looking_at(focus, Vec3::Y);
+    let above_ground = |mut position: Vec3| {
+        let ground = surface.0.ground_height(position.xz());
+        position.y = position.y.max(ground + config.ground_clearance);
+        position
+    };
+    let mut position = above_ground(orbit_position(
+        focus,
+        camera.yaw,
+        camera.pitch,
+        camera.current_distance,
+    ));
+    if let Some(obstacles) = obstacles {
+        // The focus can be under an eave or against a wall, so the sweep starts in the open.
+        let start = obstacles.0.free(focus, config.focus_room);
+        let clear = |to| obstacles.0.clear_distance(start, to, config.radius);
+        let length = start.distance(position);
+        let short = length - clear(position);
+        // In at once, so that no frame is inside a wall, and back out from rest.
+        if short >= camera.pulled_in {
+            camera.pulled_in = short;
+            camera.pulled_speed = 0.0;
+        } else {
+            let ThirdPersonCamera {
+                pulled_in,
+                pulled_speed,
+                ..
+            } = &mut *camera;
+            spring_down(pulled_in, pulled_speed, short, &config, delta_secs);
+        }
+        let way = (position - start).normalize_or_zero();
+        let mut out = (length - camera.pulled_in).max(0.0);
+        // While it's held in, nothing takes it out faster than the return's top speed. A turn or a
+        // zoom moves the far end of the sweep, which the spring alone would pass straight through.
+        let mut furthest = f32::INFINITY;
+        if camera.pulled_in > SETTLED {
+            furthest = camera.reach + config.return_speed * delta_secs;
+            out = out.min(furthest);
+            camera.pulled_in = length - out;
+        }
+        camera.reach = out;
+        position = start + way * out;
+        // Coming in can take it below the ground's clearance. Lifting it mustn't put it in a roof.
+        let lifted = above_ground(position);
+        if lifted != position {
+            let way = (lifted - start).normalize_or_zero();
+            position = start + way * clear(lifted).min(furthest);
+        }
+    }
+
+    let close = position.distance(focus) < config.hide_distance;
+    *transform = Transform::from_translation(position);
+    if close {
+        // So near, looking at the focus would swing wildly, so it keeps the way it faces.
+        transform.rotation = orbit_rotation(camera.yaw, camera.pitch);
+    } else {
+        transform.look_at(focus, Vec3::Y);
+    }
+    if let Some(mut visibility) = visibility {
+        visibility.set_if_neq(if close {
+            Visibility::Hidden
+        } else {
+            Visibility::Inherited
+        });
+    }
+}
+
+/// Lowers `value` to `goal` on a critically damped spring, which starts from rest and settles
+/// without passing it, no faster than the configured speed.
+fn spring_down(value: &mut f32, speed: &mut f32, goal: f32, config: &CameraConfig, secs: f32) {
+    let steps = (secs / SPRING_STEP).ceil();
+    let step = secs / steps;
+    let rate = config.return_rate;
+    let decay = ops::exp(-rate * step);
+    let furthest = config.return_speed * step;
+    for _ in 0..steps as u32 {
+        let offset = *value - goal;
+        let push = (*speed + rate * offset) * step;
+        let mut next = goal + (offset + push) * decay;
+        *speed = (*speed - rate * push) * decay;
+        if *value - next > furthest {
+            next = *value - furthest;
+            *speed = -config.return_speed;
+        }
+        // Speed left from a goal that was lower mustn't carry it past this one.
+        if next <= goal {
+            next = goal;
+            *speed = 0.0;
+        }
+        *value = next;
+    }
+}
+
+fn orbit_rotation(yaw: f32, pitch: f32) -> Quat {
+    Quat::from_euler(EulerRot::YXZ, yaw, -pitch, 0.0)
 }
 
 /// Where a camera sits to look at `focus` from a yaw and pitch. A yaw of zero puts it
 /// on the positive Z side, looking toward negative Z.
 fn orbit_position(focus: Vec3, yaw: f32, pitch: f32, distance: f32) -> Vec3 {
-    focus + Quat::from_euler(EulerRot::YXZ, yaw, -pitch, 0.0) * Vec3::Z * distance
+    focus + orbit_rotation(yaw, pitch) * Vec3::Z * distance
 }
 
 #[cfg(test)]
@@ -193,7 +332,12 @@ mod tests {
         focus_height: 1.5,
         follow_smoothing: 14.0,
         zoom_smoothing: 10.0,
+        return_rate: 6.0,
+        return_speed: 12.0,
         ground_clearance: 0.5,
+        radius: 0.2,
+        focus_room: 0.2,
+        hide_distance: 1.0,
     };
     const FRAME: Duration = Duration::from_millis(16);
 
@@ -475,6 +619,82 @@ mod tests {
         });
     }
 
+    /// Runs the return from `from` to nothing for two seconds, and records every frame.
+    fn returning(from: f32, frame: f32) -> Vec<f32> {
+        let (mut value, mut speed) = (from, 0.0);
+        (0..(2.0 / frame).round() as u32)
+            .map(|_| {
+                spring_down(&mut value, &mut speed, 0.0, &CONFIG, frame);
+                value
+            })
+            .collect()
+    }
+
+    #[spec]
+    fn going_back_out() {
+        given("a camera held six meters in", || {
+            let frame = 1.0 / 144.0;
+            let path = returning(6.0, frame);
+
+            when("the obstacle is gone", || {
+                test("it starts slowly", || {
+                    assert!((6.0 - path[0]) / frame < 2.0, "{}", path[0]);
+                });
+
+                test("it never passes where it's going", || {
+                    assert!(path.windows(2).all(|pair| pair[1] <= pair[0]));
+                    assert!(path.iter().all(|&value| value >= 0.0));
+                });
+
+                test("it's nearly there within a second", || {
+                    assert!(path[143] < 0.3, "{}", path[143]);
+                });
+            });
+        });
+
+        given("a camera held a long way in", || {
+            let frame = 0.05;
+            let path = returning(13.0, frame);
+
+            when("the obstacle is gone", || {
+                test("it keeps to its top speed, and reaches it", || {
+                    let speeds = path.windows(2).map(|pair| (pair[0] - pair[1]) / frame);
+                    let fastest = speeds.fold(0.0, f32::max);
+                    assert!((fastest - CONFIG.return_speed).abs() < 0.01, "{fastest}");
+                });
+            });
+        });
+
+        given("the same return at two frame rates", || {
+            let slow = returning(13.0, 1.0 / 30.0);
+            let fast = returning(13.0, 1.0 / 144.0);
+
+            when("each has run for the same time", || {
+                test("they're in the same place", || {
+                    for sixth in 1..12_usize {
+                        let (slow, fast) = (slow[sixth * 5 - 1], fast[sixth * 24 - 1]);
+                        assert!((slow - fast).abs() < 0.05, "{sixth}: {slow} {fast}");
+                    }
+                });
+            });
+        });
+
+        given(
+            "a return already moving when its goal comes up to meet it",
+            || {
+                let (mut value, mut speed) = (3.0, -12.0);
+
+                when("a long frame runs", || {
+                    spring_down(&mut value, &mut speed, 2.9, &CONFIG, 0.05);
+
+                    test("it stops at the goal", || {
+                        assert_eq!((value, speed), (2.9, 0.0));
+                    });
+                });
+            },
+        );
+    }
+
     #[spec]
     fn zooming() {
         given("a camera at its starting distance", || {
@@ -572,6 +792,185 @@ mod tests {
 
                 test("the camera has nothing to look at", || {
                     assert_eq!(state(&mut app).focus, None);
+                });
+            });
+        });
+    }
+
+    /// A wall across the world, square to Z. The camera stays on the near side of `z`.
+    struct FlatWall(std::sync::Mutex<f32>);
+
+    impl CameraSpace for Arc<FlatWall> {
+        fn free(&self, at: Vec3, radius: f32) -> Vec3 {
+            at.with_z(at.z.min(*self.0.lock().unwrap() - radius))
+        }
+
+        fn clear_distance(&self, from: Vec3, to: Vec3, radius: f32) -> f32 {
+            let face = *self.0.lock().unwrap() - radius;
+            let share = if to.z > face {
+                ((face - from.z) / (to.z - from.z)).max(0.0)
+            } else {
+                1.0
+            };
+            from.distance(to) * share
+        }
+    }
+
+    /// A level camera behind a player at the origin, with a wall `behind` them.
+    fn walled_app(behind: f32) -> (App, Arc<FlatWall>, Entity) {
+        let mut app = camera_app(FlatSurface);
+        let wall = Arc::new(FlatWall(behind.into()));
+        app.insert_resource(CameraObstacles(Arc::new(wall.clone())));
+        let player = spawn_player(&mut app, Vec3::ZERO);
+        app.world_mut()
+            .entity_mut(player)
+            .insert(Visibility::default());
+        (app, wall, player)
+    }
+
+    #[spec]
+    fn staying_out_of_obstacles() {
+        given(
+            "a wall between the player and where the camera wants to be",
+            || {
+                let (mut app, wall, player) = walled_app(3.0);
+
+                when("one frame runs", || {
+                    run_frames(&mut app, 1);
+                    let camera = transform(&mut app).translation;
+
+                    test("the camera is already in front of the wall", || {
+                        assert!((camera.z - 2.8).abs() < 0.001, "{camera}");
+                    });
+
+                    test("the chosen zoom is kept", || {
+                        assert_eq!(state(&mut app).distance, CONFIG.start_distance);
+                    });
+
+                    test("the player stays in view", || {
+                        let shown = app.world().get::<Visibility>(player);
+                        assert_eq!(shown, Some(&Visibility::Inherited));
+                    });
+                });
+
+                when("the wall goes away", || {
+                    run_frames(&mut app, 1);
+                    let held = transform(&mut app).translation.z;
+                    *wall.0.lock().unwrap() = 100.0;
+                    run_frames(&mut app, 1);
+                    let first = transform(&mut app).translation.z;
+                    run_frames(&mut app, 200);
+                    let settled = transform(&mut app);
+
+                    test("the camera eases back rather than jumping", || {
+                        assert!(first > held && first < held + 1.5, "{held} {first}");
+                    });
+
+                    test("it returns to the chosen distance", || {
+                        let focus = Vec3::Y * CONFIG.focus_height;
+                        let distance = settled.translation.distance(focus);
+                        assert!((distance - 6.0).abs() < 0.01, "{distance}");
+                    });
+                });
+            },
+        );
+
+        given(
+            "a camera held in while the player zooms all the way out",
+            || {
+                let (mut app, wall, _player) = walled_app(1.0);
+                run_frames(&mut app, 1);
+                *wall.0.lock().unwrap() = 100.0;
+
+                when("the obstacle goes at the same moment", || {
+                    let mut before = transform(&mut app).translation.z;
+                    scroll(&mut app, -100.0);
+                    let mut fastest = 0.0_f32;
+                    for _ in 0..200 {
+                        let now = transform(&mut app).translation.z;
+                        fastest = fastest.max((now - before) / FRAME.as_secs_f32());
+                        before = now;
+                        run_frames(&mut app, 1);
+                    }
+
+                    test("it never goes out faster than its top speed", || {
+                        assert!(fastest <= CONFIG.return_speed + 0.01, "{fastest}");
+                    });
+                });
+            },
+        );
+
+        given("a camera on its way back out", || {
+            let (mut app, wall, _player) = walled_app(3.0);
+            run_frames(&mut app, 1);
+            *wall.0.lock().unwrap() = 100.0;
+            run_frames(&mut app, 10);
+
+            when("something gets in the way again", || {
+                *wall.0.lock().unwrap() = 2.0;
+                run_frames(&mut app, 1);
+
+                test("it's in at once, and at rest", || {
+                    let camera = transform(&mut app).translation;
+                    assert!((camera.z - 1.8).abs() < 0.001, "{camera}");
+                    assert_eq!(state(&mut app).pulled_speed, 0.0);
+                });
+            });
+        });
+
+        given("a wall right at the player's back", || {
+            let (mut app, wall, player) = walled_app(0.5);
+
+            when("a frame runs", || {
+                run_frames(&mut app, 1);
+                let camera = transform(&mut app);
+                let shown = *app.world().get::<Visibility>(player).unwrap();
+
+                test("the player is hidden", || {
+                    assert_eq!(shown, Visibility::Hidden);
+                });
+
+                test("the camera still faces the way it did", || {
+                    let wanted = orbit_rotation(0.0, CONFIG.start_pitch);
+                    assert!(camera.rotation.angle_between(wanted) < 0.001);
+                });
+            });
+
+            when("there's room again", || {
+                run_frames(&mut app, 1);
+                *wall.0.lock().unwrap() = 100.0;
+                run_frames(&mut app, 100);
+
+                test("the player is shown", || {
+                    let shown = app.world().get::<Visibility>(player);
+                    assert_eq!(shown, Some(&Visibility::Inherited));
+                });
+            });
+        });
+
+        given("a focus point that starts inside a wall", || {
+            let (mut app, _wall, _player) = walled_app(-0.1);
+
+            when("a frame runs", || {
+                run_frames(&mut app, 1);
+                let camera = transform(&mut app).translation;
+
+                test("the camera stays on the near side", || {
+                    assert!(camera.z <= -0.29, "{camera}");
+                });
+            });
+        });
+
+        given("ground that lifts the camera over a wall's face", || {
+            let (mut app, _wall, _player) = walled_app(3.0);
+            app.insert_resource(Surface(Arc::new(HighGround)));
+
+            when("a frame runs", || {
+                run_frames(&mut app, 1);
+                let camera = transform(&mut app).translation;
+
+                test("it's still in front of the wall", || {
+                    assert!(camera.z <= 2.801, "{camera}");
                 });
             });
         });

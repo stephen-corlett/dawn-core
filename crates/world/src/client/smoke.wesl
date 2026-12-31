@@ -25,7 +25,7 @@ fn vertex(packed: Vertex) -> VertexOutput {
     let own = vertex.position.z;
     let risen = fract(own + globals.time * 1.6 / smoke.height);
     let size = smoke.width * (0.16 + 0.42 * pow(risen, 0.75));
-    let lean = wind::push(foot, globals.time * 0.3) * smoke.height * 0.32 * risen * risen;
+    let lean = wind::drift(foot.xz, globals.time) * smoke.height * 0.22 * risen * risen;
     let stray = vec2(sin(own * 91.0 + risen * 5.0), cos(own * 57.0 + risen * 4.0)) * smoke.width * 0.16 * risen;
     let middle = foot + vec3(lean.x + stray.x, risen * smoke.height, lean.y + stray.y);
 

@@ -6,7 +6,9 @@
 //! `walk,x,z,x,z` walks from the first point to the second at a player's speed, and saves what they
 //! see along the way. A fifth number is how fast to go, in meters per second. Things that appear suddenly only show up between two frames of a walk.
 
+use background_window::BackgroundWindowPlugin;
 use bevy::asset::AssetMode;
+use bevy::core_pipeline::tonemapping::Tonemapping;
 use bevy::gilrs::GilrsPlugin;
 use bevy::prelude::*;
 use bevy::render::view::screenshot::{Screenshot, save_to_disk};
@@ -16,10 +18,10 @@ use movement::WalkSurface;
 use std::path::PathBuf;
 use std::sync::Arc;
 use world::client::{
-    DressingConfig, FoliageConfig, GroundTexture, Mood, PlaceLabelConfig, TurfConfig,
-    ZoneClientPlugin, ZoneGroundConfig,
+    CartRuts, DressingConfig, FoliageConfig, FrondConfig, GroundSurface, GroundTexture, Mood,
+    PlaceLabelConfig, TurfConfig, WindConfig, WorldShown, ZoneClientPlugin, ZoneGroundConfig,
 };
-use world::{Zone, load_zone, yaw_towards};
+use world::{Bounce, Zone, load_zone, yaw_towards};
 
 const WINDOW_SIZE: (u32, u32) = (1280, 720);
 const EYE_HEIGHT: f32 = 1.6;
@@ -51,6 +53,7 @@ const BLOCKOUT_MOOD: Mood = Mood {
     sun_position: Vec3::new(45.0, 24.0, 18.0),
     exposure_ev100: 14.0,
     sky_light: 1.8,
+    bounce: Bounce::NONE,
     fog_color: Color::srgb(0.42, 0.5, 0.53),
     fog_start: 300.0,
     fog_end: 9_000.0,
@@ -60,6 +63,8 @@ const BLOCKOUT_MOOD: Mood = Mood {
     saturation: 0.78,
     contrast: 1.0,
     glow: 0.08,
+    sharpening: 0.0,
+    tones: Tonemapping::TonyMcMapface,
 };
 
 struct View {
@@ -286,6 +291,7 @@ fn main() -> AppExit {
                 // Nothing here uses gamepads, and this stops keyboards that claim to be one.
                 .disable::<GilrsPlugin>(),
         )
+        .add_plugins(BackgroundWindowPlugin::from_process())
         // Bevy slows an unfocused window to 60 frames a second, which reads as a false frame rate.
         .insert_resource(WinitSettings::continuous())
         .insert_resource(Tour {
@@ -332,7 +338,29 @@ fn main() -> AppExit {
                 }),
                 floor_texture: Some("ground/Painted_Forest_Floor_Color.jpg".into()),
                 dry_floor_texture: Some("ground/Painted_Dry_Turf_Color.jpg".into()),
-                dirt_texture: Some("ground/Painted_Dirt_Path_Color.jpg".into()),
+                dirt_texture: Some(GroundSurface {
+                    color: "ground/Packed_Mud_Color.jpg".into(),
+                    normal: "ground/Packed_Mud_Normal.jpg".into(),
+                    packed: "ground/Packed_Mud_ORM.jpg".into(),
+                    tile_size: 3.0,
+                }),
+                litter_texture: Some(GroundSurface {
+                    color: "ground/Oak_Litter_Color.jpg".into(),
+                    normal: "ground/Oak_Litter_Normal.jpg".into(),
+                    packed: "ground/Oak_Litter_ORM.jpg".into(),
+                    tile_size: 1.6,
+                }),
+                turf_texture: Some(GroundSurface {
+                    color: "ground/Cropped_Turf_Color.jpg".into(),
+                    normal: "ground/Cropped_Turf_Normal.jpg".into(),
+                    packed: "ground/Cropped_Turf_ORM.jpg".into(),
+                    tile_size: 1.6,
+                }),
+                ruts: Some(CartRuts {
+                    normal: "ground/Cart_Ruts_Normal.jpg".into(),
+                    packed: "ground/Cart_Ruts_ORM.jpg".into(),
+                    size: Vec2::new(4.8, 9.6),
+                }),
                 region_wander: 1.5,
                 dirt_wander: 0.4,
                 turf_from: 10.0,
@@ -362,6 +390,26 @@ fn main() -> AppExit {
                 textures: ["Leaf", "Leaves", "Grass"].map(String::from).to_vec(),
                 sway: 1.0,
                 glow: 0.35,
+                gaps: 0.2,
+                wood: ["Bark", "Oak_Bark", "Wood_Oak_Bark"]
+                    .map(String::from)
+                    .to_vec(),
+                tufts: vec!["grass_tuft".into()],
+                fronds: FrondConfig {
+                    textures: ["Leaves_Bracken", "Leaves_Field"]
+                        .map(String::from)
+                        .to_vec(),
+                    glow: 0.6,
+                },
+            },
+            wind: WindConfig {
+                lean: 0.055,
+                flutter: 0.04,
+                gust_every: 9.0,
+                gust_speed: 9.0,
+                part_radius: 0.8,
+                part_push: 0.45,
+                spring_secs: 1.0,
             },
             landmark_color: Color::srgb(0.75, 0.73, 0.7),
             site_color: Color::srgb(0.68, 0.66, 0.62),
@@ -385,6 +433,7 @@ fn spawn_camera(mut commands: Commands) {
 fn tour(
     mut tour: ResMut<Tour>,
     time: Res<Time<Real>>,
+    shown: Res<WorldShown>,
     mut camera: Single<&mut Transform, With<Camera3d>>,
     mut commands: Commands,
 ) {
@@ -407,6 +456,10 @@ fn tour(
     }
 
     **camera = Transform::from_translation(view.eye).looking_at(view.target, Vec3::Y);
+    // The window is empty until then.
+    if !shown.get() {
+        tour.started = now;
+    }
     let measured = now - tour.started - SETTLE_SECS;
     if measured >= MEASURE_SECS {
         println!("{}: {:.0} fps", view.name, tour.frames as f32 / measured);

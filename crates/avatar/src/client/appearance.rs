@@ -1,4 +1,5 @@
-//! Gives each displayed player a body, built from separate glTF parts on one skeleton.
+//! Gives each displayed player a body, built from separate glTF parts on one skeleton. A
+//! part can cover regions of another, such as clothes over skin, and those aren't drawn.
 //!
 //! The models hold no animations, and the clips live in their own file so that every
 //! body can share them. glTF only wires bones to an animation player when a file has
@@ -8,6 +9,8 @@ use super::AvatarSystems;
 use super::animation::{AvatarClips, Rig};
 use super::motion::Stride;
 use bevy::animation::{AnimatedBy, AnimationTargetId};
+use bevy::camera::visibility::VisibilitySystems;
+use bevy::platform::collections::HashSet;
 use bevy::prelude::*;
 use bevy::world_serialization::WorldInstanceReady;
 use lightyear::prelude::*;
@@ -16,12 +19,38 @@ use movement::PlayerPosition;
 /// What a player looks like.
 #[derive(Clone, Debug, PartialEq)]
 pub struct AppearanceConfig {
-    /// glTF files to wear together, relative to the asset folder. They must share a
-    /// skeleton with the animation clips.
-    pub parts: Vec<String>,
+    /// What to wear together, the body included. They must share a skeleton with the
+    /// animation clips.
+    pub parts: Vec<WornPart>,
     /// Turns the models to face negative Z, as radians around the up axis.
     pub model_yaw: f32,
 }
+
+/// One thing a player wears: the bare body itself, or an item on it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct WornPart {
+    /// A glTF file, relative to the asset folder.
+    pub file: String,
+    /// Names of the glTF nodes that this part covers, such as regions of the body. They
+    /// aren't drawn while it's worn.
+    pub covers: Vec<String>,
+}
+
+/// The names a worn part covers. Changing or removing the part updates what's drawn.
+#[derive(Component)]
+struct Covers(Vec<String>);
+
+/// Marks a part whose glTF nodes exist.
+#[derive(Component)]
+struct Loaded;
+
+/// Marks a node that isn't drawn because something worn covers it.
+#[derive(Component)]
+struct Covered;
+
+/// Covered names that nothing worn has, kept so that each is only warned about once.
+#[derive(Resource, Default)]
+struct UnknownRegions(HashSet<String>);
 
 /// Marks a player that has been given a body.
 #[derive(Component)]
@@ -34,7 +63,13 @@ pub(super) struct AppearancePlugin {
 impl Plugin for AppearancePlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(Appearance(self.config.clone()));
+        app.init_resource::<UnknownRegions>();
         app.add_systems(Update, add_avatars.in_set(AvatarSystems::Appear));
+        // After scenes spawn, so that a covered region is never drawn, even for a frame.
+        app.add_systems(
+            PostUpdate,
+            cover_regions.before(VisibilitySystems::VisibilityPropagate),
+        );
     }
 }
 
@@ -72,9 +107,13 @@ fn add_avatars(
             ))
             .id();
         for part in &appearance.0.parts {
-            let scene = assets.load(GltfAssetLabel::Scene(0).from_asset(part.clone()));
+            let scene = assets.load(GltfAssetLabel::Scene(0).from_asset(part.file.clone()));
             commands
-                .spawn((ChildOf(rig), WorldAssetRoot(scene)))
+                .spawn((
+                    ChildOf(rig),
+                    Covers(part.covers.clone()),
+                    WorldAssetRoot(scene),
+                ))
                 .observe(connect_bones);
         }
     }
@@ -107,6 +146,7 @@ fn connect_part(
     for root in wrappers.flat_map(|&wrapper| children.get(wrapper).into_iter().flatten()) {
         connect_node(*root, rig, &mut Vec::new(), children, names, commands);
     }
+    commands.entity(part).insert(Loaded);
 }
 
 /// Clips find a bone by the chain of names leading to it, starting at the glTF root.
@@ -131,10 +171,63 @@ fn connect_node(
     path.pop();
 }
 
+/// Hides what the loaded parts of each body cover, and shows again what they no longer do.
+/// Hidden nodes cast no shadows either.
+fn cover_regions(
+    rigs: Query<(Entity, Ref<Children>), With<Rig>>,
+    parts: Query<(Ref<Covers>, Option<Ref<Loaded>>)>,
+    descendants: Query<&Children>,
+    nodes: Query<(&Name, Has<Covered>)>,
+    mut unknown: ResMut<UnknownRegions>,
+    mut commands: Commands,
+) {
+    for (rig, worn) in &rigs {
+        let worn_parts = || worn.iter().filter_map(|part| parts.get(part).ok());
+        let changed = worn.is_changed()
+            || worn_parts().any(|(covers, loaded)| {
+                covers.is_changed() || loaded.is_some_and(|loaded| loaded.is_added())
+            });
+        if !changed {
+            continue;
+        }
+        let covered: HashSet<&str> = worn_parts()
+            .filter(|(_, loaded)| loaded.is_some())
+            .flat_map(|(covers, _)| &covers.into_inner().0)
+            .map(String::as_str)
+            .collect();
+        let mut found = HashSet::new();
+        for node in descendants.iter_descendants(rig) {
+            let Ok((name, was_covered)) = nodes.get(node) else {
+                continue;
+            };
+            if let Some(&name) = covered.get(name.as_str()) {
+                found.insert(name);
+                commands.entity(node).insert((Covered, Visibility::Hidden));
+            } else if was_covered {
+                commands
+                    .entity(node)
+                    .remove::<Covered>()
+                    .insert(Visibility::Inherited);
+            }
+        }
+        // A name may only be missing because its part is still loading.
+        if worn_parts().any(|(_, loaded)| loaded.is_none()) {
+            continue;
+        }
+        for name in covered.difference(&found) {
+            if unknown.0.insert((*name).to_owned()) {
+                warn!(
+                    "A worn part covers {name:?}, but nothing worn has that name, so it hides nothing"
+                );
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::animation::AnimationPlugin;
-    use super::super::{AnimationConfig, ClipIndices, GaitClip};
+    use super::super::{AnimationConfig, ClipIndices, FlinchConfig, GaitClip};
     use super::*;
     use bdd::spec;
     use bevy::ecs::system::RunSystemOnce;
@@ -145,6 +238,7 @@ mod tests {
         speed: 1.0,
         slowest_rate: 0.5,
         fastest_rate: 2.0,
+        step_offset: 0.0,
     };
 
     fn appearance_app() -> App {
@@ -165,6 +259,8 @@ mod tests {
             jump_speed: 7.0,
             gravity: 18.0,
             ground_snap: 0.4,
+            step_height: 0.4,
+            step_speed: 2.4,
             body_radius: 0.4,
             world_half_extent: 30.0,
         });
@@ -190,16 +286,84 @@ mod tests {
                 lunge_rate: 2.5,
                 rollout_rate: 1.5,
                 fade_secs: 0.1,
+                stop_fade_secs: 0.4,
+                jump_fade_secs: 0.06,
+                fall_fade_secs: 0.25,
                 moving_speed: 0.3,
+                flinch: FlinchConfig {
+                    soft_speed: 3.0,
+                    hard_speed: 8.0,
+                    in_secs: 0.05,
+                    out_secs: 0.25,
+                    bends: vec![],
+                    drops: vec![],
+                },
             },
         });
         app.add_plugins(AppearancePlugin {
             config: AppearanceConfig {
-                parts: vec!["body.gltf".into(), "head.gltf".into()],
+                parts: vec![
+                    worn("body.gltf", &[]),
+                    worn("item.gltf", &["hips", "thighs"]),
+                ],
                 model_yaw: PI,
             },
         });
         app
+    }
+
+    fn worn(file: &str, covers: &[&str]) -> WornPart {
+        WornPart {
+            file: file.into(),
+            covers: covers.iter().map(|&name| name.to_owned()).collect(),
+        }
+    }
+
+    /// A dressed player, and their body and item parts, neither loaded yet.
+    fn dressed_player(app: &mut App) -> [Entity; 2] {
+        app.world_mut()
+            .spawn((PlayerPosition::default(), Predicted));
+        app.world_mut().run_schedule(Update);
+        let mut parts = app.world_mut().query::<(Entity, &Covers)>();
+        let mut parts: Vec<(Entity, usize)> = parts
+            .iter(app.world())
+            .map(|(part, covers)| (part, covers.0.len()))
+            .collect();
+        parts.sort_by_key(|&(_, covered)| covered);
+        [parts[0].0, parts[1].0]
+    }
+
+    /// Gives a part the nodes its glTF scene would, and finishes loading it.
+    fn load(app: &mut App, part: Entity, names: &[&str]) -> Vec<Entity> {
+        let wrapper = named(app, "Scene", part);
+        let armature = named(app, "Armature", wrapper);
+        let nodes = names
+            .iter()
+            .map(|name| {
+                let node = named(app, name, armature);
+                app.world_mut()
+                    .entity_mut(node)
+                    .insert(Visibility::default());
+                node
+            })
+            .collect();
+        finish_loading(app, part);
+        app.world_mut().run_schedule(PostUpdate);
+        nodes
+    }
+
+    fn hidden(app: &App, nodes: &[Entity]) -> Vec<bool> {
+        nodes
+            .iter()
+            .map(|&node| app.world().get::<Visibility>(node) == Some(&Visibility::Hidden))
+            .collect()
+    }
+
+    fn unknown_names(app: &App) -> Vec<String> {
+        let unknown = &app.world().resource::<UnknownRegions>().0;
+        let mut names: Vec<String> = unknown.iter().cloned().collect();
+        names.sort();
+        names
     }
 
     fn rig_count(app: &mut App) -> usize {
@@ -309,6 +473,92 @@ mod tests {
 
                 test("it gets no body", || {
                     assert_eq!(rig_count(&mut app), 0);
+                });
+            });
+        });
+    }
+
+    #[spec]
+    fn covering_regions() {
+        given("a player wearing an item that covers two regions", || {
+            let mut app = appearance_app();
+            let [body, item] = dressed_player(&mut app);
+            let regions = ["hips", "thighs", "calves"];
+
+            when("the body loads first", || {
+                let skin = load(&mut app, body, &regions);
+                let before = hidden(&app, &skin);
+                load(&mut app, item, &["cloth"]);
+
+                test("nothing is covered before the item loads", || {
+                    assert_eq!(before, [false, false, false]);
+                });
+
+                test("only the covered regions are hidden", || {
+                    assert_eq!(hidden(&app, &skin), [true, true, false]);
+                });
+
+                test("they stay hidden on later frames", || {
+                    app.world_mut().run_schedule(PostUpdate);
+                    assert_eq!(hidden(&app, &skin), [true, true, false]);
+                });
+
+                test("no name is reported as unknown", || {
+                    assert!(unknown_names(&app).is_empty());
+                });
+            });
+
+            when("the item loads first", || {
+                load(&mut app, item, &["cloth"]);
+                let early = unknown_names(&app);
+                let skin = load(&mut app, body, &regions);
+
+                test("the covered regions are hidden once the body loads", || {
+                    assert_eq!(hidden(&app, &skin), [true, true, false]);
+                });
+
+                test("regions still loading aren't reported as unknown", || {
+                    assert!(early.is_empty() && unknown_names(&app).is_empty());
+                });
+            });
+
+            when("the item stops covering a region", || {
+                let skin = load(&mut app, body, &regions);
+                load(&mut app, item, &["cloth"]);
+                app.world_mut().get_mut::<Covers>(item).unwrap().0.pop();
+                app.world_mut().run_schedule(PostUpdate);
+
+                test("that region is drawn again", || {
+                    assert_eq!(hidden(&app, &skin), [true, false, false]);
+                });
+            });
+
+            when("the item is taken off", || {
+                let skin = load(&mut app, body, &regions);
+                load(&mut app, item, &["cloth"]);
+                app.world_mut().despawn(item);
+                app.world_mut().run_schedule(PostUpdate);
+
+                test("everything is drawn again", || {
+                    assert_eq!(hidden(&app, &skin), [false, false, false]);
+                });
+            });
+
+            when("a covered name is nowhere on the body", || {
+                let skin = load(&mut app, body, &["hips", "calves"]);
+                load(&mut app, item, &["cloth"]);
+
+                test("the regions it does name are still hidden", || {
+                    assert_eq!(hidden(&app, &skin), [true, false]);
+                });
+
+                test("the unknown name is reported once", || {
+                    app.world_mut()
+                        .get_mut::<Covers>(item)
+                        .unwrap()
+                        .set_changed();
+                    app.world_mut().run_schedule(PostUpdate);
+                    assert_eq!(unknown_names(&app), ["thighs"]);
                 });
             });
         });

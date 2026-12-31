@@ -7,3 +7,6 @@
 /tools/art-bake/target
 /imported_assets
 __pycache__/
+
+# The backups Blender keeps beside a file it saves.
+*.blend[0-9]*

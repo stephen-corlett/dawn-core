@@ -1,6 +1,7 @@
 //! A minimal 3D scene for trying a Bevy plugin on its own: a window, a square of
 //! ground, lighting, and a camera.
 
+use background_window::BackgroundWindowPlugin;
 use bevy::asset::AssetMode;
 use bevy::gilrs::GilrsPlugin;
 use bevy::prelude::*;
@@ -41,6 +42,7 @@ impl Plugin for SandboxPlugin {
                 })
                 .disable::<GilrsPlugin>(),
         );
+        app.add_plugins(BackgroundWindowPlugin::from_process());
 
         let ground_size = self.ground_size;
         app.add_systems(
