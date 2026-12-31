@@ -20,15 +20,15 @@ pub use check::{
     CheckRules, EmptySpot, PlaceReport, RouteReport, Sighting, SiteReport, ZoneReport, check_zone,
 };
 pub use dressing::{
-    Air, Dirt, DressedRegion, Dressing, KeepClear, Rgb, Sky, Smoke, Stand, StandIn, Turf,
-    ZoneDressing, ZoneMood,
+    Air, Bounce, Dirt, DressedRegion, Dressing, KeepClear, Rgb, Sky, Smoke, SmokeSource, Stand,
+    StandBox, StandIn, StandRound, Turf, ZoneDressing, ZoneMood,
 };
 pub use forest::{Forest, PlacedProp};
 pub use shape::{
-    BlockedLand, Detail, Landmark, Place, Route, ShapeError, Site, SiteKind, SitePart, Stroke,
-    StrokeAction, ZoneShape, yaw_towards,
+    BlockedLand, Detail, Landmark, PartBox, Place, Route, ShapeError, Site, SiteKind, SitePart,
+    Stroke, StrokeAction, ZoneShape, yaw_towards,
 };
-pub use solids::{Solid, Solids};
+pub use solids::{Block, LowSolids, Solid, Solids, Steps};
 pub use zone::{Zone, load_zone};
 
 use bevy::prelude::*;

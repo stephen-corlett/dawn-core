@@ -11,7 +11,6 @@ use bevy::mesh::{Indices, PrimitiveTopology};
 use bevy::prelude::*;
 use bevy::tasks::futures::check_ready;
 use bevy::tasks::{AsyncComputeTaskPool, Task};
-use movement::WalkSurface;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
@@ -19,6 +18,29 @@ use std::sync::Arc;
 const FINEST_NORMAL_STEP: f32 = 2.0;
 const GROUND_ROUGHNESS: f32 = 1.0;
 const GROUND_REFLECTANCE: f32 = 0.2;
+
+/// A sculpted ground surface that repeats.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GroundSurface {
+    pub color: String,
+    pub normal: String,
+    /// Shade in red, roughness in green, and height in blue. Ground is never metal, and height decides
+    /// which of two surfaces shows where they meet.
+    pub packed: String,
+    /// How many meters one copy covers.
+    pub tile_size: f32,
+}
+
+/// Two ruts sculpted as maps, which repeat along a path.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CartRuts {
+    /// The slopes across the path and along it, as a normal map.
+    pub normal: String,
+    /// Shade in red, how dry the earth is in green, and height in blue.
+    pub packed: String,
+    /// How far the maps reach across a path, and how far along it they go before they repeat.
+    pub size: Vec2,
+}
 
 /// How a zone's ground is drawn. These are tuning, so the game supplies them.
 #[derive(Clone, Debug, PartialEq)]
@@ -58,7 +80,13 @@ pub struct ZoneGroundConfig {
     /// The same for a floor that's dry. A region mixes the two.
     pub dry_floor_texture: Option<String>,
     /// The color texture of bare dirt, in the same way.
-    pub dirt_texture: Option<String>,
+    pub dirt_texture: Option<GroundSurface>,
+    /// Fallen leaves, laid over the floor of a region that has them.
+    pub litter_texture: Option<GroundSurface>,
+    /// Cropped grass, which is the floor of a region with turf. It takes its color from the turf.
+    pub turf_texture: Option<GroundSurface>,
+    /// The ruts of a path that has them. With none, a path is flat.
+    pub ruts: Option<CartRuts>,
     /// How far a region's edge strays from its outline, so that it looks natural.
     pub region_wander: f32,
     /// How far the edge of bare dirt strays.
@@ -202,7 +230,7 @@ fn tile_mesh(zone: &Zone, config: &ZoneGroundConfig, tile: Tile) -> Mesh {
     let mut push = |at: Vec2, drop: f32| -> u32 {
         positions.push([
             at.x - middle.x,
-            zone.ground_height(at) - drop,
+            zone.terrain_height(at) - drop,
             at.y - middle.y,
         ]);
         normals.push(surface_normal(zone, at, cell.max(FINEST_NORMAL_STEP)).to_array());
@@ -257,8 +285,9 @@ fn tile_mesh(zone: &Zone, config: &ZoneGroundConfig, tile: Tile) -> Mesh {
 }
 
 fn surface_normal(zone: &Zone, at: Vec2, step: f32) -> Vec3 {
-    let across = zone.ground_height(at + Vec2::X * step) - zone.ground_height(at - Vec2::X * step);
-    let along = zone.ground_height(at + Vec2::Y * step) - zone.ground_height(at - Vec2::Y * step);
+    let across =
+        zone.terrain_height(at + Vec2::X * step) - zone.terrain_height(at - Vec2::X * step);
+    let along = zone.terrain_height(at + Vec2::Y * step) - zone.terrain_height(at - Vec2::Y * step);
     Vec3::new(-across, 2.0 * step, -along).normalize()
 }
 
@@ -449,6 +478,9 @@ mod tests {
             floor_texture: None,
             dry_floor_texture: None,
             dirt_texture: None,
+            litter_texture: None,
+            turf_texture: None,
+            ruts: None,
             region_wander: 1.0,
             dirt_wander: 0.5,
             turf_from: 10.0,
@@ -615,7 +647,7 @@ mod tests {
                 let middle = side * side / 2;
 
                 test("the ground follows the zone's height", || {
-                    assert_eq!(positions[middle][1], zone.ground_height(Vec2::ZERO));
+                    assert_eq!(positions[middle][1], zone.terrain_height(Vec2::ZERO));
                 });
 
                 test("every edge has a skirt hanging from it", || {
@@ -783,6 +815,7 @@ mod tests {
         app.add_plugins((TaskPoolPlugin::default(), AssetPlugin::default()));
         app.init_asset::<Mesh>();
         app.init_asset::<Image>();
+        app.init_asset::<bevy::shader::Shader>();
         app.add_plugins(ZoneGroundPlugin {
             zone: Arc::new(zone()),
             config,
@@ -896,6 +929,7 @@ mod tests {
             app.add_plugins((TaskPoolPlugin::default(), AssetPlugin::default()));
             app.init_asset::<Mesh>();
             app.init_asset::<StandardMaterial>();
+            app.init_asset::<bevy::shader::Shader>();
             app.add_plugins(ZoneGroundPlugin {
                 zone: Arc::new(zone()),
                 config: config(),
@@ -985,6 +1019,7 @@ mod tests {
             app.add_plugins((TaskPoolPlugin::default(), AssetPlugin::default()));
             app.init_asset::<Mesh>();
             app.init_asset::<StandardMaterial>();
+            app.init_asset::<bevy::shader::Shader>();
             app.add_plugins(ZoneGroundPlugin {
                 zone: Arc::new(zone()),
                 config: config(),

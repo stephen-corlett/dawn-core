@@ -6,6 +6,7 @@
 //! options to show those instead of the hero assets. `--zone <shape>` lights it with that zone's
 //! mood instead of the default forest's, and `--region <name>` with the air deep inside one region.
 
+use background_window::BackgroundWindowPlugin;
 use bevy::camera::primitives::Aabb;
 use bevy::ecs::system::SystemParam;
 use bevy::gilrs::GilrsPlugin;
@@ -20,7 +21,7 @@ use client::look::{avatar_plugin, world_plugin};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use world::client::Mood;
+use world::client::{Mood, WorldShown};
 use world::{Forest, WorldConfig};
 
 const HEROES: [&str; 3] = [CHARACTER, "nature/Pine_1.gltf", "nature/Rock_Medium_1.gltf"];
@@ -29,7 +30,12 @@ const CHARACTER: &str = "character";
 
 /// How far the camera stands from the surface it faces, in meters.
 const DISTANCES: [f32; 3] = [1.0, 5.0, 20.0];
-const WINDOW_SIZE: (u32, u32) = (1280, 720);
+/// The view after those, which backs away until the whole model fits.
+const WHOLE: usize = DISTANCES.len();
+/// The room left around a whole model, as a share of its size.
+const WHOLE_MARGIN: f32 = 1.12;
+/// The size of the reference games' shots, so that neither looks sharper than the other.
+const WINDOW_SIZE: (u32, u32) = (1920, 1080);
 /// A person's eye height, which is what the camera aims at on anything tall enough.
 const EYE_HEIGHT: f32 = 1.6;
 /// How far up anything shorter is aimed at. High enough to show a character's face.
@@ -43,6 +49,8 @@ const WALL_SIZE: Vec3 = Vec3::new(120.0, 30.0, 2.0);
 /// Long enough for the sky's light and the post-processing to settle after loading.
 const SETTLE_SECS: f32 = 3.0;
 const FRAMES_PER_VIEW: u32 = 15;
+/// Plants draw black while their color shader compiles, and that only starts once one is in view.
+const FRAMES_FOR_FIRST_VIEW: u32 = 1200;
 /// Long enough for the last screenshot to reach the disk.
 const FINISH_FRAMES: u32 = 120;
 
@@ -193,6 +201,7 @@ fn main() -> AppExit {
             .set(cooked_assets(&config.asset_folder))
             .disable::<GilrsPlugin>(),
     );
+    app.add_plugins(BackgroundWindowPlugin::from_process());
     app.add_plugins(world);
     app.insert_resource(Scene {
         stations: Vec::new(),
@@ -265,7 +274,8 @@ fn spawn_stations(
         .enumerate()
         .map(|(index, model)| {
             let parts = if model == CHARACTER {
-                avatar_plugin(0.0).appearance.parts
+                let worn = avatar_plugin(0.0).appearance.parts;
+                worn.into_iter().map(|part| part.file).collect()
             } else {
                 vec![model.clone()]
             };
@@ -311,7 +321,9 @@ fn wait_for_assets(
     mut scene: ResMut<Scene>,
     time: Res<Time>,
     assets: Res<AssetServer>,
+    shown: Res<WorldShown>,
     framing: Framing,
+    mut nodes: Query<(&Name, &mut Visibility)>,
     mut exit: MessageWriter<AppExit>,
 ) {
     let scene = &mut *scene;
@@ -331,12 +343,22 @@ fn wait_for_assets(
                     has_meshes(station.roots(Row::Sunlit)) && has_meshes(station.roots(Row::Shaded))
                 });
             if loaded && !scene.stations.is_empty() {
+                // What the character wears covers parts of its body.
+                let worn = avatar_plugin(0.0).appearance.parts;
+                let covered: HashSet<String> =
+                    worn.into_iter().flat_map(|part| part.covers).collect();
+                for (name, mut visibility) in &mut nodes {
+                    if covered.contains(name.as_str()) {
+                        *visibility = Visibility::Hidden;
+                    }
+                }
                 scene.stage = Stage::Settling {
                     until: time.elapsed_secs() + SETTLE_SECS,
                 };
             }
         }
-        Stage::Settling { until } if time.elapsed_secs() >= until => {
+        // The window is empty until the world is shown.
+        Stage::Settling { until } if time.elapsed_secs() >= until && shown.get() => {
             scene.stage = if scene.capture.is_some() {
                 Stage::Capturing { next: 0, frames: 0 }
             } else {
@@ -366,9 +388,14 @@ fn browse_views(
     if keys.just_pressed(KeyCode::ArrowLeft) {
         view.station = (view.station + stations - 1) % stations;
     }
-    for (distance, key) in [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3]
-        .into_iter()
-        .enumerate()
+    for (distance, key) in [
+        KeyCode::Digit1,
+        KeyCode::Digit2,
+        KeyCode::Digit3,
+        KeyCode::Digit4,
+    ]
+    .into_iter()
+    .enumerate()
     {
         if keys.just_pressed(key) {
             view.distance = distance;
@@ -406,7 +433,12 @@ fn capture_views(
                 **camera = camera_for(view, &scene.stations, scene.compass, &mut framing);
             }
             *frames += 1;
-            if *frames == FRAMES_PER_VIEW {
+            let needed = if *next == 0 {
+                FRAMES_FOR_FIRST_VIEW
+            } else {
+                FRAMES_PER_VIEW
+            };
+            if *frames == needed {
                 let folder = scene.capture.as_ref().unwrap();
                 std::fs::create_dir_all(folder).unwrap();
                 let name = view_name(&scene.stations, view);
@@ -444,7 +476,8 @@ fn all_views(stations: usize) -> Vec<View> {
     let mut views = Vec::new();
     for station in 0..stations {
         for row in [Row::Sunlit, Row::Shaded] {
-            for distance in 0..DISTANCES.len() {
+            // The whole model comes first, so that every shader has started by the first view.
+            for distance in (0..=WHOLE).rev() {
                 views.push(View {
                     station,
                     row,
@@ -459,8 +492,10 @@ fn all_views(stations: usize) -> Vec<View> {
 fn view_name(stations: &[Station], view: View) -> String {
     let model = Path::new(&stations[view.station].name);
     let stem = model.file_stem().unwrap().to_string_lossy();
-    let meters = DISTANCES[view.distance] as u32;
-    format!("{stem}_{}_{meters}m", view.row.name())
+    let distance = DISTANCES
+        .get(view.distance)
+        .map_or_else(|| "whole".into(), |meters| format!("{meters}m"));
+    format!("{stem}_{}_{distance}", view.row.name())
 }
 
 /// Every mesh under these roots.
@@ -517,6 +552,18 @@ fn camera_for(
     let height = (high.y - low.y) * FOCUS_SHARE_OF_HEIGHT;
     let focus = Vec3::new(middle.x, low.y + height.min(EYE_HEIGHT), middle.z);
     let to_camera = compass.to_camera();
+    if view.distance == WHOLE {
+        let size = high - low;
+        let tall = size
+            .y
+            .max(size.x.max(size.z) * WINDOW_SIZE.1 as f32 / WINDOW_SIZE.0 as f32);
+        let half_view = PerspectiveProjection::default().fov * 0.5;
+        let away = tall * 0.5 * WHOLE_MARGIN / half_view.tan() + size.x.max(size.z) * 0.25;
+        // From where a person would stand to look at it.
+        let level = Vec3::new(to_camera.x, 0.0, to_camera.z).normalize();
+        let eye = (middle + level * away).with_y(low.y + height.min(EYE_HEIGHT));
+        return Transform::from_translation(eye).looking_at(middle, Vec3::Y);
+    }
     let reach = (high - low).length() + 1.0;
     let filter = |entity: Entity| entities.contains(&entity);
     let settings = MeshRayCastSettings::default()

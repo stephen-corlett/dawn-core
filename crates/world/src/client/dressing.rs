@@ -1,19 +1,28 @@
 //! Draws what's planted in a zone, in more detail the nearer it is: the real model, then a simpler
 //! one, then a stand-in or nothing at all. Each plant fades from one to the next by its own distance.
 //! Models only exist near the camera, in cells that come and go as it moves, always farther off than
-//! they're drawn, so that loading never shows. The air also follows the camera here, thick in a wood
-//! and thin above it.
+//! they're drawn, so that loading never shows. The air and light also follow the camera here, thick and
+//! dim in a wood, and thin and bright above it.
 
+use super::mood::bounced;
 use super::simpler::simpler;
 use super::stand_ins::{
     FarTree, StandInMaterial, add_stand_ins, stand_in_block, stand_in_material,
 };
 use crate::{PlacedProp, Stand, Zone};
+use bevy::camera::Exposure;
 use bevy::camera::visibility::VisibilityRange;
-use bevy::light::NotShadowCaster;
+use bevy::light::{AtmosphereEnvironmentMapLight, EnvironmentMapLight, NotShadowCaster};
 use bevy::prelude::*;
+use bevy::render::view::ColorGrading;
+use bevy::tasks::futures::check_ready;
+use bevy::tasks::{AsyncComputeTaskPool, Task};
 use std::collections::HashMap;
 use std::sync::Arc;
+
+/// How many models have their simpler versions made at once. The pool they're made on grows the
+/// turf too, so they don't take all of it.
+const MODELS_AT_ONCE: usize = 3;
 
 /// How dressing is streamed. These are tuning, so the game supplies them.
 #[derive(Clone, Debug, PartialEq)]
@@ -37,7 +46,7 @@ pub struct DressingConfig {
     /// How far off stand-ins take over from trees.
     pub stand_ins_from: f32,
     /// The texture far trees wear: a round, grey cluster of leaves, cut out, with a solid first
-    /// corner. `tools/art-bake/kit/far_leaves.py` bakes it.
+    /// corner.
     pub far_leaves: String,
 }
 
@@ -101,6 +110,7 @@ impl Plugin for DressingPlugin {
                         let scene = GltfAssetLabel::Scene(0).from_asset(stand.model.clone());
                         models.push(Model {
                             scene: assets.load(scene),
+                            preparing: None,
                             parts: None,
                         });
                         models.len() - 1
@@ -130,7 +140,7 @@ impl Plugin for DressingPlugin {
                 });
             },
         );
-        let systems = (prepare_model, stream_cells, hide_swallowed, follow_air);
+        let systems = (prepare_models, stream_cells, hide_swallowed, follow_air);
         app.add_systems(Update, systems.chain());
     }
 }
@@ -141,14 +151,23 @@ type CellKey = (IVec2, usize, Detail);
 /// A model, and the pieces it's drawn from once it has loaded.
 struct Model {
     scene: Handle<WorldAsset>,
+    preparing: Option<Preparing>,
     parts: Option<Vec<ModelPart>>,
 }
 
-struct ModelPart {
-    mesh: Handle<Mesh>,
+/// A loaded model whose simpler version is being made. Its parts stand in their own meshes until
+/// then.
+struct Preparing {
+    parts: Vec<ModelPart>,
+    /// The simpler mesh of each part, where it has one.
+    simpler: Task<Vec<Option<Mesh>>>,
+}
+
+pub(super) struct ModelPart {
+    pub(super) mesh: Handle<Mesh>,
     simpler: Handle<Mesh>,
-    material: Handle<StandardMaterial>,
-    placed: Transform,
+    pub(super) material: Handle<StandardMaterial>,
+    pub(super) placed: Transform,
 }
 
 #[derive(Resource)]
@@ -223,9 +242,10 @@ fn far_trees(props: &[PlacedProp], stands: &[Stand], size: f32) -> HashMap<IVec2
     cells
 }
 
-/// Takes one model that has loaded apart, and makes its simpler version. That takes a few
-/// milliseconds, so only one is done in a frame.
-fn prepare_model(
+/// Takes models that have loaded apart, and makes their simpler versions. A big tree's takes tens
+/// of milliseconds, so it's done away from the main thread. A model has no parts, and so isn't
+/// shown, until it's done.
+fn prepare_models(
     streamed: Option<ResMut<Streamed>>,
     scenes: Res<Assets<WorldAsset>>,
     mut meshes: ResMut<Assets<Mesh>>,
@@ -233,14 +253,46 @@ fn prepare_model(
     let Some(mut streamed) = streamed else {
         return;
     };
-    let mut waiting = streamed.models.iter_mut().filter(|m| m.parts.is_none());
-    if let Some((model, scene)) = waiting.find_map(|m| scenes.get(&m.scene).map(|scene| (m, scene)))
-    {
-        model.parts = Some(model_parts(&scene.world, &mut meshes));
+    // Looking for work mustn't mark the resource as changed every frame.
+    if streamed.models.iter().all(|model| model.parts.is_some()) {
+        return;
+    }
+    for model in &mut streamed.models {
+        let Some(preparing) = &mut model.preparing else {
+            continue;
+        };
+        let Some(made) = check_ready(&mut preparing.simpler) else {
+            continue;
+        };
+        let parts = model.preparing.take().map_or_else(Vec::new, |p| p.parts);
+        let parts = parts.into_iter().zip(made).map(|(mut part, simple)| {
+            if let Some(simple) = simple {
+                part.simpler = meshes.add(simple);
+            }
+            part
+        });
+        model.parts = Some(parts.collect());
+    }
+
+    let running = streamed.models.iter().filter(|m| m.preparing.is_some());
+    let free = MODELS_AT_ONCE.saturating_sub(running.count());
+    let waiting = streamed
+        .models
+        .iter_mut()
+        .filter(|m| m.parts.is_none() && m.preparing.is_none())
+        .filter_map(|m| scenes.get(&m.scene).map(|scene| (m, scene)));
+    for (model, scene) in waiting.take(free) {
+        let parts = model_parts(&scene.world);
+        let real: Vec<Option<Mesh>> = parts.iter().map(|p| meshes.get(&p.mesh).cloned()).collect();
+        let task = async move { real.iter().map(|m| m.as_ref().and_then(simpler)).collect() };
+        model.preparing = Some(Preparing {
+            parts,
+            simpler: AsyncComputeTaskPool::get().spawn(task),
+        });
     }
 }
 
-fn model_parts(scene: &World, meshes: &mut Assets<Mesh>) -> Vec<ModelPart> {
+pub(super) fn model_parts(scene: &World) -> Vec<ModelPart> {
     type Drawn = (
         Entity,
         &'static Mesh3d,
@@ -257,10 +309,9 @@ fn model_parts(scene: &World, meshes: &mut Assets<Mesh>) -> Vec<ModelPart> {
             placed = own(parent) * placed;
             above = scene.get::<ChildOf>(parent);
         }
-        let simple = meshes.get(&mesh.0).and_then(simpler);
         ModelPart {
             mesh: mesh.0.clone(),
-            simpler: simple.map_or_else(|| mesh.0.clone(), |simple| meshes.add(simple)),
+            simpler: mesh.0.clone(),
             material: material.0.clone(),
             placed,
         }
@@ -392,16 +443,40 @@ fn prop_transform(prop: &PlacedProp) -> Transform {
         .with_scale(Vec3::splat(prop.scale))
 }
 
-/// Sets the camera's fog from the air where it stands.
+/// What decides how bright a camera's picture is.
+type SeenBy = (
+    &'static mut Exposure,
+    &'static mut AtmosphereEnvironmentMapLight,
+    // The sky's strength is only copied to this once, when the camera appears, and this is what's drawn.
+    Option<&'static mut EnvironmentMapLight>,
+    &'static mut AmbientLight,
+    &'static mut ColorGrading,
+);
+
+/// Sets the camera's fog and light from where it stands.
 fn follow_air(
     streamed: Option<Res<Streamed>>,
-    mut cameras: Query<(&GlobalTransform, &mut DistanceFog), With<Camera3d>>,
+    mut cameras: Query<(&GlobalTransform, &mut DistanceFog, SeenBy), With<Camera3d>>,
 ) {
     let Some(dressing) = streamed.as_ref().and_then(|s| s.zone.dressing()) else {
         return;
     };
-    for (camera, mut fog) in &mut cameras {
-        let air = dressing.air_at(camera.translation().xz());
+    for (camera, mut fog, (mut exposure, mut sky, drawn_sky, mut bounce, mut grading)) in
+        &mut cameras
+    {
+        let at = camera.translation().xz();
+        let light = dressing.light_at(at);
+        exposure.ev100 = light.exposure_ev100;
+        sky.intensity = light.sky_light;
+        if let Some(mut drawn_sky) = drawn_sky {
+            drawn_sky.intensity = light.sky_light;
+        }
+        *bounce = bounced(light.bounce);
+        grading.global.post_saturation = light.saturation;
+        for section in grading.all_sections_mut() {
+            section.contrast = light.contrast;
+        }
+        let air = dressing.air_at(at);
         fog.color = Color::srgb(air.color.0, air.color.1, air.color.2);
         fog.falloff = FogFalloff::Linear {
             start: air.start,
@@ -446,6 +521,7 @@ mod tests {
                     ground: (0.2, 0.15, 0.1),
                     air: Some(Air(color: (0.3, 0.3, 0.3), start: 10.0, end: 90.0)),
                     air_depth: 40.0, canopy: 15.0,
+                    light: Some(Light(exposure_ev100: 12.0, sky_light: 3.0, bounce: Bounce(color: (0.8, 0.6, 0.4), strength: 200.0), saturation: 0.6, contrast: 1.2)),
                     stands: [
                         Stand(model: "oak.gltf", per_hectare: 100.0, scale: (1.0, 1.0),
                             reach: 100.0,
@@ -495,7 +571,7 @@ mod tests {
     }
 
     /// Stands in for loading: every model is one ball, a meter above its root.
-    fn load_models(app: &mut App) {
+    fn give_scenes(app: &mut App) {
         let ball = Mesh::from(Sphere::new(1.0));
         let ball = app.world_mut().resource_mut::<Assets<Mesh>>().add(ball);
         let models = &app.world().resource::<Streamed>().models;
@@ -510,8 +586,18 @@ mod tests {
             let mut assets = app.world_mut().resource_mut::<Assets<WorldAsset>>();
             assets.insert(scene, WorldAsset { world }).unwrap();
         }
-        for _ in &scenes {
+    }
+
+    /// Loads every model, and waits until each has its simpler version.
+    fn load_models(app: &mut App) {
+        give_scenes(app);
+        let waiting = |app: &App| {
+            let models = &app.world().resource::<Streamed>().models;
+            models.iter().any(|model| model.parts.is_none())
+        };
+        while waiting(app) {
             app.update();
+            std::thread::yield_now();
         }
     }
 
@@ -521,6 +607,11 @@ mod tests {
                 Camera3d::default(),
                 GlobalTransform::from_translation(at),
                 DistanceFog::default(),
+                AtmosphereEnvironmentMapLight::default(),
+                EnvironmentMapLight::default(),
+                AmbientLight::default(),
+                ColorGrading::default(),
+                Exposure::default(),
             ))
             .id()
     }
@@ -609,6 +700,29 @@ mod tests {
                 });
             });
 
+            when("the camera's light is looked at", || {
+                app.update();
+
+                test("it's the wood's", || {
+                    let exposure = app.world().get::<Exposure>(camera).unwrap();
+                    assert_eq!(exposure.ev100, 12.0);
+                    let sky = app.world().get::<AtmosphereEnvironmentMapLight>(camera);
+                    assert_eq!(sky.unwrap().intensity, 3.0);
+                    let drawn_sky = app.world().get::<EnvironmentMapLight>(camera).unwrap();
+                    assert_eq!(drawn_sky.intensity, 3.0);
+                    let bounce = app.world().get::<AmbientLight>(camera).unwrap();
+                    assert_eq!(bounce.color, Color::srgb(0.8, 0.6, 0.4));
+                    assert_eq!(bounce.brightness, 200.0);
+                    let grading = app.world().get::<ColorGrading>(camera).unwrap();
+                    assert_eq!(grading.global.post_saturation, 0.6);
+                    assert!(
+                        grading
+                            .all_sections()
+                            .all(|section| section.contrast == 1.2)
+                    );
+                });
+            });
+
             when("the camera walks far away", || {
                 load_models(&mut app);
                 app.world_mut()
@@ -662,6 +776,40 @@ mod tests {
                     assert!(app.world().get_resource::<Streamed>().is_none());
                     let fog = app.world().get::<DistanceFog>(camera).unwrap();
                     assert_eq!(fog.color, DistanceFog::default().color);
+                });
+            });
+        });
+
+        given("more models than are prepared at once", || {
+            let mut app = dressed_app(zone());
+            app.update();
+            let mut streamed = app.world_mut().resource_mut::<Streamed>();
+            let scene = streamed.models[0].scene.clone();
+            streamed.models.extend((0..6).map(|_| Model {
+                scene: scene.clone(),
+                preparing: None,
+                parts: None,
+            }));
+            give_scenes(&mut app);
+
+            when("they've just loaded", || {
+                app.update();
+                let models = &app.world().resource::<Streamed>().models;
+
+                test("only a few are started, and none can be shown yet", || {
+                    let started = models.iter().filter(|m| m.preparing.is_some()).count();
+                    assert_eq!(started, MODELS_AT_ONCE);
+                    assert!(models.iter().all(|model| model.parts.is_none()));
+                });
+            });
+
+            when("there's been time for all of them", || {
+                load_models(&mut app);
+                let models = &app.world().resource::<Streamed>().models;
+
+                test("each has a simpler version of its own", || {
+                    let mut parts = models.iter().flat_map(|m| m.parts.iter().flatten());
+                    assert!(parts.all(|part| part.simpler != part.mesh));
                 });
             });
         });

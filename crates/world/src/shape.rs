@@ -2,7 +2,7 @@
 //! Every stroke and blocked area has a name and a reason, because a zone is a list of decisions
 //! that a person can read and change. See docs/zone-pipeline.md.
 
-use crate::{Solid, terrain};
+use crate::{Block, Solid, terrain};
 use bevy::math::ops;
 use bevy::prelude::*;
 use serde::Deserialize;
@@ -123,9 +123,14 @@ pub struct SitePart {
     /// How far it's turned around the vertical, in radians.
     #[serde(default)]
     pub turn: f32,
-    /// Whether a player walks over this, as with turned earth. Anything else is solid.
+    /// Whether a player walks over this, as with turned earth. Anything else is solid. A walkable part
+    /// can still have solid stems.
     #[serde(default)]
     pub walkable: bool,
+    /// How far a shrub's woody stems reach from its middle, at the model's own size. They're solid as
+    /// one circle that turns nothing else solid, so the leaves past them brush by.
+    #[serde(default)]
+    pub stem_radius: Option<f32>,
     /// The glTF file to draw here, relative to the asset folder. Its front faces along +Z before it's
     /// turned. With none, it's a grey block.
     #[serde(default)]
@@ -133,10 +138,98 @@ pub struct SitePart {
     /// How much bigger than its file the model is drawn.
     #[serde(default = "unscaled")]
     pub scale: f32,
+    /// What stops a player here and what they stand on, for a shape that circles can't follow.
+    /// When there's any, it replaces the footprint as what's solid.
+    #[serde(default)]
+    pub boxes: Vec<PartBox>,
 }
 
 fn unscaled() -> f32 {
     1.0
+}
+
+/// A shape in a part's model: `at` and `size` are meters along the model's own X and Z, and heights are
+/// above the ground at the middle of the part. All of it turns and scales with the part. Walls and
+/// steps are for walking. The rest only stop the camera.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+pub enum PartBox {
+    /// Pushes a player out, however high it looks. It blocks the camera up to `height`, and with
+    /// none it doesn't block it.
+    Wall {
+        at: Point,
+        size: (f32, f32),
+        #[serde(default)]
+        height: Option<f32>,
+    },
+    /// Is walked up onto. Its flat top is `height` above the ground at the middle of the part.
+    Step {
+        at: Point,
+        size: (f32, f32),
+        height: f32,
+    },
+    /// Low wood that's walked over or jumped onto, such as a brush pile. Its top is `top` above the
+    /// ground at the middle of the part. It doesn't block the camera.
+    Low {
+        at: Point,
+        size: (f32, f32),
+        top: f32,
+    },
+    /// A [`PartBox::Low`] that's round, such as a stump or a barrel.
+    LowRound { at: Point, radius: f32, top: f32 },
+    /// A box in the air or on the ground, such as a chimney.
+    Mass {
+        at: Point,
+        size: (f32, f32),
+        from: f32,
+        height: f32,
+    },
+    /// An upright round post in the air or on the ground, such as a great tree's trunk.
+    Round {
+        at: Point,
+        radius: f32,
+        from: f32,
+        height: f32,
+    },
+    /// A roof with its ridge along X. The ridge is `ridge.0` high at the -X end and `ridge.1` at the
+    /// +X end. It falls `drop` to the eaves on each side, and the eaves are `lip` thick. `hips` cuts
+    /// the ends back: how high the roof is at the -X and +X ends, and how far in they meet the ridge.
+    /// With a `shell`, the roof is only that thick, with open air under it, as where it overhangs an
+    /// end wall.
+    Gable {
+        at: Point,
+        size: (f32, f32),
+        ridge: (f32, f32),
+        drop: f32,
+        lip: f32,
+        #[serde(default)]
+        hips: Option<(f32, f32, f32)>,
+        #[serde(default)]
+        shell: Option<f32>,
+    },
+    /// A roof with one slope, `thickness` thick, its top `top.0` high at the -X edge and `top.1` at
+    /// the +X edge.
+    Shed {
+        at: Point,
+        size: (f32, f32),
+        top: (f32, f32),
+        thickness: f32,
+    },
+}
+
+impl PartBox {
+    fn outline(&self) -> (Point, (f32, f32)) {
+        match *self {
+            Self::Round { at, radius, .. } | Self::LowRound { at, radius, .. } => {
+                (at, (radius * 2.0, radius * 2.0))
+            }
+            Self::Wall { at, size, .. }
+            | Self::Step { at, size, .. }
+            | Self::Low { at, size, .. }
+            | Self::Mass { at, size, .. }
+            | Self::Gable { at, size, .. }
+            | Self::Shed { at, size, .. } => (at, size),
+        }
+    }
 }
 
 /// A way through the zone, from one named place or landmark to another.
@@ -293,6 +386,36 @@ impl ZoneShape {
                 if part.width <= 0.0 || part.depth <= 0.0 || part.height <= 0.0 {
                     problems.push(format!("{}: a part needs a size", site.name));
                 }
+                if part.stem_radius.is_some_and(|radius| radius <= 0.0) {
+                    problems.push(format!("{}: stems need a radius above zero", site.name));
+                }
+                let empty = |solid: &PartBox| {
+                    let (_, size) = solid.outline();
+                    let flat = match *solid {
+                        PartBox::Step { height, .. } => height <= 0.0,
+                        PartBox::Low { top, .. } | PartBox::LowRound { top, .. } => top <= 0.0,
+                        PartBox::Wall { height, .. } => height.is_some_and(|height| height <= 0.0),
+                        PartBox::Mass { from, height, .. }
+                        | PartBox::Round { from, height, .. } => height <= from,
+                        PartBox::Gable {
+                            drop,
+                            lip,
+                            hips,
+                            shell,
+                            ..
+                        } => {
+                            drop <= 0.0
+                                || lip <= 0.0
+                                || hips.is_some_and(|(_, _, run)| run <= 0.0)
+                                || shell.is_some_and(|shell| shell <= 0.0)
+                        }
+                        PartBox::Shed { thickness, .. } => thickness <= 0.0,
+                    };
+                    size.0 <= 0.0 || size.1 <= 0.0 || flat
+                };
+                if part.boxes.iter().any(empty) {
+                    problems.push(format!("{}: a box needs a size", site.name));
+                }
             }
         }
         for route in &self.routes {
@@ -403,13 +526,83 @@ impl Site {
 }
 
 impl SitePart {
-    /// Whether a point is under it.
+    /// Where one of its boxes stands in the world.
+    fn block(&self, solid: &PartBox) -> Block {
+        let (middle, size) = solid.outline();
+        let (sin, cos) = ops::sin_cos(self.turn);
+        let middle = point(middle) * self.scale;
+        let turned = Vec2::new(cos, -sin) * middle.x + Vec2::new(sin, cos) * middle.y;
+        Block::new(point(self.at) + turned, point(size) * self.scale, self.turn)
+    }
+
+    /// Every box it has for walking, walls and steps alike.
+    pub fn blocks(&self) -> impl Iterator<Item = Block> {
+        let walked = self.boxes.iter();
+        let walked =
+            walked.filter(|solid| matches!(solid, PartBox::Wall { .. } | PartBox::Step { .. }));
+        walked.map(|solid| self.block(solid))
+    }
+
+    /// Its boxes that push players out.
+    pub fn walls(&self) -> impl Iterator<Item = Block> {
+        let walls = self.boxes.iter();
+        let walls = walls.filter(|solid| matches!(solid, PartBox::Wall { .. }));
+        walls.map(|solid| self.block(solid))
+    }
+
+    /// Its boxes that players stand on, each with how high its top is above the part's ground.
+    pub fn steps(&self) -> impl Iterator<Item = (Block, f32)> {
+        self.boxes.iter().filter_map(|solid| match *solid {
+            PartBox::Step { height, .. } => Some((self.block(solid), height * self.scale)),
+            _ => None,
+        })
+    }
+
+    /// Its low boxes, each with how high its top is above the part's ground.
+    pub fn lows(&self) -> impl Iterator<Item = (Block, f32)> {
+        self.boxes.iter().filter_map(|solid| match *solid {
+            PartBox::Low { top, .. } => Some((self.block(solid), top * self.scale)),
+            _ => None,
+        })
+    }
+
+    /// Its low rounds, each with how high its top is above the part's ground.
+    pub fn rounds(&self) -> impl Iterator<Item = (Solid, f32)> {
+        self.boxes.iter().filter_map(|solid| match *solid {
+            PartBox::LowRound { radius, top, .. } => Some((
+                Solid {
+                    center: self.block(solid).center,
+                    radius: radius * self.scale,
+                },
+                top * self.scale,
+            )),
+            _ => None,
+        })
+    }
+
+    /// Whether its boxes say what's solid on the ground, in place of its footprint.
+    pub(crate) fn shapes_its_own_ground(&self) -> bool {
+        self.blocks().next().is_some()
+            || self.lows().next().is_some()
+            || self.rounds().next().is_some()
+    }
+
+    /// Whether a point is under it, or under one of its boxes.
     pub fn covers(&self, at: Vec2) -> bool {
         let (sin, cos) = ops::sin_cos(self.turn);
         let offset = at - point(self.at);
         let across = offset.dot(Vec2::new(cos, -sin)).abs();
         let along = offset.dot(Vec2::new(sin, cos)).abs();
-        across <= self.width * 0.5 && along <= self.depth * 0.5
+        (across <= self.width * 0.5 && along <= self.depth * 0.5)
+            || self.blocks().any(|block| block.contains(at))
+    }
+
+    /// The circle round its woody stems, if it has any.
+    pub fn stems(&self) -> Option<Solid> {
+        self.stem_radius.map(|radius| Solid {
+            center: point(self.at),
+            radius: radius * self.scale,
+        })
     }
 
     /// The circles that cover its ground: one, or a row along its longer side.
@@ -842,8 +1035,10 @@ mod tests {
                 height: 1.0,
                 turn: 0.0,
                 walkable: false,
+                stem_radius: None,
                 model: None,
                 scale: 1.0,
+                boxes: Vec::new(),
             };
 
             when("its footprint is worked out", || {
@@ -1074,6 +1269,145 @@ mod tests {
                     assert_eq!(east, Vec2::new(300.5, 50.0));
                     assert_eq!(south, Vec2::new(250.0, -0.5));
                     assert_eq!(north, Vec2::new(250.0, 100.5));
+                });
+            });
+        });
+    }
+
+    #[spec]
+    fn a_part_with_boxes() {
+        given("a turned, doubled part with a wall and a step", || {
+            let part: SitePart = ron::from_str(
+                r#"(what: "the porch", at: (10.0, 20.0), width: 2.0, depth: 2.0, height: 3.0,
+                    turn: 1.5707964, scale: 2.0, boxes: [
+                        Wall(at: (0.0, 0.0), size: (1.0, 1.0)),
+                        Step(at: (0.0, 3.0), size: (1.0, 0.5), height: 0.25),
+                    ])"#,
+            )
+            .unwrap();
+
+            when("its boxes are stood in the world", || {
+                let (step, height) = part.steps().next().unwrap();
+                let walls = part.walls().count();
+
+                test("they turn and scale with it", || {
+                    assert!(step.center.distance(Vec2::new(16.0, 20.0)) < 0.001);
+                    assert!(step.contains(Vec2::new(16.4, 20.9)));
+                    assert_eq!((height, walls), (0.5, 1));
+                });
+            });
+
+            when("a point under its step is asked about", || {
+                let under = part.covers(Vec2::new(16.0, 20.0));
+
+                test(
+                    "it's covered, though past the part's width and depth",
+                    || {
+                        assert!(under);
+                        assert!(!part.covers(Vec2::new(19.0, 20.0)));
+                    },
+                );
+            });
+
+            when("its footprint is worked out", || {
+                let circles = part.footprint();
+
+                test("the boxes leave it as it was", || {
+                    assert_eq!(circles.len(), 1);
+                    assert_eq!(circles[0].radius, 1.0);
+                });
+            });
+        });
+
+        given("a shape with a flat step", || {
+            let site = r#"sites: [Site(name: "the holding", why: "Home", kind: Site,
+                at: (0.0, 0.0), seen_from: (0.0, 9.0), parts: [SitePart(what: "the porch",
+                at: (0.0, 0.0), width: 1.0, depth: 1.0, height: 1.0,
+                boxes: [Step(at: (0.0, 0.0), size: (1.0, 1.0), height: 0.0)])])], strokes: ["#;
+            let text = SHAPE.replace("strokes: [", site);
+
+            when("it's read", || {
+                let error = ZoneShape::parse(&text).unwrap_err().to_string();
+
+                test("the box is reported", || {
+                    assert!(error.contains("a box needs a size"), "{error}");
+                });
+            });
+        });
+    }
+
+    #[spec]
+    fn low_rounds_at_a_site() {
+        given("a part turned and drawn at twice its size", || {
+            let part: SitePart = ron::from_str(
+                r#"(what: "barrels", at: (10.0, 20.0), width: 2.0, depth: 2.0, height: 2.0,
+                    turn: 1.5707964, scale: 2.0,
+                    boxes: [LowRound(at: (1.0, 0.0), radius: 0.3, top: 0.9)])"#,
+            )
+            .unwrap();
+
+            when("its rounds are stood in the world", || {
+                let (round, top) = part.rounds().next().unwrap();
+
+                test("they turn and grow with it", || {
+                    assert!(round.center.distance(Vec2::new(10.0, 18.0)) < 0.001);
+                    assert_eq!((round.radius, top), (0.6, 1.8));
+                });
+            });
+        });
+    }
+
+    #[spec]
+    fn low_boxes_at_a_site() {
+        given("low boxes with no size or top", || {
+            let problem = |solid: &str| {
+                let text = format!(
+                    r#"ZoneShape(name: "v", seed: 1, base_height: 0.0,
+                    detail: Detail(height: 0.0, spacing: 1.0), strokes: [], blocked: [],
+                    places: [], routes: [], sites: [Site(
+                    name: "the heap", why: "w", kind: Site, at: (0.0, 0.0),
+                    seen_from: (0.0, 9.0), parts: [SitePart(what: "a pile", at: (0.0, 0.0),
+                    width: 1.0, depth: 1.0, height: 1.0, boxes: [{solid}])])])"#
+                );
+                ZoneShape::parse(&text).unwrap_err().to_string()
+            };
+
+            when("it's read", || {
+                test("they're rejected", || {
+                    for solid in [
+                        "Low(at: (0.0, 0.0), size: (0.0, 1.0), top: 1.0)",
+                        "Low(at: (0.0, 0.0), size: (1.0, 1.0), top: 0.0)",
+                        "LowRound(at: (0.0, 0.0), radius: 0.0, top: 1.0)",
+                        "LowRound(at: (0.0, 0.0), radius: 1.0, top: 0.0)",
+                    ] {
+                        assert!(problem(solid).contains("a box needs a size"));
+                    }
+                });
+            });
+        });
+    }
+
+    #[spec]
+    fn stems_at_a_site() {
+        given("stems with no width", || {
+            let problem = |radius: &str| {
+                let text = format!(
+                    r#"ZoneShape(name: "v", seed: 1, base_height: 0.0,
+                    detail: Detail(height: 0.0, spacing: 1.0), strokes: [], blocked: [],
+                    places: [], routes: [], sites: [Site(
+                    name: "the garden", why: "w", kind: Site, at: (0.0, 0.0),
+                    seen_from: (0.0, 9.0), parts: [SitePart(what: "a hazel", at: (0.0, 0.0),
+                    width: 1.0, depth: 1.0, height: 1.0, stem_radius: Some({radius}))])])"#
+                );
+                ZoneShape::parse(&text).unwrap_err().to_string()
+            };
+
+            when("it's read", || {
+                test("zero and less are rejected", || {
+                    for radius in ["0.0", "-1.0"] {
+                        let error = problem(radius);
+                        assert!(error.contains("stems need a radius above zero"), "{error}");
+                    }
                 });
             });
         });

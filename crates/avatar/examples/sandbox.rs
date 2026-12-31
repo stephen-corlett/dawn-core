@@ -3,8 +3,8 @@
 //! mouse button to look around. Run it with `just sandbox avatar`.
 
 use avatar::client::{
-    AnimationConfig, AppearanceConfig, AvatarClientPlugin, CameraConfig, ClipIndices, GaitClip,
-    MotionConfig,
+    AnimationConfig, AppearanceConfig, ArmDrop, AvatarClientPlugin, Bend, CameraConfig,
+    ClipIndices, FlinchConfig, GaitClip, MotionConfig, WornPart,
 };
 use bevy::prelude::*;
 use core::f32::consts::PI;
@@ -28,6 +28,8 @@ const MOVEMENT: MovementConfig = MovementConfig {
     jump_speed: 7.0,
     gravity: 18.0,
     ground_snap: 0.4,
+    step_height: 0.4,
+    step_speed: 2.4,
     body_radius: 0.4,
     world_half_extent: 30.0,
 };
@@ -45,8 +47,14 @@ fn main() {
         .add_plugins(AvatarClientPlugin {
             appearance: AppearanceConfig {
                 parts: vec![
-                    "characters/Male_Ranger.gltf".into(),
-                    "characters/Male_Head.gltf".into(),
+                    WornPart {
+                        file: "characters/human_male/man.glb".into(),
+                        covers: vec![],
+                    },
+                    WornPart {
+                        file: "characters/human_male/shorts.glb".into(),
+                        covers: vec!["body_hips".into(), "body_thighs".into()],
+                    },
                 ],
                 model_yaw: PI,
             },
@@ -58,39 +66,77 @@ fn main() {
                 airborne_height: 0.15,
             },
             animation: AnimationConfig {
-                library: "animations/UAL1_Standard.glb".into(),
+                library: "animations/human_male.glb".into(),
                 clips: ClipIndices {
-                    idle: 9,
-                    sneak_idle: 2,
-                    sneak: 1,
-                    walk: 42,
-                    run: 13,
-                    roll: 27,
-                    jump_start: 16,
-                    falling: 15,
-                    landing: 14,
+                    idle: 0,
+                    sneak_idle: 1,
+                    sneak: 2,
+                    walk: 3,
+                    run: 4,
+                    roll: 5,
+                    jump_start: 6,
+                    falling: 7,
+                    landing: 8,
                 },
                 sneak_clip: GaitClip {
-                    speed: 0.75,
+                    speed: 1.5,
                     slowest_rate: 0.5,
                     fastest_rate: 2.0,
+                    step_offset: 0.0,
                 },
                 walk_clip: GaitClip {
-                    speed: 0.97,
+                    speed: 1.5,
                     slowest_rate: 0.5,
                     fastest_rate: 2.0,
+                    step_offset: 0.0,
                 },
                 run_clip: GaitClip {
-                    speed: 5.36,
+                    speed: 6.4,
                     slowest_rate: 0.5,
                     fastest_rate: 1.2,
+                    step_offset: 0.18,
                 },
                 walk_below: 0.5,
-                jump_rate: 2.0,
-                lunge_rate: 1.3,
-                rollout_rate: 0.64,
+                jump_rate: 1.0,
+                lunge_rate: 1.0,
+                rollout_rate: 1.0,
                 fade_secs: 0.15,
+                stop_fade_secs: 0.4,
+                jump_fade_secs: 0.06,
+                fall_fade_secs: 0.25,
                 moving_speed: 0.3,
+                flinch: FlinchConfig {
+                    // A step of up to 0.4 m never leaves the ground. A small hop reaches 3 meters a second,
+                    // and a jump on flat ground 7.
+                    soft_speed: 2.0,
+                    hard_speed: 8.5,
+                    in_secs: 0.05,
+                    out_secs: 0.25,
+                    bends: [
+                        ("spine_01", 0.2),
+                        ("spine_02", 0.2),
+                        ("spine_03", 0.15),
+                        ("neck_01", 0.08),
+                        ("Head", 0.12),
+                    ]
+                    .map(|(bone, angle)| Bend {
+                        bone: bone.into(),
+                        angle,
+                    })
+                    .into(),
+                    drops: ["l", "r"]
+                        .into_iter()
+                        .flat_map(|side| {
+                            [("upperarm", "lowerarm", 0.6), ("lowerarm", "hand", 0.8)].map(
+                                |(bone, end, share)| ArmDrop {
+                                    bone: format!("{bone}_{side}"),
+                                    end: format!("{end}_{side}"),
+                                    share,
+                                },
+                            )
+                        })
+                        .collect(),
+                },
             },
             camera: CameraConfig {
                 orbit_button: MouseButton::Right,
@@ -103,10 +149,15 @@ fn main() {
                 start_pitch: 0.3,
                 min_pitch: -0.3,
                 max_pitch: 1.3,
-                focus_height: 1.6,
+                focus_height: 1.65,
                 follow_smoothing: 14.0,
                 zoom_smoothing: 10.0,
+                return_rate: 6.0,
+                return_speed: 12.0,
                 ground_clearance: 0.3,
+                radius: 0.2,
+                focus_room: 0.2,
+                hide_distance: 1.0,
             },
         })
         .add_systems(Startup, spawn_player)

@@ -10,6 +10,7 @@ publish = false
 
 [workspace.dependencies]
 avatar = { path = "crates/avatar" }
+background_window = { path = "libs/background_window" }
 bdd = { path = "libs/bdd" }
 client = { path = "crates/client" }
 env_config = { path = "libs/env_config" }

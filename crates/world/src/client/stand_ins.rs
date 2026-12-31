@@ -1,16 +1,21 @@
 //! The trees too far off to draw as models. Each block of a wood is one merged mesh, and its shader
 //! fades every tree in by that tree's own distance, so a wood never changes a block at a time.
 
+use super::depth;
 use super::dressing::DressingConfig;
 use crate::{StandIn, terrain};
 use bevy::asset::{RenderAssetUsages, embedded_asset};
 use bevy::camera::visibility::VisibilityRange;
 use bevy::light::NotShadowCaster;
 use bevy::math::ops;
-use bevy::mesh::{Indices, PrimitiveTopology};
-use bevy::pbr::{ExtendedMaterial, MaterialExtension};
+use bevy::mesh::{Indices, MeshVertexBufferLayoutRef, PrimitiveTopology};
+use bevy::pbr::{
+    ExtendedMaterial, MaterialExtension, MaterialExtensionKey, MaterialExtensionPipeline,
+};
 use bevy::prelude::*;
-use bevy::render::render_resource::AsBindGroup;
+use bevy::render::render_resource::{
+    AsBindGroup, RenderPipelineDescriptor, SpecializedMeshPipelineError,
+};
 use bevy::shader::{ShaderRef, load_shader_library};
 
 /// How many cards of leaves make up a far tree's crown.
@@ -36,6 +41,16 @@ impl MaterialExtension for FadingIn {
 
     fn prepass_vertex_shader() -> ShaderRef {
         "embedded://world/client/stand_ins_prepass.wesl".into()
+    }
+
+    fn specialize(
+        _: &MaterialExtensionPipeline,
+        descriptor: &mut RenderPipelineDescriptor,
+        _: &MeshVertexBufferLayoutRef,
+        key: MaterialExtensionKey<Self>,
+    ) -> Result<(), SpecializedMeshPipelineError> {
+        depth::leave_to_prepass(descriptor, key.mesh_key);
+        Ok(())
     }
 }
 

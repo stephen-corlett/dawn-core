@@ -2,7 +2,6 @@
 
 use crate::Zone;
 use bevy::prelude::*;
-use movement::WalkSurface;
 use std::sync::Arc;
 
 const LANDMARK_ROUGHNESS: f32 = 1.0;
@@ -29,7 +28,7 @@ impl Plugin for LandmarksPlugin {
                 });
                 for sight in zone.shape().landmarks.iter().filter(|sight| !sight.natural) {
                     let at = Vec2::new(sight.at.0, sight.at.1);
-                    let ground = zone.ground_height(at);
+                    let ground = zone.terrain_height(at);
                     if let Some(model) = &sight.model {
                         let scene = GltfAssetLabel::Scene(0).from_asset(model.clone());
                         commands.spawn((

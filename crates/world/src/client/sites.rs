@@ -2,7 +2,6 @@
 
 use crate::Zone;
 use bevy::prelude::*;
-use movement::WalkSurface;
 use std::sync::Arc;
 
 const SITE_ROUGHNESS: f32 = 1.0;
@@ -31,26 +30,28 @@ impl Plugin for SitesPlugin {
                     perceptual_roughness: SITE_ROUGHNESS,
                     ..default()
                 });
-                let parts = zone.shape().sites.iter().flat_map(|site| &site.parts);
-                for part in parts {
+                let sites = zone.shape().sites.iter();
+                let parts = sites.flat_map(|site| site.parts.iter().map(move |part| (site, part)));
+                for (site, part) in parts {
                     let at = Vec2::new(part.at.0, part.at.1);
                     let turn = Quat::from_rotation_y(part.turn);
                     if let Some(model) = &part.model {
                         let scene = GltfAssetLabel::Scene(0).from_asset(model.clone());
                         commands.spawn((
-                            SiteModel {
+                            SiteModel::new(
+                                site.name.clone(),
                                 at,
-                                size: part.height.max(part.width).max(part.depth),
-                            },
+                                part.height.max(part.width).max(part.depth),
+                            ),
                             WorldAssetRoot(assets.load(scene)),
-                            Transform::from_xyz(at.x, zone.ground_height(at), at.y)
+                            Transform::from_xyz(at.x, zone.terrain_height(at), at.y)
                                 .with_rotation(turn)
                                 .with_scale(Vec3::splat(part.scale)),
                         ));
                         continue;
                     }
                     let tall = part.height + SITE_FOOTING;
-                    let middle = zone.ground_height(at) + part.height - tall * 0.5;
+                    let middle = zone.terrain_height(at) + part.height - tall * 0.5;
                     commands.spawn((
                         Mesh3d(meshes.add(Cuboid::new(part.width, tall, part.depth))),
                         MeshMaterial3d(material.clone()),
@@ -82,12 +83,18 @@ impl Plugin for SitesPlugin {
 
 /// A site's model, which is only drawn from where it can be seen.
 #[derive(Component)]
-struct SiteModel {
+pub(super) struct SiteModel {
+    /// The site it's part of.
+    pub site: String,
     at: Vec2,
     size: f32,
 }
 
 impl SiteModel {
+    pub(super) fn new(site: String, at: Vec2, size: f32) -> Self {
+        Self { site, at, size }
+    }
+
     /// Whether it's big enough from here, and nearer than where the air hides everything.
     fn can_be_seen(&self, from: Vec2, air_end: f32) -> bool {
         let away = from.distance(self.at) - self.size;
@@ -134,10 +141,7 @@ mod tests {
             });
 
             when("a model's distance is weighed", || {
-                let shed = SiteModel {
-                    at: Vec2::ZERO,
-                    size: 4.0,
-                };
+                let shed = SiteModel::new("the pen".into(), Vec2::ZERO, 4.0);
 
                 test("it's drawn while it can be made out", || {
                     assert!(shed.can_be_seen(Vec2::new(500.0, 0.0), 9_000.0));

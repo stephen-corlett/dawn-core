@@ -1,11 +1,12 @@
 //! Grows a small forest and shows it from above, with no players, server, or network.
 //! Change `config` to try different worlds. Run it with `just sandbox world`.
 
+use bevy::core_pipeline::tonemapping::Tonemapping;
 use bevy::prelude::*;
 use sandbox_kit::SandboxPlugin;
 use std::sync::Arc;
 use world::client::{GroundPalette, GroundTexture, Mood, WorldClientPlugin};
-use world::{Forest, Planting, WorldConfig};
+use world::{Bounce, Forest, Planting, WorldConfig};
 
 fn config() -> WorldConfig {
     WorldConfig {
@@ -59,6 +60,7 @@ fn main() {
                 sun_position: Vec3::new(40.0, 22.0, 20.0),
                 exposure_ev100: 14.0,
                 sky_light: 1.0,
+                bounce: Bounce::NONE,
                 fog_color: Color::srgb(0.42, 0.48, 0.5),
                 fog_start: 30.0,
                 fog_end: 120.0,
@@ -68,6 +70,8 @@ fn main() {
                 saturation: 0.85,
                 contrast: 1.0,
                 glow: 0.1,
+                sharpening: 0.0,
+                tones: Tonemapping::TonyMcMapface,
             },
             ground: GroundPalette {
                 moss: Color::srgb(0.62, 0.68, 0.55),

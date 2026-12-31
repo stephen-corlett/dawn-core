@@ -3,11 +3,13 @@
 mod animation;
 mod appearance;
 mod camera;
+mod flinch;
 mod motion;
 
 pub use animation::{AnimationConfig, ClipIndices, GaitClip};
-pub use appearance::AppearanceConfig;
-pub use camera::CameraConfig;
+pub use appearance::{AppearanceConfig, WornPart};
+pub use camera::{CameraConfig, CameraObstacles, CameraSpace};
+pub use flinch::{ArmDrop, Bend, FlinchConfig};
 pub use motion::MotionConfig;
 
 use bevy::prelude::*;
@@ -45,6 +47,7 @@ impl Plugin for AvatarClientPlugin {
             appearance::AppearancePlugin {
                 config: self.appearance.clone(),
             },
+            flinch::FlinchPlugin,
             motion::MotionPlugin {
                 config: self.motion,
             },
@@ -68,12 +71,16 @@ mod tests {
         speed: 1.0,
         slowest_rate: 0.5,
         fastest_rate: 2.0,
+        step_offset: 0.0,
     };
 
     fn plugin() -> AvatarClientPlugin {
         AvatarClientPlugin {
             appearance: AppearanceConfig {
-                parts: vec!["body.gltf".into()],
+                parts: vec![WornPart {
+                    file: "body.gltf".into(),
+                    covers: vec![],
+                }],
                 model_yaw: 0.0,
             },
             motion: MotionConfig {
@@ -104,7 +111,18 @@ mod tests {
                 lunge_rate: 2.5,
                 rollout_rate: 1.5,
                 fade_secs: 0.1,
+                stop_fade_secs: 0.4,
+                jump_fade_secs: 0.06,
+                fall_fade_secs: 0.25,
                 moving_speed: 0.3,
+                flinch: FlinchConfig {
+                    soft_speed: 3.0,
+                    hard_speed: 8.0,
+                    in_secs: 0.05,
+                    out_secs: 0.25,
+                    bends: vec![],
+                    drops: vec![],
+                },
             },
             camera: CameraConfig {
                 orbit_button: MouseButton::Right,
@@ -120,7 +138,12 @@ mod tests {
                 focus_height: 1.5,
                 follow_smoothing: 14.0,
                 zoom_smoothing: 10.0,
+                return_rate: 6.0,
+                return_speed: 12.0,
                 ground_clearance: 0.5,
+                radius: 0.2,
+                focus_room: 0.2,
+                hide_distance: 1.0,
             },
         }
     }
@@ -149,6 +172,8 @@ mod tests {
                     jump_speed: 7.0,
                     gravity: 18.0,
                     ground_snap: 0.4,
+                    step_height: 0.4,
+                    step_speed: 2.4,
                     body_radius: 0.4,
                     world_half_extent: 30.0,
                 });

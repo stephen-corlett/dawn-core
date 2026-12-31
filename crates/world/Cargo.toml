@@ -15,6 +15,7 @@ ron.workspace = true
 serde.workspace = true
 
 [dev-dependencies]
+background_window.workspace = true
 bdd.workspace = true
 sandbox_kit.workspace = true
 

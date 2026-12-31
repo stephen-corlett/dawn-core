@@ -19,23 +19,34 @@ pub fn next_body(
     surface: &dyn WalkSurface,
 ) -> Body {
     let dodge = next_dodge(&body, input, delta_secs, config, surface);
+    let feet = body.position.y;
     let flat = travel_to(body.position, &dodge, input, delta_secs, config, surface);
     let ground = surface.ground_height(flat);
+    let footing = surface.footing(flat, config.body_radius, feet, config.step_height);
 
-    let grounded = body.vertical_speed == 0.0 && body.position.y - ground <= config.ground_snap;
+    let grounded = body.vertical_speed == 0.0 && feet - footing <= config.ground_snap;
     let jumping = grounded && input.jump && !dodge.is_committed();
     let vertical_speed = match (grounded, jumping) {
         (true, true) => config.jump_speed,
         (true, false) => 0.0,
         (false, _) => body.vertical_speed - config.gravity * delta_secs,
     };
+    // Feet ease onto and off low solids. The bare ground is followed exactly.
+    let step = config.step_speed * delta_secs;
+    let fallen = feet + vertical_speed * delta_secs;
     let y = if grounded && !jumping {
-        ground
+        let on_something = feet > surface.ground_height(body.position.xz()) || footing > ground;
+        match on_something {
+            true => footing.clamp(feet - step, feet + step).max(ground),
+            false => footing,
+        }
+    } else if vertical_speed > 0.0 || footing <= ground {
+        fallen.max(ground)
     } else {
-        (body.position.y + vertical_speed * delta_secs).max(ground)
+        fallen.max(footing.min(feet + step))
     };
 
-    let landed = y <= ground && vertical_speed < 0.0;
+    let landed = fallen <= footing && vertical_speed < 0.0;
     Body {
         position: Vec3::new(flat.x, y, flat.y),
         vertical_speed: if landed { 0.0 } else { vertical_speed },
@@ -55,8 +66,13 @@ fn next_dodge(
 ) -> Dodge {
     let dodge = body.dodge;
     let direction = steering(input);
-    let ground = surface.ground_height(body.position.xz());
-    let on_ground = body.vertical_speed == 0.0 && body.position.y - ground <= config.ground_snap;
+    let footing = surface.footing(
+        body.position.xz(),
+        config.body_radius,
+        body.position.y,
+        config.step_height,
+    );
+    let on_ground = body.vertical_speed == 0.0 && body.position.y - footing <= config.ground_snap;
     if input.dodge && on_ground && !dodge.is_committed() && direction != Vec2::ZERO {
         return Dodge {
             direction,
@@ -98,7 +114,7 @@ fn travel_to(
     let moved = position.xz() + velocity * delta_secs;
     let extent = config.world_half_extent;
     surface
-        .push_out(moved, config.body_radius)
+        .push_out_over(moved, config.body_radius, position.y + config.step_height)
         .clamp(Vec2::splat(-extent), Vec2::splat(extent))
 }
 
@@ -145,6 +161,8 @@ mod tests {
         jump_speed: 8.0,
         gravity: 20.0,
         ground_snap: 0.5,
+        step_height: 0.4,
+        step_speed: 2.4,
         body_radius: 0.4,
         world_half_extent: 50.0,
     };
