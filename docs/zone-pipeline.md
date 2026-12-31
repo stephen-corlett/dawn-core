@@ -16,7 +16,9 @@ The human is the design director. Work freely between these points, and don't pa
    options that are really different from each other.
 2. **The layout, in grey:** Terrain, landmarks, routes, and sites as plain shapes in the real game,
    walked by them. If a place is dull in grey, fix its shape, because dressing won't rescue it.
-3. **The finished zone:** Walked by them in the real game.
+
+The agent accepts the finished zone, with [the acceptance test](art-pipeline.md#accepting-art), and a person can
+overrule it by walking it.
 
 Start with the whole zone's large shapes and sight lines, then add detail from where players arrive.
 Keep the plan in a brief, from [the template](world/zone-template.md). When a build changes a landmark,
@@ -84,17 +86,71 @@ docs/world/zones/<zone>.md  Why everything is where it is.
 - **The first region wins:** Regions can overlap, and ground belongs to the first one listed that holds it.
   A region with a `band` only plants that close to the regions before it, for woods that are only seen.
 - **What dressing can say:** Besides regions, it holds the sky, the `dirt` people wore, and columns of
-  `smoke`. A region can have `turf`, and `dry` picks between the green and the straw floor.
+  `smoke`. A region can have `turf`, and `dry` picks between the green and the straw floor. `clumps`
+  gathers turf into tall patches with a lawn of short grass and small tufts between them, and `litter` scatters dead
+  leaves over the lawn.
+- **Smoke belongs to its chimney:** A column of `smoke` `rises` from `Chimney(site: "...")` or from
+  `Ground(at: ..., from: ...)`. A chimney's smoke hangs on an empty node named `Chimney` in the site's model, so it
+  follows the building when that's moved, turned, or remodeled. `Ground` is for open fires, and for buildings whose
+  model has no such node.
+- **A region can have its own light:** `light` sets the camera's exposure, sky light, bounced light,
+  saturation, and contrast, and fades in with the region's air. A dark wood needs it, or its shade goes black.
+- **Bounced light is written, not worked out:** `bounce` is what sunlit ground and leaves throw back into the shade. Without
+  it, only the blue sky lights the shade. [Balancing sun and shade](art-pipeline.md#balancing-sun-and-shade) says how to set
+  it.
+- **Dirt can be worn:** `ruts` cuts two wheel tracks with puddles in their low spots, and `bend` lets a
+  path stray from its line, in meters. Plants keep off the dirt where it's drawn, apart from tufts of turf that creep
+  over its edges and along the crown between the ruts.
 - **Models:** A site part or landmark names its `model`, whose front faces +z before its `turn`. Without
   one, it's a grey block.
+- **Boxes where circles won't do:** A site part is solid as one circle, or a row of them. A building
+  needs closer than that, so a part can list `boxes`. Any `Wall` or `Step` replaces its circles, while
+  a part that lists only shapes for the camera keeps them. Each has an `at` and a
+  `size` along the model's own X and Z, and turns and scales with the part. A `Wall` stops players at
+  any height. A `Step` is walked up onto, with its top `height` above the ground at the part's middle
+  and a short slope round its edges. Only walking feels a step: the drawn ground, turf, and props stay
+  on the terrain. Leave no gap between walls narrower than a body, or overlap them.
+- **Shrubs stop players at the wood:** A stand or a site part can give `stem_radius`, how far a shrub's
+  woody stems reach from its middle at the model's own size. Players can't walk through that circle, and
+  the leaves past it brush by. A site part keeps it even when it's `walkable`. Measure it from the wood
+  in the model, between the ground and about 1 m up, and go by where most of the wood is, not the tip of
+  every cane. Don't use `solid_radius` for a shrub: that also keeps it out of sight lanes and small plants
+  out of it, so everything planted after it moves. Ferns, weeds, herbs, and grass have neither.
+- **Low solids have a top:** A brush pile, a fallen limb or a cut trunk can be walked or jumped over, so a
+  stand lists `solid_boxes`, each a `StandBox` with an `at` and a `size` along the model's own X and Z, a
+  `top` above its foot, and a `turn` for a limb that forks off at an angle. They turn and scale with each
+  plant, and like `stem_radius` they change nothing about what grows. A site's part lists `Low` boxes with
+  the same `at`, `size` and `top`, in metres above the ground at the part.
+  - A top no more than `step_height` above a player's feet is ground, and they walk up onto it. A higher
+    one blocks like a wall, until a jump brings their feet within a step of it. Then they can stand on it,
+    cross it or walk off.
+  - A stump or a rock stays round. Its stand gives `top`, how high the circle of `solid_radius` rises,
+    and for a dome, `peaks`: smaller, higher circles within it. Where a rock's stone reaches past
+    `solid_radius`, it gets a wider, lower circle in `peaks`, which can sit off the middle. Don't widen
+    `solid_radius` for this: it also decides what grows where, so plants would move. A site's part
+    lists `LowRound` with an `at`, a `radius` and a `top`. These change nothing about what grows.
+  - Everything with no top blocks at any height. Give a top only to something a player could stand on
+    without opening a way over a fence or a wall.
+  - Follow the model to within about 0.2 m across, and 0.1 m up on a flat top or 0.2 m on a rock. Leave
+    thin parts out, overlap shapes that meet, and give a mound a low rim round a higher middle.
+  - The camera ignores them.
+- **What stops the camera:** The camera doesn't test meshes, so a building says what blocks it. A
+  `Wall` with a `height`, such as `Some(3.4)`, blocks the camera up to there, and one with none, such
+  as a bench, doesn't block it. Four more shapes block only the camera: `Mass` is a box `from` one
+  height to another, `Round` is the same for a round trunk, `Gable` is a roof with its ridge along X, which can have hipped ends, and `Shed`
+  is a roof with one slope. A `Gable` with a `shell` has open air under it, for a roof that overhangs
+  an end wall. Cover a roof to within about 0.3 m. Plants and props don't block the
+  camera, apart from a trunk so wide that it fills the view where players often are.
 - **Lures stay open:** `lure_clearance` keeps tall plants off the line from each site to where it's first
   seen.
 - **Dressing streams:** Models exist only near the camera, in cells of one stand each, and load farther
   off than they're drawn, so loading never shows.
 - **Detail falls in steps that fade:** A plant is its real model, then a simpler one that `simpler.rs`
-  cuts down from it as it loads, then a merged stand-in for trees or nothing for the rest. Each fades
-  into the next by its own distance, never a cell at a time. The fade is a dot pattern, which shows
-  wherever two versions' outlines differ, so a simpler model has to keep its outline.
+  cuts down from it once it has loaded, away from the main thread, then a merged stand-in for trees or
+  nothing for the rest. Each fades into the next by its own distance, never a cell at a time. The fade
+  is a dot pattern, which shows wherever two versions differ, so a simpler model has to keep its
+  outline, and a tree's has to keep its clumps, gaps, and limbs too. A tall tree keeps every spray of
+  leaves as one triangle, and its wood loses points without moving the ones left.
 - **Turf thins out:** Each blade goes at its own distance, and the ones left widen to cover for it, so
   a field has no edge. The ground takes on the turf's color over the same stretch.
 - **A model's fade can't change:** Adding or removing a `VisibilityRange` on something already drawn

@@ -67,8 +67,8 @@ Accepted by a person. It's the half-cut oak, changed as the Decisions say.
   human city at its far end. Its row is in [the atlas](../atlas.md).
 - **Mood:** The art bible's forest: warm, low sun through haze, deep but readable shadow, muted greens,
   and warm earth. Standing wood is dim and close. Fells are brighter, with grey stumps, bramble, and
-  thinner haze so the far view works, which needs fog that follows a place. Haze stays warm, because
-  [the art bible](../../art/bible.md) rejected white, even light.
+  thinner haze so the far view works, which needs fog that follows a place. The sun is warm, and the
+  shade and haze are cool, so the two separate as [the art bible](../../art/bible.md#lighting) asks.
 
 ## Skeleton
 
@@ -252,21 +252,26 @@ The integrator proposed all but the first two. They wait for a person, and for t
 ## Dressing
 
 Every region is dressed, in `dressing.ron`, which gives each one's reason. A person chose the
-straw haze, the thinned shrubs, the dirt path, and the grassy floor. The integrator chose the rest.
+thinned shrubs, the dirt path, and the grassy floor. The integrator chose the rest, including the haze,
+which a person left to them.
 
-- **Kits:** `common` (building materials), `rural_human` (buildings and farm things), `fell` (what the
+- **Kits:** `common` (building materials), `old_wood` (the back wood's trees, rocks, and undergrowth), `rural_human` (buildings and farm things), `fell` (what the
   gangs left), `oakhallow` (the oak, the fence, the city, and the beast's marks), and `threats` (what the
-  enemies left and built). Models are built by `tools/art-bake/kit`.
+  enemies left and built). Their models are kept in Blender files in `art/`.
 - **Regions:** The back wood, felling camp, stump knoll, upper fells, valley floor, oak spur, log road, and
   last rise are walked. The thicket, old wood, and country around are only seen.
+- **The wood's south side:** Young oaks, hazel, and bramble on blocked land, where the walk from home looks. They match the back
+  wood's trees. They're all young, because tall ones would shade the end of the walk.
 - **The thicket:** Bramble and fallen trunks, 26 m deep, where the old wood starts. It tells a player from a
   distance that there's no way through, so blocked land never looks open.
 - **Lures:** Nothing tall grows within 7.5 m of the line between a site and where it's first seen. Small
   sites off the path have a worn trail to them.
 - **Scatter:** Shrubs and tall grass are sparse and small, so fights have room.
-- **Mood:** Open air `(0.79, 0.72, 0.58)` from 150 m to 8 km, and wood air `(0.68, 0.62, 0.46)` from 14 to
-  190 m. It's the straw a person chose, brightened by the integrator, because shadows were crushing to
-  black. The log road's air is greyer and closer.
+- **Mood:** Gold sun against cool shade. Open air is blue, `(0.62, 0.76, 0.86)` from 90 m to 9 km. The wood's
+  is grayer, `(0.52, 0.565, 0.6)` from 32 to 260 m, and the valley floor's is paler, `(0.7, 0.8, 0.85)` from
+  70 m to 6.5 km. The log road's air is greyer and closer. The back wood has its own
+  light, with some thrown back from the sunlit grass, so its shade stays readable. A gap in
+  its trees drops a band of sun across the first path.
 - **Still to make:** The torn collar's bell. No approved library offers sound, and the workspace turns
   Bevy's audio off. Until then, a trail leads to the collar instead.
 
@@ -284,7 +289,7 @@ Copied from [the world bible](../bible.md), plus any change a person has agreed 
 | Places with no next thing in view | None | `zone-check` lists the main town, because it counts the roofs round the square. The oak shows from the square in a capture |
 | Longest walk with nothing ahead | 20 seconds, `zone-check`'s own limit | 24 seconds on the log road and 22 on the oak path, both misses. 12 or less elsewhere |
 | Open ground with something in view | 90%, `zone-check`'s own limit | 90.2% |
-| Frame rate | 200 on average at 720p | 220 to 410 in the last captures, one view at a time. Not measured with other players or creatures |
+| Frame rate | 80 on average at 1440p, as in [the art pipeline](../../art-pipeline.md#technical-spec) | On 2026-12-22, 103 at the spawn point and 179 in the town, in the capture tool. Not measured with 1% lows, other players, or creatures |
 
 ## Decisions
 
@@ -360,15 +365,23 @@ ones from before 2026-12-22 describe the older layout. Numbered gates and reques
 - **2026-12-22, the map's size:** "it's okay to shrink/reshape the map as needed rather than just filling it
   to the brim".
 - **2026-12-22, the new layout:** "Feels right", after walking it.
+- **2026-12-22, a freeze:** "Sounds good", to freezing the zone apart from the walk from the swineherd's home
+  to the first view of the oak, from the first fell. That walk gets finished to
+  [the art bible](../../art/bible.md)'s new target, and the rest waits for it to pass.
+- **2026-12-22, the light:** "Whichever shade you think best represents a Triple A fantasy game with classic
+  inspiration. We'll eventually add day night cycles", on being shown three options. The integrator chose
+  cool shade against a gold sun, which replaces the straw. A low, violet last light was the third option, and
+  can start the sunset once days pass.
 
 ## Status
 
-The zone is laid out and dressed from end to end, and a person has accepted the layout.
+The zone is laid out and dressed from end to end, and a person has accepted the layout. It's frozen, apart
+from the walk from the swineherd's home to the first fell.
 
 - **Waiting for a person:** Walking the finished zone.
 - **Theirs to overrule:** The agent chose these, and nobody has signed them off:
   - The sites past the back wood, and all but the first two quest hooks
-  - The kit models, and the brighter haze
+  - The kit models, and the cool haze
   - A troll as the big creature, with stumplings and boggarts as the small ones
   - Deserters taking over the log yard
   - The camp's smoke pulling players off the natural route

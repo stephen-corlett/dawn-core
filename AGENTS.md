@@ -22,6 +22,8 @@ where code belongs.
 - Treat `foundation` as the last resort, and apply its tests in the architecture doc.
 - Keep server-only rules out of client-reachable crates.
 - Don't add game crates to `xtask`.
+- Make and change models in the Blender files in `art/`, as in [Making art](docs/art-pipeline.md#making-art). Never build a
+  model with a script, and never edit the copy in `assets/`.
 - Follow [docs/assets.md](docs/assets.md) before adding an asset. Only pull CC0 assets
   from Poly Haven, ambientCG, or Quaternius, and ask a human before using any other source
   or licence. Use 1K textures by default, and record each download in `assets/SOURCES.md`.
@@ -59,9 +61,11 @@ person asks for them, because they bring a whole process of their own.
 
 The skills don't know this game. Where they disagree with this file or the docs, follow the docs:
 
-- **A person decides:** They pick the direction for art and accept the result. For a zone, they accept the
-  premise, the grey layout, and the finished zone. Don't pass these points for them, even when a skill
-  says to choose for yourself.
+- **A person decides:** They pick the direction for art. For a zone, they accept the premise and the grey
+  layout. Don't pass these points for them, even when a skill says to choose for yourself.
+- **You accept the result:** Accept or reject finished art and finished zones yourself, with
+  [the acceptance test](docs/art-pipeline.md#accepting-art). A person can overrule you. Never pass your own
+  work without the test.
 - **Examples:** Many are written for Godot or Unity. Take the idea, and write it for the Bevy version in
   `Cargo.toml`.
 - **Commands and tests:** Use the `just` commands and `#[spec]`, not plain `cargo test` and `#[test]`.
@@ -95,6 +99,8 @@ used:
 |---|---|
 | `just dev` | Run the server and two clients |
 | `just sandbox <name>` | Run one game module's sandbox |
+| `just photo <file> <name>` | Photograph the models in a Blender file in `art/` |
+| `just send <file>` | Send the models in a Blender file in `art/` to `assets/` |
 | `just cook` | Turn the source art in `assets/` into what the game reads, and check it against the art rules |
 | `just lookdev` | Show art under the game's real lighting, or capture it with `--capture <folder>` |
 | `just check` | Run formatting, architecture, lint, and isolated-build checks |
@@ -105,6 +111,11 @@ used:
 | `just test` | Run every test |
 | `just coverage` | Fail if tests cover under 90% of changed lines, and list the gaps |
 | `just upgrade-status` | Show whether a newer Bevy is published and our dependencies support it |
+
+Windows you open must stay behind what the person at the computer is using, and never take focus. The
+programs handle this when `AI_AGENT` is set, with or without `just`. If your tool doesn't set it, set
+`BACKGROUND_WINDOWS=true` yourself. Only set it to `false` to measure a frame rate, and tell the person
+first. Rebuild a program from before this rule, and don't keep old copies. Add `BackgroundWindowPlugin` to any new program that opens a window.
 
 Run `just check`, `just test`, and `just coverage` before you call work finished. If
 coverage reports lines, add tests at the suggested level unless a different level
