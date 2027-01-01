@@ -159,6 +159,7 @@ mod tests {
                 app.init_asset::<AnimationGraph>();
                 app.init_asset::<WorldAsset>();
                 app.insert_resource(Time::<()>::default());
+                app.insert_resource(Time::<Fixed>::default());
                 app.insert_resource(Surface(Arc::new(FlatSurface)));
                 app.insert_resource(MovementConfig {
                     sneak_speed: 2.0,

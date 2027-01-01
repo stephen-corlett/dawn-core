@@ -7,7 +7,7 @@
 
 use super::AvatarSystems;
 use super::animation::{AvatarClips, Rig};
-use super::motion::Stride;
+use super::motion::{Glide, Stride};
 use bevy::animation::{AnimatedBy, AnimationTargetId};
 use bevy::camera::visibility::VisibilitySystems;
 use bevy::platform::collections::HashSet;
@@ -91,6 +91,7 @@ fn add_avatars(
     for (player, position) in &players {
         commands.entity(player).insert((
             Avatar,
+            Glide::default(),
             Stride::default(),
             Transform::from_translation(position.0),
             Visibility::default(),
