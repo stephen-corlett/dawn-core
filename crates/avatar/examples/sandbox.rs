@@ -59,7 +59,7 @@ fn main() {
                 model_yaw: PI,
             },
             motion: MotionConfig {
-                position_smoothing: 18.0,
+                position_smoothing: 30.0,
                 speed_smoothing: 12.0,
                 turn_smoothing: 12.0,
                 turn_speed: 0.5,

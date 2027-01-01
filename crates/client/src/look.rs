@@ -255,7 +255,7 @@ pub fn avatar_plugin(start_yaw: f32) -> AvatarClientPlugin {
             model_yaw: PI,
         },
         motion: MotionConfig {
-            position_smoothing: 18.0,
+            position_smoothing: 30.0,
             speed_smoothing: 12.0,
             turn_smoothing: 12.0,
             turn_speed: 0.5,

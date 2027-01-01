@@ -1,10 +1,11 @@
 //! Works out how a body moves from where the simulation puts it. Ticks run at 20 Hz but
-//! frames run much faster, so smoothing stops characters visibly stepping between ticks.
+//! frames run much faster, so a body glides from each tick to the next instead of stepping.
 
 use super::AvatarSystems;
 use super::appearance::Avatar;
 use bevy::math::ops;
 use bevy::prelude::*;
+use lightyear::prelude::Predicted;
 use movement::{Dodge, MovementConfig, PlayerPosition, Sneaking, Surface, VerticalSpeed};
 
 /// How a body follows its simulated position. Higher smoothing values follow more tightly.
@@ -17,6 +18,16 @@ pub struct MotionConfig {
     pub turn_speed: f32,
     /// Feet this far above the ground count as being in the air.
     pub airborne_height: f32,
+}
+
+/// Where a body has been, which is what it glides from.
+#[derive(Component, Clone, Copy, Debug, Default)]
+pub(super) struct Glide {
+    /// Where the latest tick found it. Only a body that moves in ticks has one, because other
+    /// players' positions already change every frame.
+    tick_start: Option<Vec3>,
+    /// Where it was headed last frame.
+    goal: Option<Vec3>,
 }
 
 /// What a body is doing right now, as seen from the outside.
@@ -46,12 +57,31 @@ pub(super) struct MotionPlugin {
 impl Plugin for MotionPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(self.config);
+        app.add_systems(FixedFirst, note_tick_start);
         app.add_systems(Update, move_bodies.in_set(AvatarSystems::Move));
     }
 }
 
+/// A rollback replays ticks through here too, so a glide always starts from the corrected path.
+fn note_tick_start(mut bodies: Query<(&PlayerPosition, &mut Glide), With<Predicted>>) {
+    for (position, mut glide) in &mut bodies {
+        glide.tick_start = Some(position.0);
+    }
+}
+
+/// Eases a point after a goal that moved steadily from `from` to `to` during the frame. Allowing for
+/// the goal's movement keeps the point the same distance behind however uneven the frames are.
+pub(super) fn trail(point: Vec3, from: Vec3, to: Vec3, smoothing: f32, delta_secs: f32) -> Vec3 {
+    if delta_secs <= 0.0 {
+        return point;
+    }
+    let behind = (to - from) / (smoothing * delta_secs);
+    to - behind + (point - from + behind) * ops::exp(-smoothing * delta_secs)
+}
+
 fn move_bodies(
     time: Res<Time>,
+    ticks: Res<Time<Fixed>>,
     config: Res<MotionConfig>,
     movement: Res<MovementConfig>,
     surface: Res<Surface>,
@@ -62,6 +92,7 @@ fn move_bodies(
             &Sneaking,
             Option<&VerticalSpeed>,
             &mut Transform,
+            &mut Glide,
             &mut Stride,
         ),
         With<Avatar>,
@@ -71,11 +102,13 @@ fn move_bodies(
     if delta_secs <= 0.0 {
         return;
     }
-    for (position, dodge, sneaking, vertical, mut transform, mut stride) in &mut bodies {
+    for (position, dodge, sneaking, vertical, mut transform, mut glide, mut stride) in &mut bodies {
         let before = transform.translation;
-        transform
-            .translation
-            .smooth_nudge(&position.0, config.position_smoothing, delta_secs);
+        let goal = glide.tick_start.map_or(position.0, |start| {
+            start.lerp(position.0, ticks.overstep_fraction())
+        });
+        let from = glide.goal.replace(goal).unwrap_or(goal);
+        transform.translation = trail(before, from, goal, config.position_smoothing, delta_secs);
         let velocity = (transform.translation - before).xz() / delta_secs;
 
         stride
@@ -160,6 +193,7 @@ mod tests {
         airborne_height: 0.2,
     };
     const FRAME: Duration = Duration::from_millis(16);
+    const TICK: Duration = Duration::from_millis(50);
 
     /// Level ground at a height of three.
     struct Plateau;
@@ -196,6 +230,7 @@ mod tests {
         });
         app.insert_resource(Surface(Arc::new(surface)));
         app.insert_resource(Time::<()>::default());
+        app.insert_resource(Time::<Fixed>::from_duration(TICK));
         app
     }
 
@@ -205,6 +240,7 @@ mod tests {
                 Avatar,
                 PlayerPosition(position),
                 Transform::from_translation(position),
+                Glide::default(),
                 Stride::default(),
             ))
             .id()
@@ -224,6 +260,35 @@ mod tests {
                 Vec3::NEG_X * speed * FRAME.as_secs_f32();
             run_frames(app, 1);
         }
+    }
+
+    /// Runs a predicted body along negative X in ticks, over uneven frames, and returns its speed
+    /// in each frame once it's up to speed.
+    fn run_in_ticks(app: &mut App, body: Entity, speed: f32) -> Vec<f32> {
+        app.world_mut().entity_mut(body).insert(Predicted);
+        let mut speeds = Vec::new();
+        for frame in 0..200 {
+            let frame_time = Duration::from_millis([9, 13, 12, 16][frame % 4]);
+            app.world_mut()
+                .resource_mut::<Time>()
+                .advance_by(frame_time);
+            app.world_mut()
+                .resource_mut::<Time<Fixed>>()
+                .accumulate_overstep(frame_time);
+            while app.world().resource::<Time<Fixed>>().overstep() >= TICK {
+                app.world_mut()
+                    .resource_mut::<Time<Fixed>>()
+                    .discard_overstep(TICK);
+                app.world_mut().run_schedule(FixedFirst);
+                app.world_mut().get_mut::<PlayerPosition>(body).unwrap().0 +=
+                    Vec3::NEG_X * speed * TICK.as_secs_f32();
+            }
+            let before = app.world().get::<Transform>(body).unwrap().translation;
+            app.world_mut().run_schedule(Update);
+            let after = app.world().get::<Transform>(body).unwrap().translation;
+            speeds.push(before.distance(after) / frame_time.as_secs_f32());
+        }
+        speeds.split_off(100)
     }
 
     #[spec]
@@ -316,6 +381,21 @@ mod tests {
                 test("it keeps facing the same way", || {
                     let now = app.world().get::<Transform>(body).unwrap().rotation;
                     assert!(now.angle_between(rotation) < 0.05);
+                });
+            });
+        });
+
+        given("a body that the simulation moves in ticks", || {
+            let mut app = motion_app(FlatSurface);
+            let body = spawn_body(&mut app, Vec3::ZERO);
+
+            when("it runs over frames of uneven length", || {
+                let speeds = run_in_ticks(&mut app, body, 6.0);
+
+                test("it moves at one steady speed", || {
+                    for speed in &speeds {
+                        assert!((speed - 6.0).abs() < 0.05, "speeds {speeds:?}");
+                    }
                 });
             });
         });

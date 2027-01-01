@@ -3,6 +3,7 @@
 
 use super::AvatarSystems;
 use super::appearance::Avatar;
+use super::motion::trail;
 use bevy::input::mouse::{AccumulatedMouseMotion, AccumulatedMouseScroll};
 use bevy::math::ops;
 use bevy::prelude::*;
@@ -75,6 +76,8 @@ struct ThirdPersonCamera {
     current_distance: f32,
     /// The point the camera is looking at. It's `None` until there's a player to find.
     focus: Option<Vec3>,
+    /// The point on the player that the focus was following last frame.
+    target: Option<Vec3>,
     /// How much closer obstacles are holding it than it would otherwise be.
     pulled_in: f32,
     /// How fast `pulled_in` is changing on the way back out.
@@ -122,6 +125,7 @@ fn adopt_camera(
         distance: config.start_distance,
         current_distance: config.start_distance,
         focus: None,
+        target: None,
         pulled_in: 0.0,
         pulled_speed: 0.0,
         reach: f32::INFINITY,
@@ -198,8 +202,14 @@ fn follow_local_player(
     };
     let delta_secs = time.delta_secs();
     let target = player.translation + Vec3::Y * config.focus_height;
-    let mut focus = camera.focus.unwrap_or(target);
-    focus.smooth_nudge(&target, config.follow_smoothing, delta_secs);
+    let from = camera.target.replace(target).unwrap_or(target);
+    let focus = trail(
+        camera.focus.unwrap_or(target),
+        from,
+        target,
+        config.follow_smoothing,
+        delta_secs,
+    );
     camera.focus = Some(focus);
 
     let distance = camera.distance;
@@ -455,6 +465,36 @@ mod tests {
 
                 test("it keeps its distance", || {
                     assert!((position.distance(focus) - 5.0).abs() < 0.001);
+                });
+            });
+        });
+    }
+
+    #[spec]
+    fn following_steadily() {
+        given("a player running past at a steady speed", || {
+            let mut app = camera_app(FlatSurface);
+            let player = spawn_player(&mut app, Vec3::ZERO);
+
+            when("some frames take longer than others", || {
+                let mut trailing = Vec::new();
+                for frame in 0..200 {
+                    let secs = [0.009, 0.013, 0.012, 0.016][frame % 4];
+                    let mut body = app.world_mut().get_mut::<Transform>(player).unwrap();
+                    body.translation.x += 6.0 * secs;
+                    let body = body.translation.x;
+                    app.world_mut()
+                        .resource_mut::<Time>()
+                        .advance_by(Duration::from_secs_f32(secs));
+                    app.world_mut().run_schedule(Update);
+                    trailing.push(body - transform(&mut app).translation.x);
+                }
+                let settled = trailing.split_off(100);
+
+                test("they stay in the same place on the screen", || {
+                    for distance in &settled {
+                        assert!((distance - settled[0]).abs() < 0.002, "{settled:?}");
+                    }
                 });
             });
         });
