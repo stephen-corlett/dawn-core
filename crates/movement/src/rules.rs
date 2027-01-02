@@ -8,6 +8,8 @@ pub struct Body {
     pub vertical_speed: f32,
     pub dodge: Dodge,
     pub sneaking: bool,
+    /// Another module's velocity for this tick, which replaces steering. See [`crate::Drive`].
+    pub drive: Option<Vec2>,
 }
 
 /// Returns where a player's body ends up after `delta_secs` of input.
@@ -20,12 +22,15 @@ pub fn next_body(
 ) -> Body {
     let dodge = next_dodge(&body, input, delta_secs, config, surface);
     let feet = body.position.y;
-    let flat = travel_to(body.position, &dodge, input, delta_secs, config, surface);
+    let velocity = body
+        .drive
+        .unwrap_or_else(|| own_velocity(&dodge, input, config));
+    let flat = travel_to(body.position, velocity, delta_secs, config, surface);
     let ground = surface.ground_height(flat);
     let footing = surface.footing(flat, config.body_radius, feet, config.step_height);
 
     let grounded = body.vertical_speed == 0.0 && feet - footing <= config.ground_snap;
-    let jumping = grounded && input.jump && !dodge.is_committed();
+    let jumping = grounded && input.jump && !dodge.is_committed() && body.drive.is_none();
     let vertical_speed = match (grounded, jumping) {
         (true, true) => config.jump_speed,
         (true, false) => 0.0,
@@ -52,6 +57,7 @@ pub fn next_body(
         vertical_speed: if landed { 0.0 } else { vertical_speed },
         dodge,
         sneaking: input.gait == Gait::Sneak,
+        drive: body.drive,
     }
 }
 
@@ -73,7 +79,8 @@ fn next_dodge(
         config.step_height,
     );
     let on_ground = body.vertical_speed == 0.0 && body.position.y - footing <= config.ground_snap;
-    if input.dodge && on_ground && !dodge.is_committed() && direction != Vec2::ZERO {
+    let able = body.drive.is_none() && !dodge.is_committed();
+    if input.dodge && on_ground && able && direction != Vec2::ZERO {
         return Dodge {
             direction,
             remaining_secs: config.dodge_lunge_secs + config.dodge_rollout_secs,
@@ -93,24 +100,33 @@ fn next_dodge(
     }
 }
 
-/// Returns where a player's feet end up on the XZ plane.
-fn travel_to(
-    position: Vec3,
-    dodge: &Dodge,
-    input: &MoveInput,
-    delta_secs: f32,
-    config: &MovementConfig,
-    surface: &dyn WalkSurface,
-) -> Vec2 {
-    let velocity = if dodge.is_rolling_out(config) {
+/// The velocity a player's input asks for on the XZ plane, before a roll or anything else
+/// has its say.
+pub fn wanted_velocity(input: &MoveInput, config: &MovementConfig) -> Vec2 {
+    steering(input) * gait_speed(input.gait, config)
+}
+
+/// The velocity a player moves at when nothing else is driving them.
+fn own_velocity(dodge: &Dodge, input: &MoveInput, config: &MovementConfig) -> Vec2 {
+    if dodge.is_rolling_out(config) {
         dodge.direction * config.dodge_rollout_speed
     } else if dodge.is_rolling() {
         dodge.direction * config.dodge_lunge_speed
     } else if dodge.is_recovering() {
         steering(input) * gait_speed(input.gait, config).min(config.dodge_recovery_speed)
     } else {
-        steering(input) * gait_speed(input.gait, config)
-    };
+        wanted_velocity(input, config)
+    }
+}
+
+/// Returns where a player's feet end up on the XZ plane.
+fn travel_to(
+    position: Vec3,
+    velocity: Vec2,
+    delta_secs: f32,
+    config: &MovementConfig,
+    surface: &dyn WalkSurface,
+) -> Vec2 {
     let moved = position.xz() + velocity * delta_secs;
     let extent = config.world_half_extent;
     surface
@@ -201,6 +217,7 @@ mod tests {
             vertical_speed: 0.0,
             dodge: Dodge::default(),
             sneaking: false,
+            drive: None,
         }
     }
 
@@ -380,6 +397,50 @@ mod tests {
 
                 test("they slide along it", || {
                     assert!(moved.position.z < 0.0);
+                });
+            });
+        });
+    }
+
+    #[spec]
+    fn driven_rules() {
+        given("a body that another module is driving east", || {
+            let driven = Body {
+                drive: Some(Vec2::X),
+                ..standing_at(Vec3::ZERO)
+            };
+
+            when(
+                "its player holds forward and presses jump and dodge",
+                || {
+                    let input = MoveInput {
+                        forward: true,
+                        jump: true,
+                        dodge: true,
+                        ..default()
+                    };
+                    let moved = step(driven, &input);
+
+                    test(
+                        "it goes where it's driven, and neither jumps nor rolls",
+                        || {
+                            assert_eq!(moved.position, Vec3::new(DELTA, 0.0, 0.0));
+                            assert_eq!(moved.vertical_speed, 0.0);
+                            assert!(!moved.dodge.is_committed());
+                        },
+                    );
+                },
+            );
+
+            when("it's driven into a wall", || {
+                let close = Body {
+                    position: Vec3::new(1.0 - CONFIG.body_radius, 0.0, 0.0),
+                    ..driven
+                };
+                let moved = next_body(close, &MoveInput::default(), DELTA, &CONFIG, &Wall);
+
+                test("the wall still stops it", || {
+                    assert_eq!(moved.position, close.position);
                 });
             });
         });

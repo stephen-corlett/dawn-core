@@ -3,8 +3,9 @@
 //! models, clips, and tuning supplied by the caller.
 //!
 //! To this module, a character is something to look at. It never decides where anyone
-//! goes. It watches where `movement` puts them, and works out how to show that, which
-//! is why remote players animate with nothing extra sent over the network.
+//! goes. It watches where `movement` puts them and what `combat` has them doing, and works
+//! out how to show that, which is why remote players animate with nothing extra sent just
+//! for looks.
 
 #[cfg(feature = "client")]
 pub mod client;

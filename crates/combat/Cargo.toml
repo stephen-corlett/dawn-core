@@ -1,0 +1,29 @@
+[package]
+name = "combat"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[features]
+client = ["bevy/3d", "bevy/mouse"]
+server = []
+
+[dependencies]
+bevy.workspace = true
+lightyear.workspace = true
+movement.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+bdd.workspace = true
+sandbox_kit.workspace = true
+
+[lints]
+workspace = true
+
+[[example]]
+name = "combat_sandbox"
+path = "examples/sandbox.rs"
+required-features = ["server"]
+test = true

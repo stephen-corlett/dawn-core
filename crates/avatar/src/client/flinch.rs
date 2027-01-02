@@ -3,7 +3,7 @@
 
 use super::animation::{AnimationConfig, Rig};
 use super::motion::Stride;
-use bevy::app::AnimationSystems;
+use super::twist::{turned_above, twist_rigs};
 use bevy::prelude::*;
 
 /// How hard a landing shows, and which bones show it.
@@ -68,7 +68,7 @@ impl Plugin for FlinchPlugin {
         app.add_systems(
             PostUpdate,
             flinch_rigs
-                .after(AnimationSystems)
+                .after(twist_rigs)
                 .before(TransformSystems::Propagate),
         );
     }
@@ -118,14 +118,7 @@ fn flinch_rigs(
             if bend.is_none() && drop.is_none() {
                 continue;
             }
-            // The bone's parent, as turned from the body it belongs to.
-            let above = parents
-                .iter_ancestors(bone)
-                .take_while(|&ancestor| ancestor != body)
-                .filter_map(|ancestor| transforms.get(ancestor).ok())
-                .fold(Quat::IDENTITY, |turned, transform| {
-                    transform.rotation * turned
-                });
+            let above = turned_above(bone, body, &parents, &transforms);
             let Ok(local) = transforms.get(bone).map(|transform| transform.rotation) else {
                 continue;
             };
@@ -155,7 +148,7 @@ fn flinch_rigs(
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use bdd::spec;
     use core::f32::consts::PI;
@@ -219,18 +212,18 @@ mod tests {
         });
     }
 
-    struct Skeleton {
-        app: App,
-        body: Entity,
+    pub struct Skeleton {
+        pub app: App,
+        pub body: Entity,
         rig: Entity,
-        spine: Entity,
-        arm: Entity,
+        pub spine: Entity,
+        pub arm: Entity,
         hand: Entity,
     }
 
     /// A rig turned to face the other way, as the models are, with a spine holding an arm that
     /// points sideways.
-    fn skeleton() -> Skeleton {
+    pub fn skeleton() -> Skeleton {
         let mut app = App::new();
         app.add_plugins((TaskPoolPlugin::default(), AssetPlugin::default()));
         app.init_asset::<AnimationClip>();
@@ -247,11 +240,15 @@ mod tests {
                 roll: 5,
                 jump_start: 6,
                 falling: 7,
+                guard: None,
+                guard_run: None,
+                cuts: Vec::new(),
                 landing: 8,
             },
             sneak_clip: GAIT,
             walk_clip: GAIT,
             run_clip: GAIT,
+            guard_run_clip: GAIT,
             walk_below: 0.5,
             jump_rate: 1.0,
             lunge_rate: 1.0,
@@ -261,9 +258,18 @@ mod tests {
             jump_fade_secs: 0.05,
             fall_fade_secs: 0.2,
             moving_speed: 0.3,
+            guard_fade_secs: 0.4,
+            chain_fade_secs: 0.05,
+            waist: super::super::Waist {
+                bones: vec![super::super::Turn {
+                    bone: "spine".into(),
+                    share: 0.5,
+                }],
+                limit: 1.0,
+            },
             flinch: config(),
         });
-        app.add_plugins(FlinchPlugin);
+        app.add_plugins((super::super::twist::TwistPlugin, FlinchPlugin));
         let world = app.world_mut();
         let body = world
             .spawn((Stride::default(), Transform::from_xyz(1.0, 0.0, 0.0)))
@@ -300,7 +306,7 @@ mod tests {
 
     impl Skeleton {
         /// Runs a frame this long after a landing at this speed, from a fresh animated pose.
-        fn pose(&mut self, impact: f32, since_landing: f32) {
+        pub fn pose(&mut self, impact: f32, since_landing: f32) {
             let world = self.app.world_mut();
             let mut stride = world.get_mut::<Stride>(self.body).unwrap();
             stride.impact = impact;
@@ -314,7 +320,7 @@ mod tests {
             world.run_schedule(PostUpdate);
         }
 
-        fn rotation(&self, bone: Entity) -> Quat {
+        pub fn rotation(&self, bone: Entity) -> Quat {
             self.app.world().get::<Transform>(bone).unwrap().rotation
         }
 

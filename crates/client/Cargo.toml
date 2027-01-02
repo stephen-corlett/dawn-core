@@ -18,6 +18,7 @@ avatar = { workspace = true, features = ["client"] }
 background_window.workspace = true
 bevy = { workspace = true, features = ["3d", "ui"] }
 clap.workspace = true
+combat = { workspace = true, features = ["client"] }
 dotenvy.workspace = true
 env_config.workspace = true
 foundation.workspace = true

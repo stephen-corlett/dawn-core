@@ -3,6 +3,8 @@
 
 use super::AvatarSystems;
 use super::appearance::Avatar;
+use super::swing::Swing;
+use super::twist::Twist;
 use bevy::math::ops;
 use bevy::prelude::*;
 use lightyear::prelude::Predicted;
@@ -16,6 +18,9 @@ pub struct MotionConfig {
     pub turn_smoothing: f32,
     /// A body must move at least this fast to turn toward where it's going.
     pub turn_speed: f32,
+    /// How tightly a swinging body turns to the way its swing carries it, and its waist to
+    /// the aim.
+    pub swing_turn_smoothing: f32,
     /// Feet this far above the ground count as being in the air.
     pub airborne_height: f32,
 }
@@ -32,6 +37,7 @@ pub(super) struct Glide {
 
 /// What a body is doing right now, as seen from the outside.
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq)]
+#[require(Twist)]
 pub(super) struct Stride {
     /// Speed across the ground, in world units per second.
     pub speed: f32,
@@ -94,6 +100,8 @@ fn move_bodies(
             &mut Transform,
             &mut Glide,
             &mut Stride,
+            Option<&Swing>,
+            &mut Twist,
         ),
         With<Avatar>,
     >,
@@ -102,7 +110,18 @@ fn move_bodies(
     if delta_secs <= 0.0 {
         return;
     }
-    for (position, dodge, sneaking, vertical, mut transform, mut glide, mut stride) in &mut bodies {
+    for (
+        position,
+        dodge,
+        sneaking,
+        vertical,
+        mut transform,
+        mut glide,
+        mut stride,
+        swing,
+        mut twist,
+    ) in &mut bodies
+    {
         let before = transform.translation;
         let goal = glide.tick_start.map_or(position.0, |start| {
             start.lerp(position.0, ticks.overstep_fraction())
@@ -140,10 +159,19 @@ fn move_bodies(
         stride.recovering = dodge.is_recovering();
         stride.sneaking = sneaking.0;
 
-        if let Some(facing) = facing(velocity, config.turn_speed) {
+        // A swinging body's feet point where the swing carries it, or they would slide. Its
+        // waist turns the rest of the way to the aim.
+        let swinging = swing.filter(|swing| swing.committed);
+        twist.follow(swinging, &config, delta_secs);
+        let carried = swinging.and_then(|swing| facing(swing.going, config.turn_speed));
+        let wanted = match carried {
+            Some(facing) => Some((facing, config.swing_turn_smoothing)),
+            None => facing(velocity, config.turn_speed).map(|it| (it, config.turn_smoothing)),
+        };
+        if let Some((facing, smoothing)) = wanted {
             transform
                 .rotation
-                .smooth_nudge(&facing, config.turn_smoothing, delta_secs);
+                .smooth_nudge(&facing, smoothing, delta_secs);
         }
     }
 }
@@ -190,6 +218,7 @@ mod tests {
         speed_smoothing: 12.0,
         turn_smoothing: 12.0,
         turn_speed: 0.5,
+        swing_turn_smoothing: 40.0,
         airborne_height: 0.2,
     };
     const FRAME: Duration = Duration::from_millis(16);
@@ -396,6 +425,43 @@ mod tests {
                     for speed in &speeds {
                         assert!((speed - 6.0).abs() < 0.05, "speeds {speeds:?}");
                     }
+                });
+            });
+        });
+
+        given("a body carried west by a swing aimed north", || {
+            let mut app = motion_app(FlatSurface);
+            let body = spawn_body(&mut app, Vec3::ZERO);
+            app.world_mut().entity_mut(body).insert(Swing {
+                number: 1,
+                direction: Vec2::NEG_Y,
+                going: Vec2::NEG_X,
+                committed: true,
+                ..default()
+            });
+
+            when("it walks for a while", || {
+                walk(&mut app, body, 5.0, 60);
+
+                let rotation = app.world().get::<Transform>(body).unwrap().rotation;
+                let twist = app.world().get::<Twist>(body).unwrap().0;
+
+                test("its feet point west", || {
+                    assert!((rotation * Vec3::NEG_Z).distance(Vec3::NEG_X) < 0.05);
+                });
+
+                test("its waist turns back to the north", || {
+                    let chest = Quat::from_rotation_y(twist) * rotation * Vec3::NEG_Z;
+                    assert!(chest.distance(Vec3::NEG_Z) < 0.05, "{chest}");
+                });
+            });
+
+            when("the swing lets go of it", || {
+                app.world_mut().get_mut::<Swing>(body).unwrap().committed = false;
+                walk(&mut app, body, 5.0, 60);
+
+                test("its waist straightens", || {
+                    assert!(app.world().get::<Twist>(body).unwrap().0.abs() < 0.01);
                 });
             });
         });

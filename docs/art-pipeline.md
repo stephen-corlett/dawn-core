@@ -194,9 +194,10 @@ because the next send replaces it.
 | File | Holds | Sent to |
 |---|---|---|
 | `art/human_male.blend` | The lumberjack, his clothes, his skeleton, and his clips | `assets/characters/human_male` and `assets/animations/human_male.glb` |
+| `art/weapons.blend` | The felling axe | `assets/weapons` |
 | `art/cottage.blend` | The swineherd's cottage | `assets/kits/rural_human` |
 | `art/rural_buildings.blend` | The other cottages, the barn, the hall, the longhouse, and more | `assets/kits/rural_human` |
-| `art/rural_props.blend` | Fences, the cart, the haystack, crops, sacks, signs, and other farm things | `assets/kits/rural_human` |
+| `art/rural_props.blend` | Fences, the cart, the haystack, crops, sacks, signs, the practice post, and other farm things | `assets/kits/rural_human` |
 | `art/old_wood_trees.blend` | The oaks and the hazel | `assets/kits/old_wood` |
 | `art/old_wood_plants_and_stones.blend` | Ferns, herbs, grass, boulders, and what lies on paths | `assets/kits/old_wood` |
 | `art/fell.blend` | What the felling gangs left | `assets/kits/fell` |

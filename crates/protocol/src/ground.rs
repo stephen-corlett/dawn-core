@@ -69,6 +69,21 @@ impl Ground {
         }
     }
 
+    /// Where the practice posts stand, and how thick each is. The forest has none.
+    pub fn practice_posts(&self) -> Vec<(Vec3, f32)> {
+        let Self::Zone(zone) = self else {
+            return Vec::new();
+        };
+        let posts = zone.shape().practice_posts.iter();
+        posts
+            .map(|&(x, z)| {
+                let at = Vec2::new(x, z);
+                let foot = at.extend(zone.ground_height(at)).xzy();
+                (foot, world::PRACTICE_POST_RADIUS)
+            })
+            .collect()
+    }
+
     /// Which way new players face. In a zone, that's along its first route.
     pub fn start_yaw(&self) -> f32 {
         match self {
@@ -130,6 +145,10 @@ mod tests {
 
                 test("players start at the middle of the world", || {
                     assert_eq!(ground.start(), Vec3::ZERO);
+                });
+
+                test("there's nothing to practise on", || {
+                    assert!(ground.practice_posts().is_empty());
                 });
 
                 test("players start facing north", || {
@@ -202,6 +221,20 @@ mod tests {
                 test("the surface is the zone's", || {
                     let height = ground.surface().0.ground_height(Vec2::ZERO);
                     assert_eq!(height, 12.0);
+                });
+            });
+        });
+
+        given("a zone with a practice post", || {
+            let shape = SHAPE.replace("places:", "practice_posts: [(3105.0, 900.0)],\n places:");
+            let ground = Ground::from_shape(&shape).unwrap();
+
+            when("the game starts", || {
+                let posts = ground.practice_posts();
+
+                test("it stands on the ground", || {
+                    let foot = Vec3::new(3_105.0, 12.0, 900.0);
+                    assert_eq!(posts, [(foot, world::PRACTICE_POST_RADIUS)]);
                 });
             });
         });

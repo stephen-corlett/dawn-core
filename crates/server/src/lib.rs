@@ -9,12 +9,14 @@ use bevy::app::ScheduleRunnerPlugin;
 use bevy::diagnostic::DiagnosticsPlugin;
 use bevy::prelude::*;
 use bevy::state::app::StatesPlugin;
+use combat::Target;
+use combat::server::CombatServerPlugin;
 use config::ServerConfig;
 use core::time::Duration;
 use foundation::net::tick_duration;
 use lightyear::prelude::server::ServerPlugins;
 use movement::server::MovementServerPlugin;
-use protocol::{Ground, ProtocolPlugin};
+use protocol::{Ground, ProtocolPlugin, combat_config};
 
 /// How long the main loop sleeps between updates, so an idle server doesn't
 /// spin a CPU core.
@@ -44,6 +46,14 @@ pub fn add_server(app: &mut App, config: ServerConfig) -> Result<(), String> {
         MovementServerPlugin {
             config: ground.movement_config(),
             surface: ground.surface(),
+        },
+        CombatServerPlugin {
+            config: combat_config(),
+            targets: ground
+                .practice_posts()
+                .into_iter()
+                .map(|(at, radius)| Target { at, radius })
+                .collect(),
         },
         network::ServerNetworkPlugin {
             config,

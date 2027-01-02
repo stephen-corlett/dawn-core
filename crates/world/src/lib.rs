@@ -25,8 +25,8 @@ pub use dressing::{
 };
 pub use forest::{Forest, PlacedProp};
 pub use shape::{
-    BlockedLand, Detail, Landmark, PartBox, Place, Route, ShapeError, Site, SiteKind, SitePart,
-    Stroke, StrokeAction, ZoneShape, yaw_towards,
+    BlockedLand, Detail, Landmark, PRACTICE_POST_RADIUS, PartBox, Place, Route, ShapeError, Site,
+    SiteKind, SitePart, Stroke, StrokeAction, ZoneShape, yaw_towards,
 };
 pub use solids::{Block, LowSolids, Solid, Solids, Steps};
 pub use zone::{Zone, load_zone};

@@ -2,8 +2,8 @@
 //! server runs.
 
 use crate::{
-    Body, Dodge, MoveInput, MovementConfig, PlayerPosition, Sneaking, VerticalSpeed, WalkSurface,
-    next_body,
+    Body, Dodge, Drive, MoveInput, MovementConfig, PlayerPosition, Sneaking, VerticalSpeed,
+    WalkSurface, next_body,
 };
 use bevy::ecs::query::QueryData;
 use bevy::prelude::*;
@@ -16,6 +16,7 @@ pub(crate) struct SimulatedBody {
     vertical_speed: &'static mut VerticalSpeed,
     dodge: &'static mut Dodge,
     sneaking: &'static mut Sneaking,
+    drive: &'static Drive,
 }
 
 impl SimulatedBodyItem<'_, '_> {
@@ -32,6 +33,7 @@ impl SimulatedBodyItem<'_, '_> {
             vertical_speed: self.vertical_speed.0,
             dodge: *self.dodge,
             sneaking: self.sneaking.0,
+            drive: self.drive.0,
         };
         let next = next_body(body, input, delta_secs, config, surface);
         self.position.set_if_neq(PlayerPosition(next.position));

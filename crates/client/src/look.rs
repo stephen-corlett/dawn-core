@@ -3,10 +3,12 @@
 
 use avatar::client::{
     AnimationConfig, AppearanceConfig, ArmDrop, AvatarClientPlugin, Bend, CameraConfig,
-    CameraObstacles, CameraSpace, ClipIndices, FlinchConfig, GaitClip, MotionConfig, WornPart,
+    CameraObstacles, CameraSpace, ClipIndices, CutClips, FlinchConfig, GaitClip, HeldItem,
+    MotionConfig, Turn, Waist, WornPart,
 };
 use bevy::core_pipeline::tonemapping::Tonemapping;
 use bevy::prelude::*;
+use combat::client::{ChipLook, CombatViewPlugin, TargetLook};
 use core::f32::consts::PI;
 use movement::PlayerPosition;
 use std::sync::Arc;
@@ -241,6 +243,32 @@ pub fn stir_plants(mut commands: Commands, new: Query<Entity, Added<PlayerPositi
     }
 }
 
+/// How practice posts look, and rock when struck.
+pub fn combat_view_plugin() -> CombatViewPlugin {
+    CombatViewPlugin {
+        look: TargetLook {
+            model: Some("kits/rural_human/practice_post.gltf".into()),
+            // The packed earth and stones round the foot, which stay still.
+            foot: Some("kits/rural_human/practice_post_foot.gltf".into()),
+            lean: 0.22,
+            rocks_per_sec: 3.5,
+            settle_secs: 0.5,
+            chips: ChipLook {
+                count: 10,
+                size: Vec3::new(0.05, 0.015, 0.03),
+                color: Color::srgb(0.78, 0.62, 0.40),
+                height: 1.2,
+                back_speed: 1.8,
+                across_speed: 1.6,
+                up_speed: 1.4,
+                spread: 0.6,
+                gravity: 9.8,
+                life_secs: 0.8,
+            },
+        },
+    }
+}
+
 /// How players look and move, and how the camera frames them. The camera starts at `start_yaw`,
 /// which the world chooses.
 pub fn avatar_plugin(start_yaw: f32) -> AvatarClientPlugin {
@@ -253,12 +281,19 @@ pub fn avatar_plugin(start_yaw: f32) -> AvatarClientPlugin {
                 })
                 .to_vec(),
             model_yaw: PI,
+            held: Some(HeldItem {
+                file: "weapons/felling_axe.gltf".into(),
+                bone: "grip_r".into(),
+                // The library's closed grip.
+                grip_clip: Some(11),
+            }),
         },
         motion: MotionConfig {
             position_smoothing: 30.0,
             speed_smoothing: 12.0,
             turn_smoothing: 12.0,
             turn_speed: 0.5,
+            swing_turn_smoothing: 25.0,
             airborne_height: 0.15,
         },
         animation: AnimationConfig {
@@ -273,6 +308,29 @@ pub fn avatar_plugin(start_yaw: f32) -> AvatarClientPlugin {
                 jump_start: 6,
                 falling: 7,
                 landing: 8,
+                guard: Some(12),
+                guard_run: Some(13),
+                cuts: vec![
+                    CutClips {
+                        running: Some(9),
+                        standing: Some(10),
+                        // The running cut ends 0.130 through the run clip, which is this far
+                        // round the shared cycle once the run's own offset is taken off.
+                        running_end_step: 0.950,
+                    },
+                    // Down from over the left shoulder.
+                    CutClips {
+                        running: Some(14),
+                        standing: Some(15),
+                        running_end_step: 0.950,
+                    },
+                    // The chop.
+                    CutClips {
+                        running: Some(16),
+                        standing: Some(17),
+                        running_end_step: 0.581,
+                    },
+                ],
             },
             sneak_clip: GaitClip {
                 speed: 1.5,
@@ -292,15 +350,34 @@ pub fn avatar_plugin(start_yaw: f32) -> AvatarClientPlugin {
                 fastest_rate: 1.2,
                 step_offset: 0.18,
             },
+            // The run on guard has the run's legs, so it's timed the same.
+            guard_run_clip: GaitClip {
+                speed: 6.4,
+                slowest_rate: 0.5,
+                fastest_rate: 1.2,
+                step_offset: 0.18,
+            },
             walk_below: 0.5,
             jump_rate: 1.0,
             lunge_rate: 1.0,
             rollout_rate: 1.0,
             fade_secs: 0.15,
+            guard_fade_secs: 0.4,
+            chain_fade_secs: 0.05,
             stop_fade_secs: 0.4,
             jump_fade_secs: 0.06,
             fall_fade_secs: 0.25,
             moving_speed: 0.3,
+            // The chest turns more than the small of the back, as a real spine does.
+            waist: Waist {
+                bones: [("spine_01", 0.25), ("spine_02", 0.3), ("spine_03", 0.45)]
+                    .map(|(bone, share)| Turn {
+                        bone: bone.into(),
+                        share,
+                    })
+                    .into(),
+                limit: 70.0_f32.to_radians(),
+            },
             flinch: FlinchConfig {
                 // A step of up to 0.4 m never leaves the ground. A small hop reaches 3 meters a second,
                 // and a jump on flat ground 7.
@@ -379,6 +456,7 @@ mod tests {
     fn the_games_look() {
         given("this game's plugins", || {
             let avatar = avatar_plugin(0.0);
+            let combat = combat_view_plugin();
             let world = world_plugin(forest(&movement_config()));
             let assets = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
 
@@ -400,6 +478,17 @@ mod tests {
                             .iter()
                             .all(|part| exists(&part.file))
                     );
+                });
+
+                test("the practice post and its foot exist", || {
+                    for model in [&combat.look.model, &combat.look.foot] {
+                        assert!(model.as_deref().is_some_and(exists));
+                    }
+                });
+
+                test("what they hold exists", || {
+                    let held = avatar.appearance.held.as_ref();
+                    assert!(held.is_some_and(|held| exists(&held.file)));
                 });
 
                 test("the animation library exists", || {

@@ -4,7 +4,7 @@
 
 use avatar::client::{
     AnimationConfig, AppearanceConfig, ArmDrop, AvatarClientPlugin, Bend, CameraConfig,
-    ClipIndices, FlinchConfig, GaitClip, MotionConfig, WornPart,
+    ClipIndices, FlinchConfig, GaitClip, MotionConfig, Turn, Waist, WornPart,
 };
 use bevy::prelude::*;
 use core::f32::consts::PI;
@@ -57,12 +57,14 @@ fn main() {
                     },
                 ],
                 model_yaw: PI,
+                held: None,
             },
             motion: MotionConfig {
                 position_smoothing: 30.0,
                 speed_smoothing: 12.0,
                 turn_smoothing: 12.0,
                 turn_speed: 0.5,
+                swing_turn_smoothing: 25.0,
                 airborne_height: 0.15,
             },
             animation: AnimationConfig {
@@ -77,7 +79,12 @@ fn main() {
                     jump_start: 6,
                     falling: 7,
                     landing: 8,
+                    guard: None,
+                    guard_run: None,
+                    cuts: Vec::new(),
                 },
+                guard_fade_secs: 0.4,
+                chain_fade_secs: 0.05,
                 sneak_clip: GaitClip {
                     speed: 1.5,
                     slowest_rate: 0.5,
@@ -96,6 +103,12 @@ fn main() {
                     fastest_rate: 1.2,
                     step_offset: 0.18,
                 },
+                guard_run_clip: GaitClip {
+                    speed: 6.4,
+                    slowest_rate: 0.5,
+                    fastest_rate: 1.2,
+                    step_offset: 0.18,
+                },
                 walk_below: 0.5,
                 jump_rate: 1.0,
                 lunge_rate: 1.0,
@@ -105,6 +118,16 @@ fn main() {
                 jump_fade_secs: 0.06,
                 fall_fade_secs: 0.25,
                 moving_speed: 0.3,
+                // The chest turns more than the small of the back, as a real spine does.
+                waist: Waist {
+                    bones: [("spine_01", 0.25), ("spine_02", 0.3), ("spine_03", 0.45)]
+                        .map(|(bone, share)| Turn {
+                            bone: bone.into(),
+                            share,
+                        })
+                        .into(),
+                    limit: 70.0_f32.to_radians(),
+                },
                 flinch: FlinchConfig {
                     // A step of up to 0.4 m never leaves the ground. A small hop reaches 3 meters a second,
                     // and a jump on flat ground 7.
@@ -197,6 +220,7 @@ fn move_player(
     };
     for (mut position, mut vertical_speed, mut dodge, mut sneaking) in &mut players {
         let body = Body {
+            drive: None,
             position: position.0,
             vertical_speed: vertical_speed.0,
             dodge: *dodge,

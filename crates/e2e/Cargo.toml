@@ -9,6 +9,7 @@ publish.workspace = true
 bdd.workspace = true
 bevy.workspace = true
 client.workspace = true
+combat.workspace = true
 foundation.workspace = true
 movement.workspace = true
 server.workspace = true
