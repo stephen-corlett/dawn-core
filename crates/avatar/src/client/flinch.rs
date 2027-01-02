@@ -2,8 +2,9 @@
 //! pose the animation just wrote, so the clips stay as they are and nothing builds up.
 
 use super::animation::{AnimationConfig, Rig};
+use super::lean::level_heads;
 use super::motion::Stride;
-use super::twist::{turned_above, twist_rigs};
+use super::twist::turned_above;
 use bevy::prelude::*;
 
 /// How hard a landing shows, and which bones show it.
@@ -68,7 +69,7 @@ impl Plugin for FlinchPlugin {
         app.add_systems(
             PostUpdate,
             flinch_rigs
-                .after(twist_rigs)
+                .after(level_heads)
                 .before(TransformSystems::Propagate),
         );
     }
@@ -215,7 +216,7 @@ pub(super) mod tests {
     pub struct Skeleton {
         pub app: App,
         pub body: Entity,
-        rig: Entity,
+        pub rig: Entity,
         pub spine: Entity,
         pub arm: Entity,
         hand: Entity,
@@ -242,6 +243,8 @@ pub(super) mod tests {
                 falling: 7,
                 guard: None,
                 guard_run: None,
+                pivots: None,
+                guard_pivots: None,
                 cuts: Vec::new(),
                 landing: 8,
             },
@@ -260,6 +263,7 @@ pub(super) mod tests {
             moving_speed: 0.3,
             guard_fade_secs: 0.4,
             chain_fade_secs: 0.05,
+            pivot_fade_secs: 0.06,
             waist: super::super::Waist {
                 bones: vec![super::super::Turn {
                     bone: "spine".into(),
@@ -267,15 +271,30 @@ pub(super) mod tests {
                 }],
                 limit: 1.0,
             },
+            neck: vec![super::super::Turn {
+                bone: "arm".into(),
+                share: 0.5,
+            }],
             flinch: config(),
         });
-        app.add_plugins((super::super::twist::TwistPlugin, FlinchPlugin));
+        app.add_plugins((
+            super::super::twist::TwistPlugin,
+            super::super::lean::LeanPlugin,
+            FlinchPlugin,
+        ));
         let world = app.world_mut();
         let body = world
             .spawn((Stride::default(), Transform::from_xyz(1.0, 0.0, 0.0)))
             .id();
         let turned = Transform::from_rotation(Quat::from_rotation_y(PI));
-        let rig = world.spawn((ChildOf(body), Rig::default(), turned)).id();
+        let rig = world
+            .spawn((
+                ChildOf(body),
+                Rig::default(),
+                super::super::lean::Upright(turned.rotation),
+                turned,
+            ))
+            .id();
         let joint = |world: &mut World, name: &str, parent: Entity, at: Vec3| {
             let at = Transform::from_translation(at);
             world

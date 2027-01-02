@@ -4,7 +4,8 @@
 
 use avatar::client::{
     AnimationConfig, AppearanceConfig, ArmDrop, AvatarClientPlugin, Bend, CameraConfig,
-    ClipIndices, FlinchConfig, GaitClip, MotionConfig, Turn, Waist, WornPart,
+    ClipIndices, FlinchConfig, GaitClip, LeanConfig, MotionConfig, PivotConfig, Turn, Waist,
+    WornPart,
 };
 use bevy::prelude::*;
 use core::f32::consts::PI;
@@ -66,6 +67,20 @@ fn main() {
                 turn_speed: 0.5,
                 swing_turn_smoothing: 25.0,
                 airborne_height: 0.15,
+                lean: LeanConfig {
+                    strength: 0.45,
+                    most: 18.0_f32.to_radians(),
+                    most_engaged: 10.0_f32.to_radians(),
+                    catch_up: 8.0,
+                    smoothing: 14.0,
+                },
+                pivot: PivotConfig {
+                    sharp: 1.05,
+                    back: 2.1,
+                    speed: 0.5,
+                    notice_secs: 0.02,
+                    secs: 0.42,
+                },
             },
             animation: AnimationConfig {
                 library: "animations/human_male.glb".into(),
@@ -81,10 +96,13 @@ fn main() {
                     landing: 8,
                     guard: None,
                     guard_run: None,
+                    pivots: None,
+                    guard_pivots: None,
                     cuts: Vec::new(),
                 },
                 guard_fade_secs: 0.4,
                 chain_fade_secs: 0.05,
+                pivot_fade_secs: 0.06,
                 sneak_clip: GaitClip {
                     speed: 1.5,
                     slowest_rate: 0.5,
@@ -128,6 +146,12 @@ fn main() {
                         .into(),
                     limit: 70.0_f32.to_radians(),
                 },
+                neck: [("neck_01", 0.35), ("Head", 0.35)]
+                    .map(|(bone, share)| Turn {
+                        bone: bone.into(),
+                        share,
+                    })
+                    .into(),
                 flinch: FlinchConfig {
                     // A step of up to 0.4 m never leaves the ground. A small hop reaches 3 meters a second,
                     // and a jump on flat ground 7.

@@ -3,8 +3,9 @@
 use super::AvatarSystems;
 use super::flinch::FlinchConfig;
 use super::motion::Stride;
+use super::pivot::{Pivot, PivotTurn};
 use super::swing::Swing;
-use super::twist::Waist;
+use super::twist::{Turn, Waist};
 use bevy::prelude::*;
 use core::time::Duration;
 use movement::MovementConfig;
@@ -49,8 +50,25 @@ pub struct ClipIndices {
     /// stands and runs as ever.
     pub guard: Option<usize>,
     pub guard_run: Option<usize>,
+    /// How a running body turns sharply, relaxed and in combat. With none, it just turns.
+    pub pivots: Option<PivotClips>,
+    pub guard_pivots: Option<PivotClips>,
     /// The clips of each cut of the chain, in order.
     pub cuts: Vec<CutClips>,
+}
+
+/// The clips of each way to turn sharply. The foot on the outside of the turn plants, so a turn
+/// to the left always pushes off the right foot.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PivotClips {
+    pub left: usize,
+    pub right: usize,
+    pub back_left: usize,
+    pub back_right: usize,
+    /// Where in the step cycle that all gaits share a turn to each side leaves the feet, as a
+    /// share of a cycle, so that a run carries on from it.
+    pub left_end_step: f32,
+    pub right_end_step: f32,
 }
 
 /// The clips of one cut. With no clip, that cut looks like whatever else the body is doing.
@@ -102,8 +120,13 @@ pub struct AnimationConfig {
     /// How long one cut takes to blend into the next when that one starts on time, on the
     /// very frame the last one showed.
     pub chain_fade_secs: f32,
+    /// How long it takes to blend into a pivot. Its foot is only down briefly, so this is short.
+    pub pivot_fade_secs: f32,
     /// What turns the chest to a swing's aim while the legs run another way.
     pub waist: Waist,
+    /// The bones that keep the head level when the body leans, and how much of the lean each
+    /// takes back.
+    pub neck: Vec<Turn>,
     /// How the upper body takes a landing while the legs keep moving.
     pub flinch: FlinchConfig,
 }
@@ -126,15 +149,23 @@ pub(super) enum Pose {
     /// A cut of the chain, counting from zero.
     RunningCut(u8),
     StandingCut(u8),
+    Pivot(PivotTurn),
+    GuardPivot(PivotTurn),
 }
 
 impl Pose {
     fn loops(self) -> bool {
-        !matches!(self, Pose::Roll | Pose::JumpStart | Pose::Landing) && !self.is_cut()
+        !matches!(self, Pose::Roll | Pose::JumpStart | Pose::Landing)
+            && !self.is_cut()
+            && !self.is_pivot()
     }
 
     fn is_cut(self) -> bool {
         matches!(self, Pose::RunningCut(_) | Pose::StandingCut(_))
+    }
+
+    fn is_pivot(self) -> bool {
+        matches!(self, Pose::Pivot(_) | Pose::GuardPivot(_))
     }
 
     /// The pose's clip, if it's one of the gaits.
@@ -156,8 +187,8 @@ pub(super) struct Rig {
     pose: Option<Pose>,
     /// The pose's clip started at its beginning, rather than carrying a step over.
     from_start: bool,
-    /// The swing that a cut is showing.
-    swing: u32,
+    /// The swing that a cut is showing, or the pivot that a pivot is.
+    number: u32,
 }
 
 impl Rig {
@@ -167,7 +198,7 @@ impl Rig {
         Self {
             pose: Some(Pose::Falling),
             from_start: false,
-            swing: 0,
+            number: 0,
         }
     }
 
@@ -208,16 +239,21 @@ struct Nodes {
     guard_run: Option<AnimationNodeIndex>,
     /// Each cut of the chain, running and standing.
     cuts: Vec<[Option<[AnimationNodeIndex; 2]>; 2]>,
+    /// Each way to pivot, relaxed and on guard.
+    pivots: [Option<[[AnimationNodeIndex; 2]; 4]>; 2],
     /// Plays beside every pose, for a hand that holds something.
     grip: Option<AnimationNodeIndex>,
 }
 
 impl Nodes {
-    /// A pose's place in the graph. There are two of each cut, which successive swings take
-    /// in turn, so that one can blend into the next. A pose without a clip is never chosen,
-    /// so it stands in as idle.
-    fn of(&self, pose: Pose, swing: u32) -> AnimationNodeIndex {
-        let turn = (swing % 2) as usize;
+    /// A pose's place in the graph. There are two of each cut and pivot, which successive ones
+    /// take in turn by their `number`, so that one can blend into the next. A pose without a
+    /// clip is never chosen, so it stands in as idle.
+    fn of(&self, pose: Pose, number: u32) -> AnimationNodeIndex {
+        let turn = (number % 2) as usize;
+        let pivot = |way: PivotTurn, ready: usize| {
+            self.pivots[ready].map_or(self.idle, |ways| ways[way as usize][turn])
+        };
         let cut = |cut: u8, standing: usize| {
             let nodes = self.cuts.get(usize::from(cut));
             nodes
@@ -227,6 +263,8 @@ impl Nodes {
         match pose {
             Pose::RunningCut(index) => cut(index, 0),
             Pose::StandingCut(index) => cut(index, 1),
+            Pose::Pivot(way) => pivot(way, 0),
+            Pose::GuardPivot(way) => pivot(way, 1),
             Pose::Guard => self.guard.unwrap_or(self.idle),
             Pose::GuardRun => self.guard_run.unwrap_or(self.idle),
             Pose::Idle => self.idle,
@@ -283,15 +321,18 @@ fn load_clips(app: &mut App, config: &AnimationConfig, grip_clip: Option<usize>)
     let guard_run = indices
         .guard_run
         .map(|index| graph.add_clip(load(index), 1.0, root));
-    let mut twice = |index: Option<usize>| {
-        index.map(|index| {
-            let clip = load(index);
-            [
-                graph.add_clip(clip.clone(), 1.0, root),
-                graph.add_clip(clip, 1.0, root),
-            ]
-        })
+    let mut two_of = |index| {
+        let clip = load(index);
+        [
+            graph.add_clip(clip.clone(), 1.0, root),
+            graph.add_clip(clip, 1.0, root),
+        ]
     };
+    // In the order of `PivotTurn`.
+    let pivots = [indices.pivots, indices.guard_pivots].map(|clips| {
+        clips.map(|it| [it.left, it.right, it.back_left, it.back_right].map(&mut two_of))
+    });
+    let mut twice = |index: Option<usize>| index.map(&mut two_of);
     let cuts = indices
         .cuts
         .iter()
@@ -312,6 +353,7 @@ fn load_clips(app: &mut App, config: &AnimationConfig, grip_clip: Option<usize>)
         guard,
         guard_run,
         cuts,
+        pivots,
         idle: nodes[0],
         sneak_idle: nodes[1],
         sneak: nodes[2],
@@ -358,6 +400,7 @@ fn fade_secs(current: Option<Pose>, next: Pose, follows_on: bool, config: &Anima
     );
     match next {
         _ if chaining && follows_on => config.chain_fade_secs,
+        Pose::Pivot(_) | Pose::GuardPivot(_) => config.pivot_fade_secs,
         _ if changing_guard => config.guard_fade_secs,
         _ if stopping => config.stop_fade_secs,
         Pose::JumpStart => config.jump_fade_secs,
@@ -380,7 +423,7 @@ fn carried_step(
     let current = rig.pose?;
     let to = next.gait(config)?;
     let from = current.gait(config)?;
-    let node = nodes.of(current, rig.swing);
+    let node = nodes.of(current, rig.number);
     let active = player.animation(node)?;
     if rig.from_start && active.elapsed() < config.fade_secs {
         return None;
@@ -411,13 +454,55 @@ fn step_after_cut(
     Some(share * length(nodes.of(next, 0))?)
 }
 
+/// Where a run should start after a pivot has played out, in seconds, so that the feet carry on
+/// from where it left them. `None` unless the run has the guard the pivot did.
+fn step_after_pivot(
+    rig: &Rig,
+    next: Pose,
+    pivot: &Pivot,
+    nodes: &Nodes,
+    config: &AnimationConfig,
+    length: impl Fn(AnimationNodeIndex) -> Option<f32>,
+) -> Option<f32> {
+    let (way, clips) = match (rig.pose?, next) {
+        (Pose::Pivot(way), Pose::Run) => (way, config.clips.pivots?),
+        (Pose::GuardPivot(way), Pose::GuardRun) => (way, config.clips.guard_pivots?),
+        _ => return None,
+    };
+    let end_step = match way.is_left() {
+        true => clips.left_end_step,
+        false => clips.right_end_step,
+    };
+    let share = (end_step + next.gait(config)?.step_offset).rem_euclid(1.0);
+    Some(share * length(nodes.of(next, 0)).filter(|_| pivot.finished)?)
+}
+
+/// The pivot a body should be showing, if any. One that's showing keeps the guard it began with.
+fn pivot_pose(rig: &Rig, pivot: &Pivot, engaged: bool, config: &AnimationConfig) -> Option<Pose> {
+    if !pivot.active {
+        return None;
+    }
+    let on_guard = match rig.pose {
+        Some(Pose::Pivot(_)) if rig.number == pivot.number => false,
+        Some(Pose::GuardPivot(_)) if rig.number == pivot.number => true,
+        _ => engaged,
+    };
+    match on_guard {
+        true => config
+            .clips
+            .guard_pivots
+            .map(|_| Pose::GuardPivot(pivot.turn)),
+        false => config.clips.pivots.map(|_| Pose::Pivot(pivot.turn)),
+    }
+}
+
 fn drive_rigs(
     clips: Res<AvatarClips>,
     graphs: Res<Assets<AnimationGraph>>,
     lengths: Res<Assets<AnimationClip>>,
     config: Res<AnimationConfig>,
     movement: Res<MovementConfig>,
-    bodies: Query<(&Stride, Option<&Swing>)>,
+    bodies: Query<(&Stride, &Pivot, Option<&Swing>)>,
     mut rigs: Query<(
         &ChildOf,
         &mut Rig,
@@ -426,18 +511,22 @@ fn drive_rigs(
     )>,
 ) {
     for (parent, mut rig, mut player, mut transitions) in &mut rigs {
-        let Ok((stride, swing)) = bodies.get(parent.parent()) else {
+        let Ok((stride, pivot, swing)) = bodies.get(parent.parent()) else {
             continue;
         };
         let swing = swing.copied().unwrap_or_default();
         let clip_finished = rig.pose.is_some_and(|pose| {
             player
-                .animation(clips.nodes.of(pose, rig.swing))
+                .animation(clips.nodes.of(pose, rig.number))
                 .is_none_or(|active| active.is_finished())
         });
         let current = rig.pose.unwrap_or_default();
-        let showing = current.is_cut() && rig.swing == swing.number;
-        let next = cut_pose(stride, &swing, showing, &config).unwrap_or_else(|| {
+        let showing = current.is_cut() && rig.number == swing.number;
+        // A swing that's still tying the body up comes before a pivot, which comes before the
+        // end of a swing.
+        let pivoting = pivot_pose(&rig, pivot, swing.engaged, &config);
+        let cut = cut_pose(stride, &swing, showing, &config);
+        let next = pivoting.or(cut).unwrap_or_else(|| {
             let pose = next_pose(current, stride, clip_finished, &config, &movement);
             in_stance(pose, swing.engaged, stride.recovering, &config)
         });
@@ -448,22 +537,32 @@ fn drive_rigs(
             player.play(grip).repeat();
         }
 
-        if rig.pose != Some(next) || (next.is_cut() && rig.swing != swing.number) {
+        let number = match next.is_pivot() {
+            true => pivot.number,
+            false => swing.number,
+        };
+        let counted = next.is_cut() || next.is_pivot();
+        if rig.pose != Some(next) || (counted && rig.number != number) {
             let graph = graphs.get(&clips.graph);
             let length = |node| graph.and_then(|graph| clip_length(node, graph, &lengths));
             let after_cut = step_after_cut(&rig, next, &swing, &clips.nodes, &config, length);
-            let start = after_cut
+            let in_step = after_cut
+                .or_else(|| step_after_pivot(&rig, next, pivot, &clips.nodes, &config, length));
+            let start = in_step
                 .or_else(|| carried_step(&rig, next, &player, &clips.nodes, &config, length));
             rig.from_start = start.is_none();
-            // A run that takes over in step from the cut already matches its last pose, and
+            // A run that takes over in step from a cut or a pivot already matches its last pose, and
             // blending with that frozen pose would only drag the feet.
-            let fade = match after_cut {
+            let fade = match in_step {
                 Some(_) => Duration::ZERO,
                 None => {
                     Duration::from_secs_f32(fade_secs(rig.pose, next, swing.follows_on, &config))
                 }
             };
-            let node = clips.nodes.of(next, swing.number);
+            if next.is_pivot() {
+                hurry_blends(&mut player, &mut transitions, clips.nodes.grip, fade);
+            }
+            let node = clips.nodes.of(next, number);
             let active = transitions.play(&mut player, node, fade);
             if let Some(start) = start {
                 active.set_seek_time(start);
@@ -472,15 +571,45 @@ fn drive_rigs(
                 active.repeat();
             }
             rig.pose = Some(next);
-            rig.swing = swing.number;
+            rig.number = number;
         }
-        if let Some(active) = player.animation_mut(clips.nodes.of(next, rig.swing)) {
+        if let Some(active) = player.animation_mut(clips.nodes.of(next, rig.number)) {
             active.set_speed(playback_rate(next, stride, &config));
             // A cut doesn't play by itself. It shows wherever the swing has got to.
             if next.is_cut() {
                 active.set_seek_time(swing.secs);
             }
+            if next.is_pivot() {
+                active.set_seek_time(pivot.secs);
+            }
         }
+    }
+}
+
+/// Makes every blend that's still going end within `fade`, from the share of the pose it has now.
+/// Otherwise a slow blend, such as leaving combat, would hold back a pivot that starts during it.
+fn hurry_blends(
+    player: &mut AnimationPlayer,
+    transitions: &mut AnimationTransitions,
+    grip: Option<AnimationNodeIndex>,
+    fade: Duration,
+) {
+    let mut showing: Vec<_> = player
+        .playing_animations()
+        .filter(|(node, _)| Some(**node) != grip)
+        .map(|(node, active)| (*node, *active))
+        .collect();
+    showing.sort_by(|(_, one), (_, other)| other.weight().total_cmp(&one.weight()));
+    // Each blend takes its share of what the ones above it leave, and the last to play is on top.
+    let mut left = 1.0;
+    for (_, active) in &mut showing {
+        let weight = active.weight();
+        active.set_weight((weight / f32::max(left, f32::EPSILON)).min(1.0));
+        left -= weight;
+    }
+    *transitions = AnimationTransitions::new();
+    for (node, active) in showing.into_iter().rev() {
+        *transitions.play(player, node, fade) = active;
     }
 }
 
@@ -574,7 +703,7 @@ fn playback_rate(pose: Pose, stride: &Stride, config: &AnimationConfig) -> f32 {
         Pose::Roll if stride.rolling_out => config.rollout_rate,
         Pose::Roll => config.lunge_rate,
         Pose::JumpStart | Pose::Landing => config.jump_rate,
-        Pose::RunningCut(_) | Pose::StandingCut(_) => 0.0,
+        _ if pose.is_cut() || pose.is_pivot() => 0.0,
         _ => 1.0,
     }
 }
@@ -583,6 +712,8 @@ fn playback_rate(pose: Pose, stride: &Stride, config: &AnimationConfig) -> f32 {
 mod tests {
     use super::*;
     use bdd::spec;
+    use bevy::animation::transition::advance_transitions;
+    use bevy::ecs::system::RunSystemOnce;
 
     const MOVEMENT: MovementConfig = MovementConfig {
         sneak_speed: 2.0,
@@ -631,6 +762,22 @@ mod tests {
                 landing: 6,
                 guard: Some(13),
                 guard_run: Some(14),
+                pivots: Some(PivotClips {
+                    left: 17,
+                    right: 18,
+                    back_left: 19,
+                    back_right: 20,
+                    left_end_step: 0.25,
+                    right_end_step: 0.75,
+                }),
+                guard_pivots: Some(PivotClips {
+                    left: 21,
+                    right: 22,
+                    back_left: 23,
+                    back_right: 24,
+                    left_end_step: 0.25,
+                    right_end_step: 0.75,
+                }),
                 cuts: [(11, 12, 0.5), (15, 16, 0.25)]
                     .map(|(running, standing, running_end_step)| CutClips {
                         running: Some(running),
@@ -647,6 +794,7 @@ mod tests {
             },
             guard_fade_secs: 0.45,
             chain_fade_secs: 0.03,
+            pivot_fade_secs: 0.02,
             sneak_clip: GaitClip {
                 speed: 1.0,
                 slowest_rate: 0.5,
@@ -675,6 +823,7 @@ mod tests {
             fall_fade_secs: 0.2,
             moving_speed: 0.3,
             waist: Waist::default(),
+            neck: Vec::new(),
             flinch: FlinchConfig {
                 soft_speed: 3.0,
                 hard_speed: 8.0,
@@ -1372,6 +1521,168 @@ mod tests {
 
                 test("there's no cut", || {
                     assert_eq!(cut(&on_ground(6.0), done), None);
+                });
+            });
+        });
+    }
+
+    /// A running body partway through its first pivot, and its rig.
+    fn pivoting(engaged: bool) -> (App, Entity, Entity) {
+        let mut app = animation_app();
+        load_gaits(&mut app);
+        let (body, rig) = spawn_body(&mut app, on_ground(6.0));
+        let mut pivot = Pivot::default();
+        pivot.number = 1;
+        pivot.turn = PivotTurn::BackLeft;
+        pivot.secs = 0.1;
+        pivot.active = true;
+        let swing = Swing {
+            engaged,
+            ..default()
+        };
+        app.world_mut().entity_mut(body).insert((pivot, swing));
+        app.world_mut().run_schedule(Update);
+        (app, body, rig)
+    }
+
+    #[spec]
+    fn showing_pivots() {
+        given("a relaxed body that turns right back", || {
+            let (mut app, body, rig) = pivoting(false);
+            let nodes = app.world().resource::<AvatarClips>().nodes.clone();
+            let shown = |app: &App, pose, number| {
+                let player = app.world().get::<AnimationPlayer>(rig).unwrap();
+                let active = player.animation(nodes.of(pose, number));
+                active.map(|active| active.seek_time())
+            };
+            let pose = Pose::Pivot(PivotTurn::BackLeft);
+
+            when("a frame runs", || {
+                test("its clip shows where the pivot has got to", || {
+                    assert_eq!(pose_of(&app, rig), Some(pose));
+                    assert_eq!(shown(&app, pose, 1), Some(0.1));
+                });
+            });
+
+            when("it goes into combat partway", || {
+                app.world_mut().get_mut::<Swing>(body).unwrap().engaged = true;
+                app.world_mut().run_schedule(Update);
+
+                test("it finishes the pivot it began", || {
+                    assert_eq!(pose_of(&app, rig), Some(pose));
+                });
+            });
+
+            when("it turns right back again", || {
+                let mut pivot = app.world_mut().get_mut::<Pivot>(body).unwrap();
+                pivot.number = 2;
+                pivot.secs = 0.02;
+                app.world_mut().run_schedule(Update);
+
+                test("the new pivot blends in from the old one", || {
+                    assert_eq!(shown(&app, pose, 2), Some(0.02));
+                    assert!(shown(&app, pose, 1).is_some());
+                });
+            });
+
+            when("the pivot has played out", || {
+                let mut pivot = app.world_mut().get_mut::<Pivot>(body).unwrap();
+                pivot.active = false;
+                pivot.finished = true;
+                app.world_mut().run_schedule(Update);
+
+                test("the run carries on from where it left the feet", || {
+                    assert_eq!(pose_of(&app, rig), Some(Pose::Run));
+                    let run = nodes.of(Pose::Run, 0);
+                    let clips = app.world().resource::<AvatarClips>();
+                    let graphs = app.world().resource::<Assets<AnimationGraph>>();
+                    let lengths = app.world().resource::<Assets<AnimationClip>>();
+                    let length = clip_length(run, graphs.get(&clips.graph).unwrap(), lengths);
+                    let step = shown(&app, Pose::Run, 0).unwrap() / length.unwrap();
+                    let wanted = (0.25 + config().run_clip.step_offset).rem_euclid(1.0);
+                    assert!((step - wanted).abs() < 1e-3, "{step}");
+                });
+            });
+        });
+
+        given("a body in combat that turns right back", || {
+            let (mut app, body, rig) = pivoting(true);
+
+            when("a frame runs", || {
+                test("it stays on guard", || {
+                    let pose = Pose::GuardPivot(PivotTurn::BackLeft);
+                    assert_eq!(pose_of(&app, rig), Some(pose));
+                });
+            });
+
+            when("the pivot has played out", || {
+                let mut pivot = app.world_mut().get_mut::<Pivot>(body).unwrap();
+                pivot.active = false;
+                pivot.finished = true;
+                app.world_mut().run_schedule(Update);
+
+                test("it runs on guard", || {
+                    assert_eq!(pose_of(&app, rig), Some(Pose::GuardRun));
+                });
+            });
+        });
+    }
+
+    /// Runs a frame of this length, with its blending.
+    fn blend(app: &mut App, millis: u64) {
+        app.world_mut()
+            .resource_mut::<Time>()
+            .advance_by(Duration::from_millis(millis));
+        app.world_mut().run_schedule(Update);
+        app.world_mut()
+            .run_system_once(advance_transitions)
+            .unwrap();
+    }
+
+    #[spec]
+    fn pivoting_while_another_blend_is_going() {
+        given("a running body that has only just left combat", || {
+            let mut app = animation_app();
+            app.init_resource::<Time>();
+            load_gaits(&mut app);
+            let (body, rig) = spawn_body(&mut app, on_ground(6.0));
+            let engaged = Swing {
+                engaged: true,
+                ..default()
+            };
+            app.world_mut().entity_mut(body).insert(engaged);
+            blend(&mut app, 10);
+            app.world_mut().get_mut::<Swing>(body).unwrap().engaged = false;
+            blend(&mut app, 10);
+            blend(&mut app, 10);
+            let nodes = app.world().resource::<AvatarClips>().nodes.clone();
+            let weight = |app: &App, pose| {
+                let player = app.world().get::<AnimationPlayer>(rig).unwrap();
+                let active = player.animation(nodes.of(pose, 1));
+                active.map_or(0.0, |active| active.weight())
+            };
+            let guard_run = nodes.of(Pose::GuardRun, 0);
+            let guard = |app: &App| {
+                let player = app.world().get::<AnimationPlayer>(rig).unwrap();
+                player.animation(guard_run).unwrap().weight()
+            };
+            let before = guard(&app);
+
+            when("it pivots", || {
+                let mut pivot = app.world_mut().get_mut::<Pivot>(body).unwrap();
+                pivot.number = 1;
+                pivot.active = true;
+                blend(&mut app, 1);
+                let after = guard(&app);
+                blend(&mut app, 25);
+
+                test("what it was showing doesn't jump", || {
+                    assert!(before > 0.5 && before - after < 0.1, "{before} {after}");
+                });
+
+                test("the pivot takes over as quickly as ever", || {
+                    let shown = weight(&app, Pose::Pivot(PivotTurn::Left));
+                    assert!(shown > 0.99, "{shown}");
                 });
             });
         });

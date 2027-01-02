@@ -3,6 +3,8 @@
 
 use super::AvatarSystems;
 use super::appearance::Avatar;
+use super::lean::{Lean, LeanConfig};
+use super::pivot::{Pivot, PivotConfig};
 use super::swing::Swing;
 use super::twist::Twist;
 use bevy::math::ops;
@@ -23,6 +25,8 @@ pub struct MotionConfig {
     pub swing_turn_smoothing: f32,
     /// Feet this far above the ground count as being in the air.
     pub airborne_height: f32,
+    pub lean: LeanConfig,
+    pub pivot: PivotConfig,
 }
 
 /// Where a body has been, which is what it glides from.
@@ -37,7 +41,7 @@ pub(super) struct Glide {
 
 /// What a body is doing right now, as seen from the outside.
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq)]
-#[require(Twist)]
+#[require(Lean, Pivot, Twist)]
 pub(super) struct Stride {
     /// Speed across the ground, in world units per second.
     pub speed: f32,
@@ -85,7 +89,7 @@ pub(super) fn trail(point: Vec3, from: Vec3, to: Vec3, smoothing: f32, delta_sec
     to - behind + (point - from + behind) * ops::exp(-smoothing * delta_secs)
 }
 
-fn move_bodies(
+pub(super) fn move_bodies(
     time: Res<Time>,
     ticks: Res<Time<Fixed>>,
     config: Res<MotionConfig>,
@@ -102,6 +106,8 @@ fn move_bodies(
             &mut Stride,
             Option<&Swing>,
             &mut Twist,
+            &mut Lean,
+            &mut Pivot,
         ),
         With<Avatar>,
     >,
@@ -120,6 +126,8 @@ fn move_bodies(
         mut stride,
         swing,
         mut twist,
+        mut lean,
+        mut pivot,
     ) in &mut bodies
     {
         let before = transform.translation;
@@ -168,11 +176,41 @@ fn move_bodies(
             Some(facing) => Some((facing, config.swing_turn_smoothing)),
             None => facing(velocity, config.turn_speed).map(|it| (it, config.turn_smoothing)),
         };
-        if let Some((facing, smoothing)) = wanted {
+        // A whole tick goes one way, while a frame can straddle two.
+        let going = match glide.tick_start {
+            Some(start) => (position.0 - start) / ticks.timestep().as_secs_f32(),
+            None => (goal - from) / delta_secs,
+        };
+        let off_balance = stride.airborne || stride.rolling || stride.recovering;
+        pivot.follow(
+            transform.rotation,
+            going.xz(),
+            stride.speed,
+            !(off_balance || stride.sneaking || swinging.is_some()),
+            movement.run_speed,
+            &config.pivot,
+            delta_secs,
+        );
+        if pivot.active {
+            transform.rotation =
+                pivot.swivel(transform.rotation, config.turn_smoothing, delta_secs);
+        } else if let Some((facing, smoothing)) = wanted {
             transform
                 .rotation
                 .smooth_nudge(&facing, smoothing, delta_secs);
         }
+
+        // A swing, a pivot, and a roll have leans of their own, and nothing leans on air.
+        let most = if stride.airborne || stride.rolling || swinging.is_some() || pivot.active {
+            0.0
+        } else if swing.is_some_and(|swing| swing.engaged) {
+            config.lean.most_engaged
+        } else {
+            config.lean.most
+        };
+        // A correction from the server can move a body faster than it could ever run.
+        let velocity = velocity.clamp_length_max(movement.run_speed);
+        lean.follow(velocity, transform.rotation, most, &config.lean, delta_secs);
     }
 }
 
@@ -206,6 +244,7 @@ fn facing(velocity: Vec2, turn_speed: f32) -> Option<Quat> {
 
 #[cfg(test)]
 mod tests {
+    use super::super::pivot::PivotTurn;
     use super::*;
     use bdd::spec;
     use core::f32::consts::FRAC_PI_2;
@@ -220,6 +259,20 @@ mod tests {
         turn_speed: 0.5,
         swing_turn_smoothing: 40.0,
         airborne_height: 0.2,
+        lean: LeanConfig {
+            strength: 0.5,
+            most: 0.3,
+            most_engaged: 0.2,
+            catch_up: 8.0,
+            smoothing: 14.0,
+        },
+        pivot: PivotConfig {
+            sharp: 1.05,
+            back: 2.1,
+            speed: 0.5,
+            notice_secs: 0.02,
+            secs: 0.42,
+        },
     };
     const FRAME: Duration = Duration::from_millis(16);
     const TICK: Duration = Duration::from_millis(50);
@@ -357,6 +410,153 @@ mod tests {
                     assert_eq!(rotation, None);
                 });
             });
+        });
+    }
+
+    /// Runs a body round a tight left turn for a second, and returns how far it's leaning.
+    fn lean_in_a_turn(swing: Swing) -> f32 {
+        let mut app = motion_app(FlatSurface);
+        let body = spawn_body(&mut app, Vec3::ZERO);
+        app.world_mut().entity_mut(body).insert(swing);
+        for frame in 0..60 {
+            let heading = Quat::from_rotation_y(4.0 * frame as f32 * FRAME.as_secs_f32());
+            app.world_mut().get_mut::<PlayerPosition>(body).unwrap().0 +=
+                heading * Vec3::NEG_Z * 5.0 * FRAME.as_secs_f32();
+            run_frames(&mut app, 1);
+        }
+        app.world().get::<Lean>(body).unwrap().angle
+    }
+
+    #[spec]
+    fn turning_right_back() {
+        given("a body running along negative X", || {
+            let mut app = motion_app(FlatSurface);
+            let body = spawn_body(&mut app, Vec3::ZERO);
+            walk(&mut app, body, 5.0, 120);
+
+            when("it turns right back at the same speed", || {
+                walk(&mut app, body, -5.0, 6);
+                let pivot = *app.world().get::<Pivot>(body).unwrap();
+                walk(&mut app, body, -5.0, 60);
+
+                test("it pivots at once", || {
+                    assert!(pivot.active);
+                });
+
+                test("it ends up facing the new way after that one pivot", || {
+                    let ahead = app.world().get::<Transform>(body).unwrap().forward();
+                    assert!(ahead.x > 0.99, "{ahead:?}");
+                    assert_eq!(app.world().get::<Pivot>(body).unwrap().number, 1);
+                });
+            });
+        });
+    }
+
+    /// Moves a predicted body at a steady velocity for some frames, in ticks that start partway
+    /// through them.
+    fn run_ticks(app: &mut App, body: Entity, velocity: Vec3, frame_time: Duration, frames: u32) {
+        for _ in 0..frames {
+            app.world_mut()
+                .resource_mut::<Time>()
+                .advance_by(frame_time);
+            app.world_mut()
+                .resource_mut::<Time<Fixed>>()
+                .accumulate_overstep(frame_time);
+            while app.world().resource::<Time<Fixed>>().overstep() >= TICK {
+                app.world_mut()
+                    .resource_mut::<Time<Fixed>>()
+                    .discard_overstep(TICK);
+                app.world_mut().run_schedule(FixedFirst);
+                app.world_mut().get_mut::<PlayerPosition>(body).unwrap().0 +=
+                    velocity * TICK.as_secs_f32();
+            }
+            app.world_mut().run_schedule(Update);
+        }
+    }
+
+    /// The pivots a predicted body shows after running each way in turn, for every way the turns
+    /// can fall between frames.
+    fn pivots_after(ways: &[(Vec3, u32)]) -> Vec<Pivot> {
+        let frame_time = Duration::from_millis(28);
+        (0..25)
+            .map(|offset| {
+                let mut app = motion_app(FlatSurface);
+                let body = spawn_body(&mut app, Vec3::ZERO);
+                app.world_mut().entity_mut(body).insert(Predicted);
+                app.world_mut()
+                    .resource_mut::<Time<Fixed>>()
+                    .accumulate_overstep(Duration::from_millis(offset * 2));
+                for (velocity, frames) in ways {
+                    run_ticks(&mut app, body, *velocity, frame_time, *frames);
+                }
+                *app.world().get::<Pivot>(body).unwrap()
+            })
+            .collect()
+    }
+
+    #[spec]
+    fn turning_partway_through_a_frame() {
+        given("a predicted body running along negative X", || {
+            let ahead = (Vec3::NEG_X * 6.0, 40);
+
+            when("it turns right back", || {
+                let pivots = pivots_after(&[ahead, (Vec3::X * 6.0, 7)]);
+
+                test(
+                    "it's in one pivot right back, wherever the turn falls",
+                    || {
+                        for pivot in pivots {
+                            assert!(pivot.active && pivot.number == 1, "{pivot:?}");
+                            let back = [PivotTurn::BackLeft, PivotTurn::BackRight];
+                            assert!(back.contains(&pivot.turn), "{pivot:?}");
+                        }
+                    },
+                );
+            });
+
+            when(
+                "it turns to the side, then again before that pivot ends",
+                || {
+                    let side = (Vec3::NEG_Z * 6.0, 9);
+                    let pivots = pivots_after(&[ahead, side, (Vec3::NEG_X * 6.0, 7)]);
+
+                    test("it pivots both times, wherever the turns fall", || {
+                        for pivot in pivots {
+                            assert!(pivot.active && pivot.number == 2, "{pivot:?}");
+                            assert_eq!(pivot.turn, PivotTurn::Left);
+                        }
+                    });
+                },
+            );
+        });
+    }
+
+    #[spec]
+    fn leaning_while_moving() {
+        given("bodies running round the same tight left turn", || {
+            when(
+                "one is relaxed, one is in combat, and one is swinging",
+                || {
+                    let relaxed = lean_in_a_turn(Swing::default());
+                    let engaged = lean_in_a_turn(Swing {
+                        engaged: true,
+                        ..default()
+                    });
+                    let swinging = lean_in_a_turn(Swing {
+                        engaged: true,
+                        committed: true,
+                        ..default()
+                    });
+
+                    test("the one in combat leans left, but less", || {
+                        assert!(relaxed < engaged && engaged < -0.05, "{relaxed} {engaged}");
+                    });
+
+                    test("the swinging one leaves the lean to its swing", || {
+                        assert_eq!(swinging, 0.0);
+                    });
+                },
+            );
         });
     }
 
