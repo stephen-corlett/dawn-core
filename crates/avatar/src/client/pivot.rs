@@ -61,6 +61,10 @@ pub(super) struct Pivot {
     heading: f32,
     /// How long a turn has looked sharp.
     sharp_for: f32,
+    /// How long the body has looked too slow to pivot.
+    slow_for: f32,
+    /// The way the body was going a frame ago, as an angle about the vertical.
+    last: f32,
 }
 
 /// The way a velocity points, as an angle about the vertical. Left is positive.
@@ -87,12 +91,20 @@ impl Pivot {
         delta_secs: f32,
     ) {
         let fast = config.speed * run_speed;
-        if !able || going.length() < fast {
+        let slow = going.length() < fast;
+        // A frame that straddles a turn right back sees hardly any movement, which isn't a stop.
+        if !able || (slow && !(self.active && self.slow_for < config.notice_secs)) {
             self.active = false;
             self.finished = false;
             self.sharp_for = 0.0;
+            self.slow_for = 0.0;
             return;
         }
+        self.slow_for = if slow {
+            self.slow_for + delta_secs
+        } else {
+            0.0
+        };
         if self.active {
             // A body that runs faster leaves its planted foot behind sooner.
             self.secs += delta_secs * (going.length() / run_speed).min(1.5);
@@ -101,16 +113,26 @@ impl Pivot {
                 self.finished = true;
             }
         }
+        if slow {
+            return;
+        }
 
         let to = heading(going);
+        // A frame that straddles a turn also sees a way between the old and the new, which the
+        // body never really goes.
+        let steady = between(self.last, to).abs() < config.sharp / 2.0;
+        self.last = to;
         let from = match self.active {
             true => self.heading,
             false => heading((facing * Vec3::NEG_Z).xz()),
         };
         let angle = between(from, to);
-        if angle.abs() < config.sharp || (speed < fast && !self.active) {
+        // A body that turns right back slows for a moment in between, so only its speed when the
+        // turn began counts.
+        let crawling = speed < fast && !self.active && self.sharp_for == 0.0;
+        if angle.abs() < config.sharp || crawling {
             self.sharp_for = 0.0;
-            if self.active {
+            if self.active && steady {
                 self.heading = to;
             }
             return;
@@ -127,6 +149,8 @@ impl Pivot {
             finished: false,
             heading: to,
             sharp_for: 0.0,
+            slow_for: 0.0,
+            last: to,
         };
     }
 
@@ -262,10 +286,30 @@ mod tests {
             });
 
             when("it stops", || {
-                runner.go(Vec2::ZERO, 1);
+                runner.go(Vec2::ZERO, 3);
 
                 test("the pivot ends early", || {
                     assert!(!runner.pivot.active && !runner.pivot.finished);
+                });
+            });
+
+            when("it seems to stop for a single frame", || {
+                runner.go(Vec2::ZERO, 1);
+                runner.go(back, 3);
+
+                test("it carries on with the same pivot", || {
+                    assert!(runner.pivot.active);
+                    assert_eq!(runner.pivot.number, 1);
+                });
+            });
+
+            when("it turns to the side, with a frame partway between", || {
+                runner.go(Vec2::new(4.0, 4.0), 1);
+                runner.go(Vec2::X * RUN, 3);
+
+                test("it starts another pivot", || {
+                    assert!(runner.pivot.active);
+                    assert_eq!(runner.pivot.number, 2);
                 });
             });
 

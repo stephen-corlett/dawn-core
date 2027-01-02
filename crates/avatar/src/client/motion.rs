@@ -176,10 +176,15 @@ pub(super) fn move_bodies(
             Some(facing) => Some((facing, config.swing_turn_smoothing)),
             None => facing(velocity, config.turn_speed).map(|it| (it, config.turn_smoothing)),
         };
+        // A whole tick goes one way, while a frame can straddle two.
+        let going = match glide.tick_start {
+            Some(start) => (position.0 - start) / ticks.timestep().as_secs_f32(),
+            None => (goal - from) / delta_secs,
+        };
         let off_balance = stride.airborne || stride.rolling || stride.recovering;
         pivot.follow(
             transform.rotation,
-            (goal - from).xz() / delta_secs,
+            going.xz(),
             stride.speed,
             !(off_balance || stride.sneaking || swinging.is_some()),
             movement.run_speed,
@@ -239,6 +244,7 @@ fn facing(velocity: Vec2, turn_speed: f32) -> Option<Quat> {
 
 #[cfg(test)]
 mod tests {
+    use super::super::pivot::PivotTurn;
     use super::*;
     use bdd::spec;
     use core::f32::consts::FRAC_PI_2;
@@ -443,6 +449,85 @@ mod tests {
                     assert_eq!(app.world().get::<Pivot>(body).unwrap().number, 1);
                 });
             });
+        });
+    }
+
+    /// Moves a predicted body at a steady velocity for some frames, in ticks that start partway
+    /// through them.
+    fn run_ticks(app: &mut App, body: Entity, velocity: Vec3, frame_time: Duration, frames: u32) {
+        for _ in 0..frames {
+            app.world_mut()
+                .resource_mut::<Time>()
+                .advance_by(frame_time);
+            app.world_mut()
+                .resource_mut::<Time<Fixed>>()
+                .accumulate_overstep(frame_time);
+            while app.world().resource::<Time<Fixed>>().overstep() >= TICK {
+                app.world_mut()
+                    .resource_mut::<Time<Fixed>>()
+                    .discard_overstep(TICK);
+                app.world_mut().run_schedule(FixedFirst);
+                app.world_mut().get_mut::<PlayerPosition>(body).unwrap().0 +=
+                    velocity * TICK.as_secs_f32();
+            }
+            app.world_mut().run_schedule(Update);
+        }
+    }
+
+    /// The pivots a predicted body shows after running each way in turn, for every way the turns
+    /// can fall between frames.
+    fn pivots_after(ways: &[(Vec3, u32)]) -> Vec<Pivot> {
+        let frame_time = Duration::from_millis(28);
+        (0..25)
+            .map(|offset| {
+                let mut app = motion_app(FlatSurface);
+                let body = spawn_body(&mut app, Vec3::ZERO);
+                app.world_mut().entity_mut(body).insert(Predicted);
+                app.world_mut()
+                    .resource_mut::<Time<Fixed>>()
+                    .accumulate_overstep(Duration::from_millis(offset * 2));
+                for (velocity, frames) in ways {
+                    run_ticks(&mut app, body, *velocity, frame_time, *frames);
+                }
+                *app.world().get::<Pivot>(body).unwrap()
+            })
+            .collect()
+    }
+
+    #[spec]
+    fn turning_partway_through_a_frame() {
+        given("a predicted body running along negative X", || {
+            let ahead = (Vec3::NEG_X * 6.0, 40);
+
+            when("it turns right back", || {
+                let pivots = pivots_after(&[ahead, (Vec3::X * 6.0, 7)]);
+
+                test(
+                    "it's in one pivot right back, wherever the turn falls",
+                    || {
+                        for pivot in pivots {
+                            assert!(pivot.active && pivot.number == 1, "{pivot:?}");
+                            let back = [PivotTurn::BackLeft, PivotTurn::BackRight];
+                            assert!(back.contains(&pivot.turn), "{pivot:?}");
+                        }
+                    },
+                );
+            });
+
+            when(
+                "it turns to the side, then again before that pivot ends",
+                || {
+                    let side = (Vec3::NEG_Z * 6.0, 9);
+                    let pivots = pivots_after(&[ahead, side, (Vec3::NEG_X * 6.0, 7)]);
+
+                    test("it pivots both times, wherever the turns fall", || {
+                        for pivot in pivots {
+                            assert!(pivot.active && pivot.number == 2, "{pivot:?}");
+                            assert_eq!(pivot.turn, PivotTurn::Left);
+                        }
+                    });
+                },
+            );
         });
     }
 

@@ -559,6 +559,9 @@ fn drive_rigs(
                     Duration::from_secs_f32(fade_secs(rig.pose, next, swing.follows_on, &config))
                 }
             };
+            if next.is_pivot() {
+                hurry_blends(&mut player, &mut transitions, clips.nodes.grip, fade);
+            }
             let node = clips.nodes.of(next, number);
             let active = transitions.play(&mut player, node, fade);
             if let Some(start) = start {
@@ -580,6 +583,33 @@ fn drive_rigs(
                 active.set_seek_time(pivot.secs);
             }
         }
+    }
+}
+
+/// Makes every blend that's still going end within `fade`, from the share of the pose it has now.
+/// Otherwise a slow blend, such as leaving combat, would hold back a pivot that starts during it.
+fn hurry_blends(
+    player: &mut AnimationPlayer,
+    transitions: &mut AnimationTransitions,
+    grip: Option<AnimationNodeIndex>,
+    fade: Duration,
+) {
+    let mut showing: Vec<_> = player
+        .playing_animations()
+        .filter(|(node, _)| Some(**node) != grip)
+        .map(|(node, active)| (*node, *active))
+        .collect();
+    showing.sort_by(|(_, one), (_, other)| other.weight().total_cmp(&one.weight()));
+    // Each blend takes its share of what the ones above it leave, and the last to play is on top.
+    let mut left = 1.0;
+    for (_, active) in &mut showing {
+        let weight = active.weight();
+        active.set_weight((weight / f32::max(left, f32::EPSILON)).min(1.0));
+        left -= weight;
+    }
+    *transitions = AnimationTransitions::new();
+    for (node, active) in showing.into_iter().rev() {
+        *transitions.play(player, node, fade) = active;
     }
 }
 
@@ -682,6 +712,8 @@ fn playback_rate(pose: Pose, stride: &Stride, config: &AnimationConfig) -> f32 {
 mod tests {
     use super::*;
     use bdd::spec;
+    use bevy::animation::transition::advance_transitions;
+    use bevy::ecs::system::RunSystemOnce;
 
     const MOVEMENT: MovementConfig = MovementConfig {
         sneak_speed: 2.0,
@@ -1591,6 +1623,66 @@ mod tests {
 
                 test("it runs on guard", || {
                     assert_eq!(pose_of(&app, rig), Some(Pose::GuardRun));
+                });
+            });
+        });
+    }
+
+    /// Runs a frame of this length, with its blending.
+    fn blend(app: &mut App, millis: u64) {
+        app.world_mut()
+            .resource_mut::<Time>()
+            .advance_by(Duration::from_millis(millis));
+        app.world_mut().run_schedule(Update);
+        app.world_mut()
+            .run_system_once(advance_transitions)
+            .unwrap();
+    }
+
+    #[spec]
+    fn pivoting_while_another_blend_is_going() {
+        given("a running body that has only just left combat", || {
+            let mut app = animation_app();
+            app.init_resource::<Time>();
+            load_gaits(&mut app);
+            let (body, rig) = spawn_body(&mut app, on_ground(6.0));
+            let engaged = Swing {
+                engaged: true,
+                ..default()
+            };
+            app.world_mut().entity_mut(body).insert(engaged);
+            blend(&mut app, 10);
+            app.world_mut().get_mut::<Swing>(body).unwrap().engaged = false;
+            blend(&mut app, 10);
+            blend(&mut app, 10);
+            let nodes = app.world().resource::<AvatarClips>().nodes.clone();
+            let weight = |app: &App, pose| {
+                let player = app.world().get::<AnimationPlayer>(rig).unwrap();
+                let active = player.animation(nodes.of(pose, 1));
+                active.map_or(0.0, |active| active.weight())
+            };
+            let guard_run = nodes.of(Pose::GuardRun, 0);
+            let guard = |app: &App| {
+                let player = app.world().get::<AnimationPlayer>(rig).unwrap();
+                player.animation(guard_run).unwrap().weight()
+            };
+            let before = guard(&app);
+
+            when("it pivots", || {
+                let mut pivot = app.world_mut().get_mut::<Pivot>(body).unwrap();
+                pivot.number = 1;
+                pivot.active = true;
+                blend(&mut app, 1);
+                let after = guard(&app);
+                blend(&mut app, 25);
+
+                test("what it was showing doesn't jump", || {
+                    assert!(before > 0.5 && before - after < 0.1, "{before} {after}");
+                });
+
+                test("the pivot takes over as quickly as ever", || {
+                    let shown = weight(&app, Pose::Pivot(PivotTurn::Left));
+                    assert!(shown > 0.99, "{shown}");
                 });
             });
         });
