@@ -4,15 +4,19 @@ mod animation;
 mod appearance;
 mod camera;
 mod flinch;
+mod lean;
 mod motion;
+mod pivot;
 mod swing;
 mod twist;
 
-pub use animation::{AnimationConfig, ClipIndices, CutClips, GaitClip};
+pub use animation::{AnimationConfig, ClipIndices, CutClips, GaitClip, PivotClips};
 pub use appearance::{AppearanceConfig, HeldItem, WornPart};
 pub use camera::{CameraConfig, CameraObstacles, CameraSpace};
 pub use flinch::{ArmDrop, Bend, FlinchConfig};
+pub use lean::LeanConfig;
 pub use motion::MotionConfig;
+pub use pivot::PivotConfig;
 pub use twist::{Turn, Waist};
 
 use bevy::prelude::*;
@@ -55,7 +59,7 @@ impl Plugin for AvatarClientPlugin {
             appearance::AppearancePlugin {
                 config: self.appearance.clone(),
             },
-            (twist::TwistPlugin, flinch::FlinchPlugin),
+            (twist::TwistPlugin, lean::LeanPlugin, flinch::FlinchPlugin),
             swing::SwingPlugin,
             motion::MotionPlugin {
                 config: self.motion,
@@ -100,6 +104,20 @@ mod tests {
                 turn_speed: 0.5,
                 swing_turn_smoothing: 25.0,
                 airborne_height: 0.2,
+                lean: LeanConfig {
+                    strength: 0.5,
+                    most: 0.3,
+                    most_engaged: 0.2,
+                    catch_up: 8.0,
+                    smoothing: 14.0,
+                },
+                pivot: PivotConfig {
+                    sharp: 1.05,
+                    back: 2.1,
+                    speed: 0.5,
+                    notice_secs: 0.02,
+                    secs: 0.42,
+                },
             },
             animation: AnimationConfig {
                 library: "clips.glb".into(),
@@ -115,10 +133,13 @@ mod tests {
                     landing: 6,
                     guard: None,
                     guard_run: None,
+                    pivots: None,
+                    guard_pivots: None,
                     cuts: Vec::new(),
                 },
                 guard_fade_secs: 0.4,
                 chain_fade_secs: 0.05,
+                pivot_fade_secs: 0.06,
                 sneak_clip: GAIT_CLIP,
                 walk_clip: GAIT_CLIP,
                 run_clip: GAIT_CLIP,
@@ -133,6 +154,7 @@ mod tests {
                 fall_fade_secs: 0.25,
                 moving_speed: 0.3,
                 waist: Waist::default(),
+                neck: Vec::new(),
                 flinch: FlinchConfig {
                     soft_speed: 3.0,
                     hard_speed: 8.0,

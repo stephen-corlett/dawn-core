@@ -7,6 +7,7 @@
 
 use super::AvatarSystems;
 use super::animation::{AvatarClips, GRIP_GROUP, Rig};
+use super::lean::Upright;
 use super::motion::{Glide, Stride};
 use super::swing::Swing;
 use bevy::animation::{AnimatedBy, AnimationTargetId};
@@ -116,6 +117,7 @@ fn add_avatars(
             Transform::from_translation(position.0),
             Visibility::default(),
         ));
+        let upright = Quat::from_rotation_y(appearance.0.model_yaw);
         let rig = commands
             .spawn((
                 ChildOf(player),
@@ -123,7 +125,8 @@ fn add_avatars(
                 AnimationPlayer::default(),
                 AnimationTransitions::new(),
                 AnimationGraphHandle(clips.graph.clone()),
-                Transform::from_rotation(Quat::from_rotation_y(appearance.0.model_yaw)),
+                Upright(upright),
+                Transform::from_rotation(upright),
                 Visibility::default(),
             ))
             .id();
@@ -347,10 +350,13 @@ mod tests {
                     landing: 6,
                     guard: None,
                     guard_run: None,
+                    pivots: None,
+                    guard_pivots: None,
                     cuts: Vec::new(),
                 },
                 guard_fade_secs: 0.4,
                 chain_fade_secs: 0.05,
+                pivot_fade_secs: 0.06,
                 sneak_clip: GAIT_CLIP,
                 walk_clip: GAIT_CLIP,
                 run_clip: GAIT_CLIP,
@@ -365,6 +371,7 @@ mod tests {
                 fall_fade_secs: 0.25,
                 moving_speed: 0.3,
                 waist: default(),
+                neck: Vec::new(),
                 flinch: FlinchConfig {
                     soft_speed: 3.0,
                     hard_speed: 8.0,

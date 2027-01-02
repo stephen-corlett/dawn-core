@@ -4,7 +4,7 @@
 use avatar::client::{
     AnimationConfig, AppearanceConfig, ArmDrop, AvatarClientPlugin, Bend, CameraConfig,
     CameraObstacles, CameraSpace, ClipIndices, CutClips, FlinchConfig, GaitClip, HeldItem,
-    MotionConfig, Turn, Waist, WornPart,
+    LeanConfig, MotionConfig, PivotClips, PivotConfig, Turn, Waist, WornPart,
 };
 use bevy::core_pipeline::tonemapping::Tonemapping;
 use bevy::prelude::*;
@@ -295,6 +295,20 @@ pub fn avatar_plugin(start_yaw: f32) -> AvatarClientPlugin {
             turn_speed: 0.5,
             swing_turn_smoothing: 25.0,
             airborne_height: 0.15,
+            lean: LeanConfig {
+                strength: 0.45,
+                most: 18.0_f32.to_radians(),
+                most_engaged: 10.0_f32.to_radians(),
+                catch_up: 8.0,
+                smoothing: 14.0,
+            },
+            pivot: PivotConfig {
+                sharp: 1.05,
+                back: 2.1,
+                speed: 0.5,
+                notice_secs: 0.02,
+                secs: 0.42,
+            },
         },
         animation: AnimationConfig {
             library: ANIMATION_LIBRARY.into(),
@@ -310,6 +324,23 @@ pub fn avatar_plugin(start_yaw: f32) -> AvatarClientPlugin {
                 landing: 8,
                 guard: Some(12),
                 guard_run: Some(13),
+                // A pivot pushes off the run's toe-off, and ends this far round the shared cycle.
+                pivots: Some(PivotClips {
+                    left: 18,
+                    right: 19,
+                    back_left: 20,
+                    back_right: 21,
+                    left_end_step: 0.162,
+                    right_end_step: 0.662,
+                }),
+                guard_pivots: Some(PivotClips {
+                    left: 22,
+                    right: 23,
+                    back_left: 24,
+                    back_right: 25,
+                    left_end_step: 0.162,
+                    right_end_step: 0.662,
+                }),
                 cuts: vec![
                     CutClips {
                         running: Some(9),
@@ -364,6 +395,7 @@ pub fn avatar_plugin(start_yaw: f32) -> AvatarClientPlugin {
             fade_secs: 0.15,
             guard_fade_secs: 0.4,
             chain_fade_secs: 0.05,
+            pivot_fade_secs: 0.06,
             stop_fade_secs: 0.4,
             jump_fade_secs: 0.06,
             fall_fade_secs: 0.25,
@@ -378,6 +410,12 @@ pub fn avatar_plugin(start_yaw: f32) -> AvatarClientPlugin {
                     .into(),
                 limit: 70.0_f32.to_radians(),
             },
+            neck: [("neck_01", 0.35), ("Head", 0.35)]
+                .map(|(bone, share)| Turn {
+                    bone: bone.into(),
+                    share,
+                })
+                .into(),
             flinch: FlinchConfig {
                 // A step of up to 0.4 m never leaves the ground. A small hop reaches 3 meters a second,
                 // and a jump on flat ground 7.
