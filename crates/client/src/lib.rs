@@ -9,12 +9,13 @@ pub mod network;
 use bevy::asset::AssetMode;
 use bevy::prelude::*;
 use bevy::state::app::StatesPlugin;
+use combat::client::{AttackBindings, CombatClientPlugin};
 use config::ClientConfig;
 use foundation::net::tick_duration;
 use lightyear::prelude::client::ClientPlugins;
 use movement::client::{MoveBindings, MovementClientPlugin};
 use network::ClientNetworkPlugin;
-use protocol::{Ground, ProtocolPlugin};
+use protocol::{Ground, ProtocolPlugin, combat_config};
 
 /// Reads the cooked assets in `folder`. It never cooks them itself, because `just cook` does.
 pub fn cooked_assets(folder: &str) -> AssetPlugin {
@@ -44,6 +45,16 @@ pub fn movement_plugin(ground: &Ground) -> MovementClientPlugin {
     }
 }
 
+/// The combat plugin with this game's tuning and default button.
+pub fn combat_plugin() -> CombatClientPlugin {
+    CombatClientPlugin {
+        config: combat_config(),
+        bindings: AttackBindings {
+            attack: vec![MouseButton::Left],
+        },
+    }
+}
+
 /// Builds the client without a window, for tests.
 pub fn build_headless_app(config: ClientConfig) -> App {
     let mut app = App::new();
@@ -53,7 +64,11 @@ pub fn build_headless_app(config: ClientConfig) -> App {
     });
     app.add_plugins(ProtocolPlugin);
     let ground = Ground::load(config.zone_file.as_deref()).expect("the zone can be loaded");
-    app.add_plugins((ClientNetworkPlugin { config }, movement_plugin(&ground)));
+    app.add_plugins((
+        ClientNetworkPlugin { config },
+        movement_plugin(&ground),
+        combat_plugin(),
+    ));
     app
 }
 

@@ -3,11 +3,12 @@
 //!
 //! The models hold no animations, and the clips live in their own file so that every
 //! body can share them. glTF only wires bones to an animation player when a file has
-//! both, so this does that wiring itself.
+//! both, so this does that wiring itself. It also puts what a player holds in their hand.
 
 use super::AvatarSystems;
-use super::animation::{AvatarClips, Rig};
+use super::animation::{AvatarClips, GRIP_GROUP, Rig};
 use super::motion::{Glide, Stride};
+use super::swing::Swing;
 use bevy::animation::{AnimatedBy, AnimationTargetId};
 use bevy::camera::visibility::VisibilitySystems;
 use bevy::platform::collections::HashSet;
@@ -24,7 +25,25 @@ pub struct AppearanceConfig {
     pub parts: Vec<WornPart>,
     /// Turns the models to face negative Z, as radians around the up axis.
     pub model_yaw: f32,
+    /// What every player holds, if anything.
+    pub held: Option<HeldItem>,
 }
+
+/// Something held, such as a tool. Its model's origin goes where the bone is.
+#[derive(Clone, Debug, PartialEq)]
+pub struct HeldItem {
+    /// A glTF file, relative to the asset folder.
+    pub file: String,
+    /// The name of the bone in the first worn part, the body, that it hangs from.
+    pub bone: String,
+    /// The glTF animation index, in the clip library, of the grip that the fingers of the
+    /// bone's hand keep while they hold this, whatever else the body does.
+    pub grip_clip: Option<usize>,
+}
+
+/// Marks the part whose bone is to hold something.
+#[derive(Component)]
+struct Holds(HeldItem);
 
 /// One thing a player wears: the bare body itself, or an item on it.
 #[derive(Clone, Debug, PartialEq)]
@@ -68,7 +87,7 @@ impl Plugin for AppearancePlugin {
         // After scenes spawn, so that a covered region is never drawn, even for a frame.
         app.add_systems(
             PostUpdate,
-            cover_regions.before(VisibilitySystems::VisibilityPropagate),
+            (hold_items, cover_regions).before(VisibilitySystems::VisibilityPropagate),
         );
     }
 }
@@ -93,6 +112,7 @@ fn add_avatars(
             Avatar,
             Glide::default(),
             Stride::default(),
+            Swing::default(),
             Transform::from_translation(position.0),
             Visibility::default(),
         ));
@@ -107,16 +127,62 @@ fn add_avatars(
                 Visibility::default(),
             ))
             .id();
-        for part in &appearance.0.parts {
+        for (index, part) in appearance.0.parts.iter().enumerate() {
             let scene = assets.load(GltfAssetLabel::Scene(0).from_asset(part.file.clone()));
-            commands
-                .spawn((
-                    ChildOf(rig),
-                    Covers(part.covers.clone()),
-                    WorldAssetRoot(scene),
-                ))
-                .observe(connect_bones);
+            let mut worn = commands.spawn((
+                ChildOf(rig),
+                Covers(part.covers.clone()),
+                WorldAssetRoot(scene),
+            ));
+            worn.observe(connect_bones);
+            // Each part has a skeleton of its own, and only the body's hand holds things.
+            if let (0, Some(held)) = (index, &appearance.0.held) {
+                worn.insert(Holds(held.clone()));
+            }
         }
+    }
+}
+
+/// Hangs each held item from its bone, once the body that has the bone has loaded, and
+/// hands the fingers of that hand over to the grip. The item's bone stays with the pose, so
+/// that a swing can turn and slide the item in the hand.
+fn hold_items(
+    assets: Res<AssetServer>,
+    clips: Res<AvatarClips>,
+    mut graphs: ResMut<Assets<AnimationGraph>>,
+    parents: Query<&ChildOf>,
+    targets: Query<&AnimationTargetId>,
+    bodies: Query<(Entity, &Holds), Added<Loaded>>,
+    descendants: Query<&Children>,
+    names: Query<&Name>,
+    mut commands: Commands,
+) {
+    for (body, Holds(held)) in &bodies {
+        let bone = descendants
+            .iter_descendants(body)
+            .find(|&node| names.get(node).is_ok_and(|name| name.as_str() == held.bone));
+        let Some(bone) = bone else {
+            warn!(
+                "The body has no bone named {:?} to hold things with",
+                held.bone
+            );
+            continue;
+        };
+        if held.grip_clip.is_some()
+            && let Ok(hand) = parents.get(bone)
+            && let Some(mut graph) = graphs.get_mut(&clips.graph)
+        {
+            let fingers = descendants
+                .iter_descendants(hand.parent())
+                .filter(|&below| below != bone);
+            for below in fingers {
+                if let Ok(&target) = targets.get(below) {
+                    graph.add_target_to_mask_group(target, GRIP_GROUP);
+                }
+            }
+        }
+        let scene = assets.load(GltfAssetLabel::Scene(0).from_asset(held.file.clone()));
+        commands.spawn((ChildOf(bone), WorldAssetRoot(scene)));
     }
 }
 
@@ -266,6 +332,7 @@ mod tests {
             world_half_extent: 30.0,
         });
         app.add_plugins(AnimationPlugin {
+            grip_clip: None,
             config: AnimationConfig {
                 library: "clips.glb".into(),
                 clips: ClipIndices {
@@ -278,10 +345,16 @@ mod tests {
                     jump_start: 4,
                     falling: 5,
                     landing: 6,
+                    guard: None,
+                    guard_run: None,
+                    cuts: Vec::new(),
                 },
+                guard_fade_secs: 0.4,
+                chain_fade_secs: 0.05,
                 sneak_clip: GAIT_CLIP,
                 walk_clip: GAIT_CLIP,
                 run_clip: GAIT_CLIP,
+                guard_run_clip: GAIT_CLIP,
                 walk_below: 0.5,
                 jump_rate: 2.0,
                 lunge_rate: 2.5,
@@ -291,6 +364,7 @@ mod tests {
                 jump_fade_secs: 0.06,
                 fall_fade_secs: 0.25,
                 moving_speed: 0.3,
+                waist: default(),
                 flinch: FlinchConfig {
                     soft_speed: 3.0,
                     hard_speed: 8.0,
@@ -308,6 +382,7 @@ mod tests {
                     worn("item.gltf", &["hips", "thighs"]),
                 ],
                 model_yaw: PI,
+                held: None,
             },
         });
         app
@@ -401,6 +476,59 @@ mod tests {
                 },
             )
             .expect("the system runs");
+    }
+
+    #[spec]
+    fn holding_things() {
+        given("a player who holds an axe", || {
+            let mut app = appearance_app();
+            app.world_mut().resource_mut::<Appearance>().0.held = Some(HeldItem {
+                file: "axe.glb".into(),
+                bone: "grip_r".into(),
+                grip_clip: Some(11),
+            });
+            app.world_mut()
+                .spawn((PlayerPosition::default(), Predicted));
+            app.world_mut().run_schedule(Update);
+            let body = app
+                .world_mut()
+                .query_filtered::<Entity, With<Holds>>()
+                .single(app.world())
+                .expect("only the body holds things");
+            let items = |app: &mut App, bone: Entity| {
+                let children = app.world().get::<Children>(bone);
+                children.map_or(0, |children| children.len())
+            };
+
+            when("the body loads with that bone", || {
+                let bones = load(&mut app, body, &["grip_r", "index_01_r"]);
+
+                test("the axe hangs from it", || {
+                    assert_eq!(items(&mut app, bones[0]), 1);
+                });
+
+                test(
+                    "the grip has the hand's fingers, and the pose keeps the hand and the axe",
+                    || {
+                        let graph = app.world().resource::<AvatarClips>().graph.clone();
+                        let graphs = app.world().resource::<Assets<AnimationGraph>>();
+                        let masked = &graphs.get(&graph).unwrap().mask_groups;
+                        let hand = app.world().get::<ChildOf>(bones[0]).unwrap().parent();
+                        let gripped = [bones[1], hand, bones[0]]
+                            .map(|bone| masked.contains_key(&target_of(&app, bone).unwrap()));
+                        assert_eq!(gripped, [true, false, false]);
+                    },
+                );
+            });
+
+            when("the body loads without that bone", || {
+                let bones = load(&mut app, body, &["hand_r"]);
+
+                test("nothing is held", || {
+                    assert_eq!(items(&mut app, bones[0]), 0);
+                });
+            });
+        });
     }
 
     #[spec]

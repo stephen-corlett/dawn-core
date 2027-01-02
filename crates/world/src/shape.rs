@@ -43,7 +43,13 @@ pub struct ZoneShape {
     /// The ways through the zone, which walk times are measured along.
     #[serde(default)]
     pub routes: Vec<Route>,
+    /// Where posts stand for players to try their swings on.
+    #[serde(default)]
+    pub practice_posts: Vec<Point>,
 }
+
+/// How thick a practice post is, which is all of it that's solid.
+pub const PRACTICE_POST_RADIUS: f32 = 0.18;
 
 /// A sight players steer by. It's solid, and it stands on the ground wherever it's put.
 #[derive(Clone, Debug, Deserialize, PartialEq)]

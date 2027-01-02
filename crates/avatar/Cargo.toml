@@ -10,6 +10,7 @@ client = ["bevy/3d", "bevy/jpeg", "bevy/mouse"]
 
 [dependencies]
 bevy.workspace = true
+combat.workspace = true
 lightyear.workspace = true
 movement.workspace = true
 

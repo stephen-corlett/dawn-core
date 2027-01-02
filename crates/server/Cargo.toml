@@ -8,6 +8,7 @@ publish.workspace = true
 [dependencies]
 bevy.workspace = true
 clap.workspace = true
+combat = { workspace = true, features = ["server"] }
 dotenvy.workspace = true
 env_config.workspace = true
 foundation.workspace = true

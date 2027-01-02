@@ -7,10 +7,12 @@ use ::server::build_app;
 use ::server::config::ServerConfig;
 use bdd::spec;
 use bevy::prelude::*;
+use combat::Attack;
+use core::time::Duration;
 use foundation::player::PlayerId;
 use lightyear::prelude::*;
 use movement::{Dodge, PlayerPosition, Sneaking};
-use test_support::{count, local_addr, prepare, run_until};
+use test_support::{count, local_addr, prepare, run_for, run_until};
 
 const SAMPLE_ZONE: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -84,8 +86,70 @@ fn remote_player_has<C: Component>(app: &mut App, check: impl Fn(&C) -> bool) ->
         .any(check)
 }
 
+/// How many ticks a client has had to run again because the server disagreed with it.
+#[derive(Resource, Default)]
+struct Replayed(u32);
+
+fn count_replays(rollback: Option<Res<Rollback>>, mut replayed: ResMut<Replayed>) {
+    if rollback.is_some() {
+        replayed.0 += 1;
+    }
+}
+
+/// The local player's swing, once the client has one.
+fn own_attack(app: &mut App) -> Option<Attack> {
+    app.world_mut()
+        .query_filtered::<&Attack, With<Predicted>>()
+        .single(app.world())
+        .ok()
+        .copied()
+}
+
+/// Presses and lets go of the attack button, as one frame would see it.
+fn click(app: &mut App) {
+    let mut buttons = app.world_mut().resource_mut::<ButtonInput<MouseButton>>();
+    buttons.press(MouseButton::Left);
+    buttons.release(MouseButton::Left);
+    app.update();
+    app.world_mut()
+        .resource_mut::<ButtonInput<MouseButton>>()
+        .clear();
+}
+
 #[spec]
 fn gameplay() {
+    given("a client that is running", || {
+        let (mut server, mut first, mut second) = connected_clients(5105);
+        first.insert_resource(ButtonInput::<MouseButton>::default());
+        first.init_resource::<Replayed>();
+        first.add_systems(FixedUpdate, count_replays);
+        hold_keys(&mut first, &[KeyCode::KeyW]);
+        run_for(
+            &mut [&mut server, &mut first, &mut second],
+            Duration::from_secs(1),
+        );
+
+        when("it attacks on the run", || {
+            let before = first.world().resource::<Replayed>().0;
+            click(&mut first);
+            run_for(
+                &mut [&mut server, &mut first, &mut second],
+                Duration::from_millis(1500),
+            );
+
+            test("it's never corrected, and the other client sees it", || {
+                let attack = own_attack(&mut first).unwrap();
+                assert_eq!((attack.swing, attack.running), (1, true));
+                assert_eq!(first.world().resource::<Replayed>().0, before);
+                run_until(
+                    &mut [&mut server, &mut first, &mut second],
+                    "the swing on the other client",
+                    |apps| remote_player_has::<Attack>(apps[2], |attack| attack.swing == 1),
+                );
+            });
+        });
+    });
+
     given("two connected clients in a zone", || {
         let (mut server, mut first, mut second) = connected_clients_on(5104, Some(SAMPLE_ZONE));
         let start = server_position(&mut server);

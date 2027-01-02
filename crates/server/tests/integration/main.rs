@@ -1,6 +1,7 @@
 //! Tests the real server across its network boundary, using a scripted fake
 //! client instead of the game client.
 
+mod combat;
 mod connections;
 mod movement;
 mod zones;

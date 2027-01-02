@@ -5,12 +5,15 @@ mod appearance;
 mod camera;
 mod flinch;
 mod motion;
+mod swing;
+mod twist;
 
-pub use animation::{AnimationConfig, ClipIndices, GaitClip};
-pub use appearance::{AppearanceConfig, WornPart};
+pub use animation::{AnimationConfig, ClipIndices, CutClips, GaitClip};
+pub use appearance::{AppearanceConfig, HeldItem, WornPart};
 pub use camera::{CameraConfig, CameraObstacles, CameraSpace};
 pub use flinch::{ArmDrop, Bend, FlinchConfig};
 pub use motion::MotionConfig;
+pub use twist::{Turn, Waist};
 
 use bevy::prelude::*;
 
@@ -43,11 +46,17 @@ impl Plugin for AvatarClientPlugin {
         app.add_plugins((
             animation::AnimationPlugin {
                 config: self.animation.clone(),
+                grip_clip: self
+                    .appearance
+                    .held
+                    .as_ref()
+                    .and_then(|held| held.grip_clip),
             },
             appearance::AppearancePlugin {
                 config: self.appearance.clone(),
             },
-            flinch::FlinchPlugin,
+            (twist::TwistPlugin, flinch::FlinchPlugin),
+            swing::SwingPlugin,
             motion::MotionPlugin {
                 config: self.motion,
             },
@@ -82,12 +91,14 @@ mod tests {
                     covers: vec![],
                 }],
                 model_yaw: 0.0,
+                held: None,
             },
             motion: MotionConfig {
                 position_smoothing: 18.0,
                 speed_smoothing: 12.0,
                 turn_smoothing: 12.0,
                 turn_speed: 0.5,
+                swing_turn_smoothing: 25.0,
                 airborne_height: 0.2,
             },
             animation: AnimationConfig {
@@ -102,10 +113,16 @@ mod tests {
                     jump_start: 4,
                     falling: 5,
                     landing: 6,
+                    guard: None,
+                    guard_run: None,
+                    cuts: Vec::new(),
                 },
+                guard_fade_secs: 0.4,
+                chain_fade_secs: 0.05,
                 sneak_clip: GAIT_CLIP,
                 walk_clip: GAIT_CLIP,
                 run_clip: GAIT_CLIP,
+                guard_run_clip: GAIT_CLIP,
                 walk_below: 0.5,
                 jump_rate: 2.0,
                 lunge_rate: 2.5,
@@ -115,6 +132,7 @@ mod tests {
                 jump_fade_secs: 0.06,
                 fall_fade_secs: 0.25,
                 moving_speed: 0.3,
+                waist: Waist::default(),
                 flinch: FlinchConfig {
                     soft_speed: 3.0,
                     hard_speed: 8.0,

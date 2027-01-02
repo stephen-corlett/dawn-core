@@ -25,6 +25,8 @@ Add one row per download or generated texture, in the same commit as the asset. 
 | `kits/old_wood/Leaves_Bracken_*`: Modeled and rendered by us | Made here | None needed |
 | `kits/old_wood/Leaves_Field_*`: Dock, parsley, plantain, sorrel, cabbage, and seed heads, modeled and rendered by us | Made here | None needed |
 | `kits/old_wood/boulder_*`, `kits/old_wood/path_*`, `kits/old_wood/bracken_*`, `kits/old_wood/low_herbs`, `kits/old_wood/grass_tuft`, `kits/old_wood/tall_weeds`, `kits/old_wood/fallen_limb`: Kept in `art/old_wood_plants_and_stones.blend` | Made here | None needed |
+| `weapons/felling_axe`: Kept in `art/weapons.blend` | Made here | None needed |
+| `weapons/Felling_Axe_*`: Painted by us | Made here | None needed |
 | `kits/rural_human/swineherd_house`: Kept in `art/cottage.blend` | Made here | None needed |
 | `kits/common/Country_Parts_*`: Stone, timber, and iron, sculpted and painted in Blender | Made here | None needed |
 | `kits/common/Straw_Thatch_*`, `kits/common/Straw_Ends_*`: Modeled straw by straw and rendered in Blender by us | Made here | None needed |

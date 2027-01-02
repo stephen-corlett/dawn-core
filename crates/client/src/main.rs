@@ -3,9 +3,11 @@ use bevy::gilrs::GilrsPlugin;
 use bevy::prelude::*;
 use clap::Parser;
 use client::config::ClientConfig;
-use client::look::{avatar_plugin, camera_obstacles, stir_plants, world_plugin, zone_plugin};
+use client::look::{
+    avatar_plugin, camera_obstacles, combat_view_plugin, stir_plants, world_plugin, zone_plugin,
+};
 use client::network::ClientNetworkPlugin;
-use client::{cooked_assets, movement_plugin};
+use client::{combat_plugin, cooked_assets, movement_plugin};
 use core::net::SocketAddr;
 use foundation::net::tick_duration;
 use lightyear::prelude::client::ClientPlugins;
@@ -70,6 +72,8 @@ fn main() -> ExitCode {
     app.add_plugins((
         ClientNetworkPlugin { config },
         movement_plugin(&ground),
+        combat_plugin(),
+        combat_view_plugin(),
         avatar_plugin(ground.start_yaw()),
     ));
     match ground {

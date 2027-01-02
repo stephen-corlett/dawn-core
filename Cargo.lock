@@ -601,6 +601,7 @@ version = "0.1.0"
 dependencies = [
  "bdd",
  "bevy",
+ "combat",
  "lightyear",
  "movement",
  "sandbox_kit",
@@ -2729,6 +2730,7 @@ dependencies = [
  "bdd",
  "bevy",
  "clap",
+ "combat",
  "dotenvy",
  "env_config",
  "foundation",
@@ -2780,6 +2782,18 @@ name = "colorchoice"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1d07550c9036bf2ae0c684c4297d503f838287c83c53686d05370d0e139ae570"
+
+[[package]]
+name = "combat"
+version = "0.1.0"
+dependencies = [
+ "bdd",
+ "bevy",
+ "lightyear",
+ "movement",
+ "sandbox_kit",
+ "serde",
+]
 
 [[package]]
 name = "combine"
@@ -3435,6 +3449,7 @@ dependencies = [
  "bdd",
  "bevy",
  "client",
+ "combat",
  "foundation",
  "lightyear",
  "movement",
@@ -7089,6 +7104,7 @@ version = "0.1.0"
 dependencies = [
  "bdd",
  "bevy",
+ "combat",
  "foundation",
  "lightyear",
  "movement",
@@ -7839,6 +7855,7 @@ dependencies = [
  "bdd",
  "bevy",
  "clap",
+ "combat",
  "dotenvy",
  "env_config",
  "foundation",
@@ -8225,6 +8242,7 @@ name = "test_support"
 version = "0.1.0"
 dependencies = [
  "bevy",
+ "combat",
  "foundation",
  "lightyear",
  "movement",

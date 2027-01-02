@@ -1,4 +1,7 @@
-use crate::{Block, Dressing, LowSolids, SitePart, Solid, Solids, Steps, ZoneDressing, ZoneShape};
+use crate::{
+    Block, Dressing, LowSolids, PRACTICE_POST_RADIUS, SitePart, Solid, Solids, Steps, ZoneDressing,
+    ZoneShape,
+};
 use bevy::prelude::*;
 use movement::WalkSurface;
 use std::path::Path;
@@ -33,6 +36,12 @@ impl Zone {
             endless(Solid {
                 center: Vec2::new(sight.at.0, sight.at.1),
                 radius: sight.foot.unwrap_or(sight.width) * 0.5,
+            })
+        }));
+        solids.extend(shape.practice_posts.iter().map(|&(x, z)| {
+            endless(Solid {
+                center: Vec2::new(x, z),
+                radius: PRACTICE_POST_RADIUS,
             })
         }));
         let parts = shape.sites.iter().flat_map(|site| &site.parts);
@@ -214,6 +223,24 @@ mod tests {
         let file = folder.join("shape.ron");
         std::fs::write(&file, shape).unwrap();
         file.to_str().unwrap().to_string()
+    }
+
+    #[spec]
+    fn practice_posts() {
+        given("a zone with a practice post", || {
+            let mut shape = ZoneShape::parse(SHAPE).unwrap();
+            shape.practice_posts.push((-5.0, 0.0));
+            let zone = Zone::new(shape, Vec::new());
+
+            when("a body walks into it", || {
+                let out = zone.push_out(Vec2::new(-5.0, 0.1), 0.4);
+
+                test("the post pushes it out", || {
+                    let clear = out.distance(Vec2::new(-5.0, 0.0));
+                    assert!((clear - 0.4 - PRACTICE_POST_RADIUS).abs() < 1e-4, "{clear}");
+                });
+            });
+        });
     }
 
     #[spec]
@@ -503,6 +530,7 @@ mod tests {
             vertical_speed: 0.0,
             dodge: Dodge::default(),
             sneaking: false,
+            drive: None,
         };
         (0..ticks)
             .scan(start, |body, _| {
@@ -549,6 +577,7 @@ mod tests {
             vertical_speed: 0.0,
             dodge: Dodge::default(),
             sneaking: false,
+            drive: None,
         };
         let east = crate::yaw_towards(from, from + Vec2::X);
         (0..ticks)
@@ -736,6 +765,7 @@ mod tests {
                 vertical_speed: 0.0,
                 dodge: Dodge::default(),
                 sneaking: false,
+                drive: None,
             };
             let input = MoveInput {
                 forward: true,

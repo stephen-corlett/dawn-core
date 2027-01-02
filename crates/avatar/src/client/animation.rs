@@ -3,6 +3,8 @@
 use super::AvatarSystems;
 use super::flinch::FlinchConfig;
 use super::motion::Stride;
+use super::swing::Swing;
+use super::twist::Waist;
 use bevy::prelude::*;
 use core::time::Duration;
 use movement::MovementConfig;
@@ -32,7 +34,7 @@ impl GaitClip {
 }
 
 /// Where each pose's clip sits in the animation library, as its glTF animation index.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct ClipIndices {
     pub idle: usize,
     pub sneak_idle: usize,
@@ -43,6 +45,22 @@ pub struct ClipIndices {
     pub jump_start: usize,
     pub falling: usize,
     pub landing: usize,
+    /// How a body in combat stands and runs, in place of `idle` and `run`. With none, it
+    /// stands and runs as ever.
+    pub guard: Option<usize>,
+    pub guard_run: Option<usize>,
+    /// The clips of each cut of the chain, in order.
+    pub cuts: Vec<CutClips>,
+}
+
+/// The clips of one cut. With no clip, that cut looks like whatever else the body is doing.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CutClips {
+    pub running: Option<usize>,
+    pub standing: Option<usize>,
+    /// Where in the step cycle that all gaits share the running clip's last frame leaves the
+    /// feet, as a share of a cycle, so that a run carries on from it.
+    pub running_end_step: f32,
 }
 
 /// The clips bodies use, and how to play them.
@@ -54,6 +72,8 @@ pub struct AnimationConfig {
     pub sneak_clip: GaitClip,
     pub walk_clip: GaitClip,
     pub run_clip: GaitClip,
+    /// The run in combat. It has the legs of [`Self::run_clip`].
+    pub guard_run_clip: GaitClip,
     /// A body upright and slower than this share of normal run speed walks.
     pub walk_below: f32,
     /// Plays the jump start and landing clips this much faster than normal.
@@ -77,6 +97,13 @@ pub struct AnimationConfig {
     pub fall_fade_secs: f32,
     /// A body moving slower than this stands idle.
     pub moving_speed: f32,
+    /// How long it takes to go into or out of the guard when no swing does it.
+    pub guard_fade_secs: f32,
+    /// How long one cut takes to blend into the next when that one starts on time, on the
+    /// very frame the last one showed.
+    pub chain_fade_secs: f32,
+    /// What turns the chest to a swing's aim while the legs run another way.
+    pub waist: Waist,
     /// How the upper body takes a landing while the legs keep moving.
     pub flinch: FlinchConfig,
 }
@@ -94,11 +121,20 @@ pub(super) enum Pose {
     JumpStart,
     Falling,
     Landing,
+    Guard,
+    GuardRun,
+    /// A cut of the chain, counting from zero.
+    RunningCut(u8),
+    StandingCut(u8),
 }
 
 impl Pose {
     fn loops(self) -> bool {
-        !matches!(self, Pose::Roll | Pose::JumpStart | Pose::Landing)
+        !matches!(self, Pose::Roll | Pose::JumpStart | Pose::Landing) && !self.is_cut()
+    }
+
+    fn is_cut(self) -> bool {
+        matches!(self, Pose::RunningCut(_) | Pose::StandingCut(_))
     }
 
     /// The pose's clip, if it's one of the gaits.
@@ -107,6 +143,7 @@ impl Pose {
             Pose::Sneak => Some(&config.sneak_clip),
             Pose::Walk => Some(&config.walk_clip),
             Pose::Run => Some(&config.run_clip),
+            Pose::GuardRun => Some(&config.guard_run_clip),
             _ => None,
         }
     }
@@ -119,6 +156,8 @@ pub(super) struct Rig {
     pose: Option<Pose>,
     /// The pose's clip started at its beginning, rather than carrying a step over.
     from_start: bool,
+    /// The swing that a cut is showing.
+    swing: u32,
 }
 
 impl Rig {
@@ -128,18 +167,24 @@ impl Rig {
         Self {
             pose: Some(Pose::Falling),
             from_start: false,
+            swing: 0,
         }
     }
 
     /// Whether a landing may bend the upper body on top of the pose. The landing clip bends it
-    /// already, and a jump or a roll has its own shape.
+    /// already, and a jump, a roll, or a cut has its own shape.
     pub(super) fn can_flinch(&self) -> bool {
-        !matches!(
-            self.pose,
-            Some(Pose::Landing | Pose::JumpStart | Pose::Falling | Pose::Roll)
-        )
+        !self.pose.is_some_and(Pose::is_cut)
+            && !matches!(
+                self.pose,
+                Some(Pose::Landing | Pose::JumpStart | Pose::Falling | Pose::Roll)
+            )
     }
 }
+
+/// The mask group holding the fingers of a hand that holds something. Every pose's clip
+/// leaves the group alone, so that the grip has it to itself.
+pub(super) const GRIP_GROUP: u32 = 0;
 
 /// The shared animation graph, and where each pose's clip sits in it.
 #[derive(Resource)]
@@ -148,7 +193,7 @@ pub(super) struct AvatarClips {
     nodes: Nodes,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 struct Nodes {
     idle: AnimationNodeIndex,
     sneak_idle: AnimationNodeIndex,
@@ -159,11 +204,31 @@ struct Nodes {
     jump_start: AnimationNodeIndex,
     falling: AnimationNodeIndex,
     landing: AnimationNodeIndex,
+    guard: Option<AnimationNodeIndex>,
+    guard_run: Option<AnimationNodeIndex>,
+    /// Each cut of the chain, running and standing.
+    cuts: Vec<[Option<[AnimationNodeIndex; 2]>; 2]>,
+    /// Plays beside every pose, for a hand that holds something.
+    grip: Option<AnimationNodeIndex>,
 }
 
 impl Nodes {
-    fn of(&self, pose: Pose) -> AnimationNodeIndex {
+    /// A pose's place in the graph. There are two of each cut, which successive swings take
+    /// in turn, so that one can blend into the next. A pose without a clip is never chosen,
+    /// so it stands in as idle.
+    fn of(&self, pose: Pose, swing: u32) -> AnimationNodeIndex {
+        let turn = (swing % 2) as usize;
+        let cut = |cut: u8, standing: usize| {
+            let nodes = self.cuts.get(usize::from(cut));
+            nodes
+                .and_then(|nodes| nodes[standing])
+                .map_or(self.idle, |nodes| nodes[turn])
+        };
         match pose {
+            Pose::RunningCut(index) => cut(index, 0),
+            Pose::StandingCut(index) => cut(index, 1),
+            Pose::Guard => self.guard.unwrap_or(self.idle),
+            Pose::GuardRun => self.guard_run.unwrap_or(self.idle),
             Pose::Idle => self.idle,
             Pose::SneakIdle => self.sneak_idle,
             Pose::Sneak => self.sneak,
@@ -179,26 +244,28 @@ impl Nodes {
 
 pub(super) struct AnimationPlugin {
     pub config: AnimationConfig,
+    /// The grip for what bodies hold, as its index in the library.
+    pub grip_clip: Option<usize>,
 }
 
 impl Plugin for AnimationPlugin {
     fn build(&self, app: &mut App) {
-        let clips = load_clips(app, &self.config);
+        let clips = load_clips(app, &self.config, self.grip_clip);
         app.insert_resource(self.config.clone());
         app.insert_resource(clips);
         app.add_systems(Update, drive_rigs.in_set(AvatarSystems::Present));
     }
 }
 
-fn load_clips(app: &mut App, config: &AnimationConfig) -> AvatarClips {
+fn load_clips(app: &mut App, config: &AnimationConfig, grip_clip: Option<usize>) -> AvatarClips {
     let assets = app.world().resource::<AssetServer>();
     let load = |index| {
         assets.load::<AnimationClip>(
             GltfAssetLabel::Animation(index).from_asset(config.library.clone()),
         )
     };
-    let indices = config.clips;
-    let (graph, nodes) = AnimationGraph::from_clips([
+    let indices = &config.clips;
+    let (mut graph, nodes) = AnimationGraph::from_clips([
         load(indices.idle),
         load(indices.sneak_idle),
         load(indices.sneak),
@@ -209,7 +276,42 @@ fn load_clips(app: &mut App, config: &AnimationConfig) -> AvatarClips {
         load(indices.falling),
         load(indices.landing),
     ]);
+    let root = graph.root;
+    let guard = indices
+        .guard
+        .map(|index| graph.add_clip(load(index), 1.0, root));
+    let guard_run = indices
+        .guard_run
+        .map(|index| graph.add_clip(load(index), 1.0, root));
+    let mut twice = |index: Option<usize>| {
+        index.map(|index| {
+            let clip = load(index);
+            [
+                graph.add_clip(clip.clone(), 1.0, root),
+                graph.add_clip(clip, 1.0, root),
+            ]
+        })
+    };
+    let cuts = indices
+        .cuts
+        .iter()
+        .map(|cut| [twice(cut.running), twice(cut.standing)])
+        .collect();
+    let grip = grip_clip.map(|index| {
+        let clip = load(index);
+        // Only the poses' clips so far, which is all that must leave the fingers alone.
+        for node in graph.nodes().collect::<Vec<_>>() {
+            if node != root {
+                graph[node].mask |= 1 << GRIP_GROUP;
+            }
+        }
+        graph.add_clip(clip, 1.0, root)
+    });
     let nodes = Nodes {
+        grip,
+        guard,
+        guard_run,
+        cuts,
         idle: nodes[0],
         sneak_idle: nodes[1],
         sneak: nodes[2],
@@ -239,11 +341,24 @@ fn clip_length(
     clips.get(clip).map(AnimationClip::duration)
 }
 
-/// How long a change of pose takes to blend, in seconds.
-fn fade_secs(current: Option<Pose>, next: Pose, config: &AnimationConfig) -> f32 {
-    let stopping = current.is_some_and(|pose| pose.gait(config).is_some())
-        && matches!(next, Pose::Idle | Pose::SneakIdle);
+/// How long a change of pose takes to blend, in seconds. `follows_on` says that a new cut
+/// starts on the frame the last one showed.
+fn fade_secs(current: Option<Pose>, next: Pose, follows_on: bool, config: &AnimationConfig) -> f32 {
+    let standing = matches!(next, Pose::Idle | Pose::SneakIdle | Pose::Guard);
+    let stopping = current.is_some_and(|pose| pose.gait(config).is_some()) && standing;
+    let relaxed = |pose| matches!(pose, Pose::Idle | Pose::Run);
+    let ready = |pose| matches!(pose, Pose::Guard | Pose::GuardRun);
+    let changing_guard = current.is_some_and(|current| {
+        (relaxed(current) && ready(next)) || (ready(current) && relaxed(next))
+    });
+    let chaining = matches!(
+        (current, next),
+        (Some(Pose::RunningCut(_)), Pose::RunningCut(_))
+            | (Some(Pose::StandingCut(_)), Pose::StandingCut(_))
+    );
     match next {
+        _ if chaining && follows_on => config.chain_fade_secs,
+        _ if changing_guard => config.guard_fade_secs,
         _ if stopping => config.stop_fade_secs,
         Pose::JumpStart => config.jump_fade_secs,
         Pose::Falling if current != Some(Pose::JumpStart) => config.fall_fade_secs,
@@ -263,14 +378,37 @@ fn carried_step(
     length: impl Fn(AnimationNodeIndex) -> Option<f32>,
 ) -> Option<f32> {
     let current = rig.pose?;
-    let (from, to) = (current.gait(config)?, next.gait(config)?);
-    let node = nodes.of(current);
+    let to = next.gait(config)?;
+    let from = current.gait(config)?;
+    let node = nodes.of(current, rig.swing);
     let active = player.animation(node)?;
     if rig.from_start && active.elapsed() < config.fade_secs {
         return None;
     }
     let share = active.seek_time() / length(node)?;
-    Some(from.share_in(share, to) * length(nodes.of(next))?)
+    Some(from.share_in(share, to) * length(nodes.of(next, 0))?)
+}
+
+/// Where a gait should start after the running cut has played out, in seconds, so that
+/// the feet carry on from where it left them.
+fn step_after_cut(
+    rig: &Rig,
+    next: Pose,
+    swing: &Swing,
+    nodes: &Nodes,
+    config: &AnimationConfig,
+    length: impl Fn(AnimationNodeIndex) -> Option<f32>,
+) -> Option<f32> {
+    let Some(Pose::RunningCut(cut)) = rig.pose else {
+        return None;
+    };
+    if swing.playing {
+        return None;
+    }
+    let to = next.gait(config)?;
+    let end_step = config.clips.cuts.get(usize::from(cut))?.running_end_step;
+    let share = (end_step + to.step_offset).rem_euclid(1.0);
+    Some(share * length(nodes.of(next, 0))?)
 }
 
 fn drive_rigs(
@@ -279,7 +417,7 @@ fn drive_rigs(
     lengths: Res<Assets<AnimationClip>>,
     config: Res<AnimationConfig>,
     movement: Res<MovementConfig>,
-    strides: Query<&Stride>,
+    bodies: Query<(&Stride, Option<&Swing>)>,
     mut rigs: Query<(
         &ChildOf,
         &mut Rig,
@@ -288,26 +426,45 @@ fn drive_rigs(
     )>,
 ) {
     for (parent, mut rig, mut player, mut transitions) in &mut rigs {
-        let Ok(stride) = strides.get(parent.parent()) else {
+        let Ok((stride, swing)) = bodies.get(parent.parent()) else {
             continue;
         };
+        let swing = swing.copied().unwrap_or_default();
         let clip_finished = rig.pose.is_some_and(|pose| {
             player
-                .animation(clips.nodes.of(pose))
+                .animation(clips.nodes.of(pose, rig.swing))
                 .is_none_or(|active| active.is_finished())
         });
         let current = rig.pose.unwrap_or_default();
-        let next = next_pose(current, stride, clip_finished, &config, &movement);
+        let showing = current.is_cut() && rig.swing == swing.number;
+        let next = cut_pose(stride, &swing, showing, &config).unwrap_or_else(|| {
+            let pose = next_pose(current, stride, clip_finished, &config, &movement);
+            in_stance(pose, swing.engaged, stride.recovering, &config)
+        });
 
-        if rig.pose != Some(next) {
-            let start = graphs.get(&clips.graph).and_then(|graph| {
-                carried_step(&rig, next, &player, &clips.nodes, &config, |node| {
-                    clip_length(node, graph, &lengths)
-                })
-            });
+        if let Some(grip) = clips.nodes.grip
+            && !player.is_playing_animation(grip)
+        {
+            player.play(grip).repeat();
+        }
+
+        if rig.pose != Some(next) || (next.is_cut() && rig.swing != swing.number) {
+            let graph = graphs.get(&clips.graph);
+            let length = |node| graph.and_then(|graph| clip_length(node, graph, &lengths));
+            let after_cut = step_after_cut(&rig, next, &swing, &clips.nodes, &config, length);
+            let start = after_cut
+                .or_else(|| carried_step(&rig, next, &player, &clips.nodes, &config, length));
             rig.from_start = start.is_none();
-            let fade = Duration::from_secs_f32(fade_secs(rig.pose, next, &config));
-            let active = transitions.play(&mut player, clips.nodes.of(next), fade);
+            // A run that takes over in step from the cut already matches its last pose, and
+            // blending with that frozen pose would only drag the feet.
+            let fade = match after_cut {
+                Some(_) => Duration::ZERO,
+                None => {
+                    Duration::from_secs_f32(fade_secs(rig.pose, next, swing.follows_on, &config))
+                }
+            };
+            let node = clips.nodes.of(next, swing.number);
+            let active = transitions.play(&mut player, node, fade);
             if let Some(start) = start {
                 active.set_seek_time(start);
             }
@@ -315,10 +472,51 @@ fn drive_rigs(
                 active.repeat();
             }
             rig.pose = Some(next);
+            rig.swing = swing.number;
         }
-        if let Some(active) = player.animation_mut(clips.nodes.of(next)) {
+        if let Some(active) = player.animation_mut(clips.nodes.of(next, rig.swing)) {
             active.set_speed(playback_rate(next, stride, &config));
+            // A cut doesn't play by itself. It shows wherever the swing has got to.
+            if next.is_cut() {
+                active.set_seek_time(swing.secs);
+            }
         }
+    }
+}
+
+/// The cut a body should be showing, if any. It holds for as long as the swing ties the
+/// body up. After that, a cut that's already showing plays on to its end, for as long as the
+/// body keeps doing what it was: running for a running cut, and standing for a standing one.
+fn cut_pose(
+    stride: &Stride,
+    swing: &Swing,
+    showing_it: bool,
+    config: &AnimationConfig,
+) -> Option<Pose> {
+    if swing.number == 0 || !swing.playing {
+        return None;
+    }
+    let clips = config.clips.cuts.get(usize::from(swing.cut))?;
+    let (pose, clip) = match swing.running {
+        true => (Pose::RunningCut(swing.cut), clips.running),
+        false => (Pose::StandingCut(swing.cut), clips.standing),
+    };
+    clip?;
+    let moving = stride.speed >= config.moving_speed;
+    let plays_on = showing_it
+        && swing.running == moving
+        && !(stride.airborne || stride.jumped || stride.rolling);
+    (swing.committed || plays_on).then_some(pose)
+}
+
+/// A body in combat stands and runs on guard. It only passes through a walk between the two,
+/// so it holds the guard run there, unless it's off balance.
+fn in_stance(pose: Pose, engaged: bool, recovering: bool, config: &AnimationConfig) -> Pose {
+    match pose {
+        Pose::Idle if engaged && config.clips.guard.is_some() => Pose::Guard,
+        Pose::Run if engaged && config.clips.guard_run.is_some() => Pose::GuardRun,
+        Pose::Walk if engaged && !recovering && config.clips.guard_run.is_some() => Pose::GuardRun,
+        _ => pose,
     }
 }
 
@@ -376,6 +574,7 @@ fn playback_rate(pose: Pose, stride: &Stride, config: &AnimationConfig) -> f32 {
         Pose::Roll if stride.rolling_out => config.rollout_rate,
         Pose::Roll => config.lunge_rate,
         Pose::JumpStart | Pose::Landing => config.jump_rate,
+        Pose::RunningCut(_) | Pose::StandingCut(_) => 0.0,
         _ => 1.0,
     }
 }
@@ -430,7 +629,24 @@ mod tests {
                 jump_start: 4,
                 falling: 5,
                 landing: 6,
+                guard: Some(13),
+                guard_run: Some(14),
+                cuts: [(11, 12, 0.5), (15, 16, 0.25)]
+                    .map(|(running, standing, running_end_step)| CutClips {
+                        running: Some(running),
+                        standing: Some(standing),
+                        running_end_step,
+                    })
+                    .to_vec(),
             },
+            guard_run_clip: GaitClip {
+                speed: 6.0,
+                slowest_rate: 0.5,
+                fastest_rate: 1.2,
+                step_offset: 0.2,
+            },
+            guard_fade_secs: 0.45,
+            chain_fade_secs: 0.03,
             sneak_clip: GaitClip {
                 speed: 1.0,
                 slowest_rate: 0.5,
@@ -458,6 +674,7 @@ mod tests {
             jump_fade_secs: 0.05,
             fall_fade_secs: 0.2,
             moving_speed: 0.3,
+            waist: Waist::default(),
             flinch: FlinchConfig {
                 soft_speed: 3.0,
                 hard_speed: 8.0,
@@ -512,9 +729,12 @@ mod tests {
 
     /// Gives each gait's clip a length, as loading it would.
     fn load_gaits(app: &mut App) {
-        let nodes = app.world().resource::<AvatarClips>().nodes;
+        let nodes = app.world().resource::<AvatarClips>().nodes.clone();
         let graph = app.world().resource::<AvatarClips>().graph.clone();
-        for (node, seconds) in [(nodes.walk, 1.0), (nodes.run, 0.5), (nodes.sneak, 2.0)] {
+        for (node, seconds) in [(nodes.walk, 1.0), (nodes.run, 0.5), (nodes.sneak, 2.0)]
+            .into_iter()
+            .chain(nodes.guard_run.map(|node| (node, 0.5)))
+        {
             let graphs = app.world().resource::<Assets<AnimationGraph>>();
             let AnimationNodeType::Clip(handle) = &graphs.get(&graph).unwrap()[node].node_type
             else {
@@ -533,16 +753,16 @@ mod tests {
     /// Puts the clip a rig is showing this far through, in seconds, then changes how its
     /// body moves. Returns where the clip for `shown` then starts.
     fn change_gait(app: &mut App, rig: Entity, body: Entity, at: f32, stride: Stride) -> f32 {
-        let nodes = app.world().resource::<AvatarClips>().nodes;
+        let nodes = app.world().resource::<AvatarClips>().nodes.clone();
         let pose = pose_of(app, rig).unwrap();
         let mut player = app.world_mut().get_mut::<AnimationPlayer>(rig).unwrap();
         player
-            .animation_mut(nodes.of(pose))
+            .animation_mut(nodes.of(pose, 0))
             .unwrap()
             .set_seek_time(at);
         *app.world_mut().get_mut::<Stride>(body).unwrap() = stride;
         app.world_mut().run_schedule(Update);
-        let shown = nodes.of(pose_of(app, rig).unwrap());
+        let shown = nodes.of(pose_of(app, rig).unwrap(), 0);
         let player = app.world().get::<AnimationPlayer>(rig).unwrap();
         player.animation(shown).unwrap().seek_time()
     }
@@ -558,8 +778,97 @@ mod tests {
         app.init_asset::<AnimationClip>();
         app.init_asset::<AnimationGraph>();
         app.insert_resource(MOVEMENT);
-        app.add_plugins(AnimationPlugin { config: config() });
+        app.add_plugins(AnimationPlugin {
+            config: config(),
+            grip_clip: None,
+        });
         app
+    }
+
+    /// Runs the real animation systems over a body of two bones, a finger of a holding hand
+    /// and its spine. Each pose's clip puts both at one, and the grip puts the finger at two.
+    fn gripping_app() -> (App, Entity, Entity) {
+        use bevy::animation::{AnimatedBy, AnimationTargetId, animated_field};
+
+        let mut app = App::new();
+        app.add_plugins((
+            MinimalPlugins,
+            AssetPlugin::default(),
+            bevy::animation::AnimationPlugin,
+        ));
+        app.insert_resource(MOVEMENT);
+        app.add_plugins(AnimationPlugin {
+            config: config(),
+            grip_clip: Some(3),
+        });
+        let [finger_id, spine_id] =
+            ["finger", "spine"].map(|name| AnimationTargetId::from_names([Name::new(name)].iter()));
+        let nodes = app.world().resource::<AvatarClips>().nodes.clone();
+        let handle = app.world().resource::<AvatarClips>().graph.clone();
+        let graph = app.world().resource::<Assets<AnimationGraph>>();
+        let graph = graph.get(&handle).unwrap();
+        let clip_at = |node| match &graph[node].node_type {
+            AnimationNodeType::Clip(clip) => clip.id(),
+            _ => panic!("a pose's node holds a clip"),
+        };
+        let held_at = |targets: &[AnimationTargetId], x: f32| {
+            let mut clip = AnimationClip::default();
+            for &target in targets {
+                clip.add_curve_to_target(
+                    target,
+                    AnimatableCurve::new(
+                        animated_field!(Transform::translation),
+                        ConstantCurve::new(Interval::EVERYWHERE, Vec3::X * x),
+                    ),
+                );
+            }
+            clip.set_duration(1.0);
+            clip
+        };
+        let idle = (clip_at(nodes.idle), held_at(&[finger_id, spine_id], 1.0));
+        let grip = (clip_at(nodes.grip.unwrap()), held_at(&[finger_id], 2.0));
+        for (id, clip) in [idle, grip] {
+            app.world_mut()
+                .resource_mut::<Assets<AnimationClip>>()
+                .insert(id, clip)
+                .expect("the handle is live");
+        }
+        app.world_mut()
+            .resource_mut::<Assets<AnimationGraph>>()
+            .get_mut(&handle)
+            .unwrap()
+            .add_target_to_mask_group(finger_id, GRIP_GROUP);
+        let (_, rig) = spawn_body(&mut app, on_ground(0.0));
+        app.world_mut()
+            .entity_mut(rig)
+            .insert(AnimationGraphHandle(handle));
+        let [finger, spine] = [finger_id, spine_id].map(|id| {
+            app.world_mut()
+                .spawn((id, AnimatedBy(rig), Transform::default()))
+                .id()
+        });
+        (app, finger, spine)
+    }
+
+    #[spec]
+    fn gripping() {
+        given("a body holding something", || {
+            let (mut app, finger, spine) = gripping_app();
+
+            when("it stands idle", || {
+                for _ in 0..3 {
+                    app.update();
+                }
+                let at = |bone| app.world().get::<Transform>(bone).unwrap().translation.x;
+
+                test(
+                    "its fingers take the grip whole, and the rest its pose",
+                    || {
+                        assert_eq!((at(finger), at(spine)), (2.0, 1.0));
+                    },
+                );
+            });
+        });
     }
 
     fn spawn_rig(app: &mut App, parent: Entity) -> Entity {
@@ -961,8 +1270,222 @@ mod tests {
         });
     }
 
+    fn swing(running: bool, committed: bool) -> Swing {
+        Swing {
+            number: 1,
+            secs: if committed { 0.3 } else { 0.8 },
+            running,
+            direction: Vec2::NEG_Y,
+            committed,
+            playing: true,
+            ..default()
+        }
+    }
+
+    fn cut(stride: &Stride, swing: Swing) -> Option<Pose> {
+        cut_pose(stride, &swing, true, &config())
+    }
+
+    #[spec]
+    fn cut_rules() {
+        given("a swing still tying a body up", || {
+            when("the body was running into it", || {
+                test("it shows the running cut, whatever else it's doing", || {
+                    assert_eq!(cut(&IN_AIR, swing(true, true)), Some(Pose::RunningCut(0)));
+                    assert_eq!(cut(&ROLLING, swing(true, true)), Some(Pose::RunningCut(0)));
+                });
+            });
+
+            when("the body was standing", || {
+                test("it shows the standing cut", || {
+                    let pose = cut(&on_ground(0.0), swing(false, true));
+                    assert_eq!(pose, Some(Pose::StandingCut(0)));
+                });
+            });
+
+            when("there's no clip for it", || {
+                let mut config = config();
+                config.clips.cuts[0].running = None;
+                let pose = cut_pose(&on_ground(6.0), &swing(true, true), false, &config);
+
+                test("the body carries on as it was", || {
+                    assert_eq!(pose, None);
+                });
+            });
+        });
+
+        given("a swing that has let its body go", || {
+            let running = swing(true, false);
+
+            when("the body keeps running", || {
+                test("the running cut plays out", || {
+                    assert_eq!(cut(&on_ground(6.0), running), Some(Pose::RunningCut(0)));
+                });
+            });
+
+            when("the body had already blended out of it", || {
+                let pose = cut_pose(&on_ground(6.0), &running, false, &config());
+
+                test("it doesn't come back", || {
+                    assert_eq!(pose, None);
+                });
+            });
+
+            when("the body stops, jumps, or rolls", || {
+                test("the cut lets go at once", || {
+                    assert_eq!(cut(&on_ground(0.0), running), None);
+                    assert_eq!(cut(&IN_AIR, running), None);
+                    assert_eq!(cut(&ROLLING, running), None);
+                });
+            });
+
+            when("the standing cut is left alone", || {
+                test(
+                    "it plays out while the body stands still, and moving lets it go",
+                    || {
+                        let standing = swing(false, false);
+                        let pose = cut(&on_ground(0.0), standing);
+                        assert_eq!(pose, Some(Pose::StandingCut(0)));
+                        assert_eq!(cut(&on_ground(6.0), standing), None);
+                        assert_eq!(cut(&IN_AIR, standing), None);
+                        assert_eq!(cut(&ROLLING, standing), None);
+                    },
+                );
+            });
+
+            when("it's the third cut of the chain, which has no clip", || {
+                let third = Swing {
+                    cut: 2,
+                    ..swing(true, true)
+                };
+
+                test("the body carries on as it was", || {
+                    assert_eq!(cut(&on_ground(6.0), third), None);
+                });
+            });
+
+            when("it has played out", || {
+                let done = Swing {
+                    playing: false,
+                    ..running
+                };
+
+                test("there's no cut", || {
+                    assert_eq!(cut(&on_ground(6.0), done), None);
+                });
+            });
+        });
+    }
+
     #[spec]
     fn driving_rigs() {
+        given("a rig on a running body that swings", || {
+            let mut app = animation_app();
+            load_gaits(&mut app);
+            let (body, rig) = spawn_body(&mut app, on_ground(6.0));
+            app.world_mut().entity_mut(body).insert(swing(true, true));
+            app.world_mut().run_schedule(Update);
+            let nodes = app.world().resource::<AvatarClips>().nodes.clone();
+            let shown = |app: &App, node| {
+                let player = app.world().get::<AnimationPlayer>(rig).unwrap();
+                player.animation(node).map(|active| active.seek_time())
+            };
+
+            when("a frame runs", || {
+                test("the cut shows where the swing has got to", || {
+                    let node = nodes.of(Pose::RunningCut(0), 1);
+                    assert_eq!(pose_of(&app, rig), Some(Pose::RunningCut(0)));
+                    assert_eq!(shown(&app, node), Some(0.3));
+                    assert!(!app.world().get::<Rig>(rig).unwrap().can_flinch());
+                });
+            });
+
+            when("it swings again", || {
+                let next = Swing {
+                    number: 2,
+                    secs: 0.05,
+                    ..swing(true, true)
+                };
+                app.world_mut().entity_mut(body).insert(next);
+                app.world_mut().run_schedule(Update);
+
+                test("the new cut blends in from the old one", || {
+                    assert_eq!(shown(&app, nodes.of(Pose::RunningCut(0), 2)), Some(0.05));
+                    assert!(shown(&app, nodes.of(Pose::RunningCut(0), 1)).is_some());
+                });
+            });
+
+            when("the cut plays out", || {
+                let done = Swing {
+                    playing: false,
+                    committed: false,
+                    secs: 1.0,
+                    ..swing(true, true)
+                };
+                app.world_mut().entity_mut(body).insert(done);
+                app.world_mut().run_schedule(Update);
+                app.world_mut().run_schedule(PostUpdate);
+
+                test("the run carries on from the cut's last step", || {
+                    assert_eq!(pose_of(&app, rig), Some(Pose::Run));
+                    // The cut ends half a cycle through, and the run is 0.2 ahead.
+                    let start = shown(&app, nodes.run).unwrap();
+                    assert!((start - 0.7 * 0.5).abs() < 1e-5, "it starts at {start}");
+                });
+
+                test("the cut's last frame isn't blended in", || {
+                    assert_eq!(shown(&app, nodes.of(Pose::RunningCut(0), 2)), None);
+                });
+            });
+        });
+
+        given("a rig whose second cut has played out in combat", || {
+            let mut app = animation_app();
+            load_gaits(&mut app);
+            let (body, rig) = spawn_body(&mut app, on_ground(6.0));
+            let second = Swing {
+                cut: 1,
+                engaged: true,
+                ..swing(true, true)
+            };
+            app.world_mut().entity_mut(body).insert(second);
+            app.world_mut().run_schedule(Update);
+
+            when("the run takes over", || {
+                let done = Swing {
+                    playing: false,
+                    committed: false,
+                    ..second
+                };
+                app.world_mut().entity_mut(body).insert(done);
+                app.world_mut().run_schedule(Update);
+                let nodes = app.world().resource::<AvatarClips>().nodes.clone();
+                let player = app.world().get::<AnimationPlayer>(rig).unwrap();
+                let start = player.animation(nodes.guard_run.unwrap());
+                let start = start.map(|active| active.seek_time());
+
+                test("it runs on guard from that cut's own last step", || {
+                    assert_eq!(pose_of(&app, rig), Some(Pose::GuardRun));
+                    // The second cut ends a quarter through, and the guard run is 0.2 ahead.
+                    let start = start.unwrap();
+                    assert!((start - 0.45 * 0.5).abs() < 1e-5, "it starts at {start}");
+                });
+            });
+        });
+
+        given("a rig on a standing body that swings", || {
+            let mut app = animation_app();
+            let (body, rig) = spawn_body(&mut app, on_ground(0.0));
+            app.world_mut().entity_mut(body).insert(swing(false, true));
+
+            when("a frame runs", || {
+                app.world_mut().run_schedule(Update);
+
+                test("it shows the standing cut", || {
+                    assert_eq!(pose_of(&app, rig), Some(Pose::StandingCut(0)));
+                });
+            });
+        });
         given("a new rig on a running body", || {
             let mut app = animation_app();
             let (_, rig) = spawn_body(&mut app, on_ground(6.0));
@@ -1008,13 +1531,105 @@ mod tests {
             });
         });
 
+        given("a running body that goes into combat", || {
+            let mut app = animation_app();
+            load_gaits(&mut app);
+            let (body, rig) = spawn_body(&mut app, on_ground(6.0));
+            app.world_mut().run_schedule(Update);
+            let engaged = Swing {
+                engaged: true,
+                ..default()
+            };
+
+            when("a frame runs partway through a stride", || {
+                // A share of 0.4 of the run, which the guard run matches step for step.
+                app.world_mut().entity_mut(body).insert(engaged);
+                let nodes = app.world().resource::<AvatarClips>().nodes.clone();
+                app.world_mut()
+                    .get_mut::<AnimationPlayer>(rig)
+                    .unwrap()
+                    .animation_mut(nodes.run)
+                    .unwrap()
+                    .set_seek_time(0.2);
+                app.world_mut().get_mut::<Rig>(rig).unwrap().from_start = false;
+                app.world_mut().run_schedule(Update);
+
+                test("it runs on guard with the same step", || {
+                    assert_eq!(pose_of(&app, rig), Some(Pose::GuardRun));
+                    let player = app.world().get::<AnimationPlayer>(rig).unwrap();
+                    let start = player.animation(nodes.guard_run.unwrap()).unwrap();
+                    assert!((start.seek_time() - 0.2).abs() < 1e-5);
+                });
+            });
+        });
+
+        given("the stances", || {
+            let config = config();
+
+            when("a body in combat would stand or run", || {
+                test(
+                    "it stands and runs on guard, and does the rest as ever",
+                    || {
+                        assert_eq!(in_stance(Pose::Idle, true, false, &config), Pose::Guard);
+                        assert_eq!(in_stance(Pose::Run, true, false, &config), Pose::GuardRun);
+                        assert_eq!(in_stance(Pose::Walk, true, false, &config), Pose::GuardRun);
+                        assert_eq!(in_stance(Pose::Walk, true, true, &config), Pose::Walk);
+                        for pose in [Pose::Sneak, Pose::SneakIdle, Pose::Roll] {
+                            assert_eq!(in_stance(pose, true, false, &config), pose);
+                        }
+                        assert_eq!(in_stance(Pose::Idle, false, false, &config), Pose::Idle);
+                    },
+                );
+            });
+
+            when("there are no guard clips", || {
+                let mut config = config.clone();
+                config.clips.guard = None;
+                config.clips.guard_run = None;
+
+                test("combat changes nothing", || {
+                    assert_eq!(in_stance(Pose::Idle, true, false, &config), Pose::Idle);
+                    assert_eq!(in_stance(Pose::Run, true, false, &config), Pose::Run);
+                });
+            });
+
+            when("it goes into or out of the guard", || {
+                let fades = [
+                    fade_secs(Some(Pose::Idle), Pose::Guard, false, &config),
+                    fade_secs(Some(Pose::GuardRun), Pose::Run, false, &config),
+                ];
+                let stopping = fade_secs(Some(Pose::GuardRun), Pose::Guard, false, &config);
+
+                test("it takes its time, and stopping on guard is a stop", || {
+                    assert_eq!(fades, [0.45, 0.45]);
+                    assert_eq!(stopping, 0.4);
+                });
+            });
+
+            when("one cut leads into the next", || {
+                let (first, second) = (Pose::RunningCut(0), Pose::RunningCut(1));
+                let fades = [
+                    fade_secs(Some(first), second, true, &config),
+                    fade_secs(Some(first), second, false, &config),
+                    fade_secs(Some(first), Pose::StandingCut(1), true, &config),
+                ];
+
+                test(
+                    "only one that follows straight on blends very quickly",
+                    || {
+                        assert_eq!(fades, [0.03, 0.1, 0.1]);
+                    },
+                );
+            });
+        });
+
         given("the ways a pose can change", || {
             let config = config();
 
             when("a body comes to a stand from a gait", || {
                 let fades = [
-                    fade_secs(Some(Pose::Walk), Pose::Idle, &config),
-                    fade_secs(Some(Pose::Sneak), Pose::SneakIdle, &config),
+                    fade_secs(Some(Pose::Walk), Pose::Idle, false, &config),
+                    fade_secs(Some(Pose::Sneak), Pose::SneakIdle, false, &config),
                 ];
 
                 test("it takes its time", || {
@@ -1023,7 +1638,7 @@ mod tests {
             });
 
             when("a jump starts", || {
-                let fade = fade_secs(Some(Pose::Run), Pose::JumpStart, &config);
+                let fade = fade_secs(Some(Pose::Run), Pose::JumpStart, false, &config);
 
                 test("it blends quickly enough to show the push off", || {
                     assert_eq!(fade, 0.05);
@@ -1031,7 +1646,7 @@ mod tests {
             });
 
             when("a body falls without having jumped", || {
-                let fade = fade_secs(Some(Pose::Run), Pose::Falling, &config);
+                let fade = fade_secs(Some(Pose::Run), Pose::Falling, false, &config);
 
                 test("it eases into the fall", || {
                     assert_eq!(fade, 0.2);
@@ -1040,10 +1655,10 @@ mod tests {
 
             when("anything else changes", || {
                 let fades = [
-                    fade_secs(Some(Pose::Walk), Pose::Run, &config),
-                    fade_secs(Some(Pose::Idle), Pose::Walk, &config),
-                    fade_secs(Some(Pose::Landing), Pose::Idle, &config),
-                    fade_secs(Some(Pose::JumpStart), Pose::Falling, &config),
+                    fade_secs(Some(Pose::Walk), Pose::Run, false, &config),
+                    fade_secs(Some(Pose::Idle), Pose::Walk, false, &config),
+                    fade_secs(Some(Pose::Landing), Pose::Idle, false, &config),
+                    fade_secs(Some(Pose::JumpStart), Pose::Falling, false, &config),
                 ];
 
                 test("it blends as quickly as usual", || {

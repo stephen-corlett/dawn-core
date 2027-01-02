@@ -70,8 +70,8 @@ build, so the compiler can't guarantee this alone, and the checks do that job:
 ### Organizing a growing game module
 
 Start as small as `movement`, and split files only when the code calls for it. As a
-game module grows, organize it by behavior, as in this example for a future `combat`
-crate:
+game module grows, organize it by behavior, as in this example of where `combat`
+could go:
 
 ```text
 crates/combat/
@@ -179,8 +179,16 @@ Update this table whenever a game module is added or its dependencies change.
 | Game module | Type | Owns | Depends on |
 |---|---|---|---|
 | Movement | Supporting | Where a player is, and how input moves them | None |
-| World | Supporting | The ground, what grows on it, and what's solid | Movement |
-| Avatar | Supporting | What a player looks like, how their body moves, and how the camera frames them | Movement |
+| World | Supporting | The ground, what grows on it, what's solid, and where practice posts stand | Movement |
+| Combat | Core | Attacks and how they chain, what they can strike, when they land, and who is in combat | Movement |
+| Avatar | Supporting | What a player looks like, how their body moves, and how the camera frames them | Movement, Combat |
+
+Only movement moves a body. Combat asks it to with movement's `Drive` component, which it
+sets every tick before `MovementSystems::Simulate`.
+
+Combat says who is in combat with its `Engaged` component. A module whose rules put a
+player in combat renews it on the server. It holds the tick combat ends on, so it only
+crosses the network when something renews it.
 
 ## What goes in `foundation`
 

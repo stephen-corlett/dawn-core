@@ -1,7 +1,9 @@
 //! Reads movement keys, sends them to the server, and predicts the result.
 
 use crate::simulation::SimulatedBody;
-use crate::{Gait, MoveHeading, MoveInput, MovementConfig, PlayerPosition, Surface};
+use crate::{
+    Gait, MoveHeading, MoveInput, MovementConfig, MovementSystems, PlayerPosition, Surface,
+};
 use bevy::prelude::*;
 use lightyear::prelude::client::input::*;
 use lightyear::prelude::input::native::*;
@@ -46,7 +48,10 @@ impl Plugin for MovementClientPlugin {
                 .in_set(InputSystems::WriteClientInputs)
                 .run_if(not(is_in_rollback)),
         );
-        app.add_systems(FixedUpdate, predict_movement);
+        app.add_systems(
+            FixedUpdate,
+            predict_movement.in_set(MovementSystems::Simulate),
+        );
         app.add_observer(mark_controlled_entity);
     }
 }

@@ -2,7 +2,7 @@
 //! can be tested by placing inputs directly on entities.
 
 use crate::simulation::SimulatedBody;
-use crate::{MoveInput, MovementConfig, Surface};
+use crate::{MoveInput, MovementConfig, MovementSystems, Surface};
 use bevy::prelude::*;
 use lightyear::prelude::input::native::ActionState;
 
@@ -15,7 +15,10 @@ impl Plugin for MovementServerPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(self.config);
         app.insert_resource(self.surface.clone());
-        app.add_systems(FixedUpdate, apply_player_movement);
+        app.add_systems(
+            FixedUpdate,
+            apply_player_movement.in_set(MovementSystems::Simulate),
+        );
     }
 }
 

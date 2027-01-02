@@ -1589,4 +1589,6 @@ ZoneShape(
             stops: ["main town", "the mill green", "the knoll's blind side", "above the wallow", "the bend"],
         ),
     ],
+    // Just past the start, a little right of the path, so a new player can try a swing.
+    practice_posts: [(390.0, -692.6)],
 )

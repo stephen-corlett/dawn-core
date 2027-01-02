@@ -14,7 +14,7 @@ pub mod server;
 mod simulation;
 mod surface;
 
-pub use rules::{Body, next_body};
+pub use rules::{Body, next_body, wanted_velocity};
 pub use surface::{FlatSurface, Surface, WalkSurface};
 
 use bevy::ecs::entity::MapEntities;
@@ -62,13 +62,31 @@ pub struct MovementConfig {
 /// An entity's position in the world. The server owns the true value.
 #[derive(Component, Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Reflect, Default)]
 #[reflect(Component, Default)]
-#[require(VerticalSpeed, Dodge, Sneaking)]
+#[require(VerticalSpeed, Dodge, Sneaking, Drive)]
 pub struct PlayerPosition(pub Vec3);
 
 /// How fast an entity is rising or falling. It's zero while standing on the ground.
 #[derive(Component, Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Reflect, Default)]
 #[reflect(Component, Default)]
 pub struct VerticalSpeed(pub f32);
+
+/// Lets another game module move a body for a tick. While it holds a velocity on the XZ
+/// plane, that velocity replaces steering, and the body can't jump or start a roll. The
+/// ground and solids still apply.
+///
+/// Movement only reads this. The module that drives a body sets it anew every tick, on both
+/// sides, in a `FixedUpdate` system that runs before [`MovementSystems::Simulate`]. So it's
+/// never sent over the network or rolled back. Its velocity must be finite.
+#[derive(Component, Clone, Copy, Debug, Default, PartialEq, Reflect)]
+#[reflect(Component, Default)]
+pub struct Drive(pub Option<Vec2>);
+
+/// Movement's place in `FixedUpdate`, on both sides.
+#[derive(SystemSet, Clone, Copy, Debug, Hash, PartialEq, Eq)]
+pub enum MovementSystems {
+    /// Moves every body one tick.
+    Simulate,
+}
 
 /// An entity's dodge roll: a fast lunge, a slow roll-out, and then a slowed recovery. The
 /// player can't steer until recovery, so committing to a roll carries a risk. Anything

@@ -3,6 +3,7 @@
 use crate::local_addr;
 use bevy::prelude::*;
 use bevy::state::app::StatesPlugin;
+use combat::AttackInput;
 use core::net::{IpAddr, Ipv4Addr, SocketAddr};
 use foundation::net::{DEV_PRIVATE_KEY, PROTOCOL_ID, tick_duration};
 use foundation::player::PlayerId;
@@ -37,6 +38,25 @@ impl FakeClientSettings {
 #[derive(Resource, Default)]
 pub struct ScriptedInput(pub MoveInput);
 
+/// What this client asks of combat, sent every tick.
+#[derive(Resource)]
+pub struct ScriptedAttack(pub AttackInput);
+
+impl Default for ScriptedAttack {
+    fn default() -> Self {
+        Self(AttackInput {
+            clicks: AttackInput::NO_CLICKS,
+            yaw: 0.0,
+        })
+    }
+}
+
+impl ScriptedAttack {
+    pub fn click(&mut self) {
+        self.0.clicks = AttackInput::next_click(self.0.clicks);
+    }
+}
+
 pub fn fake_client_app(settings: FakeClientSettings) -> App {
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, TransformPlugin, StatesPlugin));
@@ -46,9 +66,10 @@ pub fn fake_client_app(settings: FakeClientSettings) -> App {
     app.add_plugins(ProtocolPlugin);
     app.insert_resource(PredictionManager::default());
     app.init_resource::<ScriptedInput>();
+    app.init_resource::<ScriptedAttack>();
     app.add_systems(
         FixedPreUpdate,
-        write_scripted_input.in_set(InputSystems::WriteClientInputs),
+        (write_scripted_input, write_scripted_attack).in_set(InputSystems::WriteClientInputs),
     );
     app.add_observer(mark_controlled_player);
 
@@ -103,14 +124,24 @@ fn write_scripted_input(
     }
 }
 
+fn write_scripted_attack(
+    script: Res<ScriptedAttack>,
+    mut players: Query<&mut ActionState<AttackInput>, With<InputMarker<AttackInput>>>,
+) {
+    if let Ok(mut action_state) = players.single_mut() {
+        action_state.0 = script.0.clone();
+    }
+}
+
 fn mark_controlled_player(
     trigger: On<Add<Controlled>>,
     players: Query<(), With<PlayerId>>,
     mut commands: Commands,
 ) {
     if players.contains(trigger.entity) {
-        commands
-            .entity(trigger.entity)
-            .insert(InputMarker::<MoveInput>::default());
+        commands.entity(trigger.entity).insert((
+            InputMarker::<MoveInput>::default(),
+            InputMarker::<AttackInput>::default(),
+        ));
     }
 }
